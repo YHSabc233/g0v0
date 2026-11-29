@@ -1,5 +1,5 @@
-﻿// Copyright (c) ppy Pty Ltd <contact@ppy.sh>. Licensed under the MIT Licence.
-// See the LICENCE-OSU file in the repository root for full licence text.
+﻿// Copyright (c) ppy Pty Ltd <contact@ppy.sh> & GooGuTeam. Licensed under the MIT Licence.
+// See the LICENCE & LICENCE-OSU file in the repository root for full licence text.
 
 using NUnit.Framework;
 using osu.Framework.Allocation;
@@ -22,15 +22,8 @@ namespace osu.Game.Tests.Visual.Online
         [BackgroundDependencyLoader]
         private void load()
         {
-            int supportLevel = 0;
-
             for (int i = 0; i < 1000; i++)
             {
-                supportLevel++;
-
-                if (supportLevel > 3)
-                    supportLevel = 0;
-
                 ((DummyAPIAccess)API).LocalUserState.Friends.Add(new APIRelation
                 {
                     TargetID = 2,
@@ -42,8 +35,6 @@ namespace osu.Game.Tests.Visual.Online
                         Id = 2,
                         Colour = "99EB47",
                         CoverUrl = TestResources.COVER_IMAGE_3,
-                        IsSupporter = supportLevel > 0,
-                        SupportLevel = supportLevel
                     }
                 });
             }

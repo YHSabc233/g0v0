@@ -5,7 +5,6 @@ using JetBrains.Annotations;
 using osu.Framework.Allocation;
 using osu.Framework.Graphics;
 using osu.Game.Audio;
-using osu.Game.Online.API;
 using osu.Game.Skinning;
 
 namespace osu.Game.Screens.Menu
@@ -25,9 +24,9 @@ namespace osu.Game.Screens.Menu
         }
 
         [BackgroundDependencyLoader]
-        private void load(IAPIProvider api)
+        private void load()
         {
-            if (MenuVoice.Value && api.LocalUser.Value.IsSupporter)
+            if (MenuVoice.Value)
                 AddInternal(skinnableWelcome = new SkinnableSound(new SampleInfo(@"Intro/Welcome/welcome")));
         }
 

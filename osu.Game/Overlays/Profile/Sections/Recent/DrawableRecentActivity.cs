@@ -7,9 +7,8 @@ using osu.Framework.Extensions.ObjectExtensions;
 using osu.Framework.Graphics;
 using osu.Framework.Graphics.Containers;
 using osu.Framework.Graphics.Sprites;
-using osu.Game.Graphics;
 using osu.Framework.Localisation;
-using osu.Game.Localisation;
+using osu.Game.Graphics;
 using osu.Game.Graphics.Containers;
 using osu.Game.Online.API;
 using osu.Game.Online.API.Requests;
@@ -188,21 +187,6 @@ namespace osu.Game.Overlays.Profile.Sections.Recent
                     addText(" has lost first place on ");
                     addBeatmapLink();
                     addText($" ({getRulesetName()})");
-                    break;
-
-                case RecentActivityType.UserSupportAgain:
-                    addUserLink();
-                    addText(" has once again chosen to support g0v0! - thanks for your generosity!");
-                    break;
-
-                case RecentActivityType.UserSupportFirst:
-                    addUserLink();
-                    addText(ActivityStrings.SupporterFirst);
-                    break;
-
-                case RecentActivityType.UserSupportGift:
-                    addUserLink();
-                    addText(ActivityStrings.SupporterGift);
                     break;
 
                 case RecentActivityType.UsernameChange:

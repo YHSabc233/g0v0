@@ -1,5 +1,5 @@
-// Copyright (c) ppy Pty Ltd <contact@ppy.sh>. Licensed under the MIT Licence.
-// See the LICENCE-OSU file in the repository root for full licence text.
+// Copyright (c) ppy Pty Ltd <contact@ppy.sh> & GooGuTeam. Licensed under the MIT Licence.
+// See the LICENCE & LICENCE-OSU file in the repository root for full licence text.
 
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -120,7 +120,7 @@ namespace osu.Game.Overlays.Chat
         /// If unspecified, the colour is by default initialised to:
         /// <list type="bullet">
         /// <item><see cref="APIUser.Colour">message.Sender.Colour</see>, if non-empty,</item>
-        /// <item>a colour based on <see cref="APIUser.ProfileHue">message.Sender.ProfileHue</see> if present and the user is a <see cref="APIUser.IsSupporter">supporter</see>,</item>
+        /// <item>a colour based on <see cref="APIUser.ProfileHue">message.Sender.ProfileHue</see> if present,</item>
         /// <item>a single contextually-appropriate fallback colour (<see cref="OverlayColourProvider.Content2"/> or white) if the above is empty.</item>
         /// </list>
         /// </remarks>

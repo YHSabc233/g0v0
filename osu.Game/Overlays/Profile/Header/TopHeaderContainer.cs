@@ -1,5 +1,5 @@
-﻿// Copyright (c) ppy Pty Ltd <contact@ppy.sh>. Licensed under the MIT Licence.
-// See the LICENCE-OSU file in the repository root for full licence text.
+﻿// Copyright (c) ppy Pty Ltd <contact@ppy.sh> & GooGuTeam. Licensed under the MIT Licence.
+// See the LICENCE & LICENCE-OSU file in the repository root for full licence text.
 
 using osu.Framework.Allocation;
 using osu.Framework.Bindables;
@@ -36,7 +36,6 @@ namespace osu.Game.Overlays.Profile.Header
         private RankingsOverlay? rankingsOverlay { get; set; }
 
         private CoverBackground cover = null!;
-        private SupporterIcon supporterTag = null!;
         private UpdateableAvatar avatar = null!;
         private OsuSpriteText usernameText = null!;
         private ExternalLinkButton openUserExternally = null!;
@@ -130,12 +129,6 @@ namespace osu.Game.Overlays.Profile.Header
                                                         usernameText = new OsuSpriteText
                                                         {
                                                             Font = OsuFont.GetFont(size: 24, weight: FontWeight.Regular)
-                                                        },
-                                                        supporterTag = new SupporterIcon
-                                                        {
-                                                            Anchor = Anchor.CentreLeft,
-                                                            Origin = Anchor.CentreLeft,
-                                                            Height = 15,
                                                         },
                                                         openUserExternally = new ExternalLinkButton
                                                         {
@@ -251,7 +244,6 @@ namespace osu.Game.Overlays.Profile.Header
             userCountryContainer.Action = () => rankingsOverlay?.ShowCountry(user?.CountryCode ?? default);
             teamFlag.Team = user?.Team;
             teamText.Text = user?.Team?.Name ?? string.Empty;
-            supporterTag.SupportLevel = user?.SupportLevel ?? 0;
             titleText.Text = user?.Title ?? string.Empty;
             titleText.Colour = Color4Extensions.FromHex(user?.Colour ?? "fff");
             groupBadgeFlow.User.Value = user;

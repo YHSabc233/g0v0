@@ -1,5 +1,5 @@
-﻿// Copyright (c) ppy Pty Ltd <contact@ppy.sh>. Licensed under the MIT Licence.
-// See the LICENCE-OSU file in the repository root for full licence text.
+﻿// Copyright (c) ppy Pty Ltd <contact@ppy.sh> & GooGuTeam. Licensed under the MIT Licence.
+// See the LICENCE & LICENCE-OSU file in the repository root for full licence text.
 
 using System;
 using osu.Framework.Graphics.Containers;
@@ -73,21 +73,6 @@ namespace osu.Game.Overlays.Profile.Sections.Recent
                 case RecentActivityType.RankLost:
                     icon.Icon = FontAwesome.Solid.AngleDoubleDown;
                     icon.Colour = Color4.White;
-                    break;
-
-                case RecentActivityType.UserSupportAgain:
-                    icon.Icon = FontAwesome.Solid.Heart;
-                    icon.Colour = colours.Pink;
-                    break;
-
-                case RecentActivityType.UserSupportFirst:
-                    icon.Icon = FontAwesome.Solid.Heart;
-                    icon.Colour = colours.Pink;
-                    break;
-
-                case RecentActivityType.UserSupportGift:
-                    icon.Icon = FontAwesome.Solid.Gift;
-                    icon.Colour = colours.Pink;
                     break;
 
                 case RecentActivityType.UsernameChange:

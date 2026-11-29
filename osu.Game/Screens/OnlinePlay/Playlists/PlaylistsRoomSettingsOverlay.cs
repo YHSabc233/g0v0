@@ -1,5 +1,5 @@
-// Copyright (c) ppy Pty Ltd <contact@ppy.sh>. Licensed under the MIT Licence.
-// See the LICENCE-OSU file in the repository root for full licence text.
+// Copyright (c) ppy Pty Ltd <contact@ppy.sh> & GooGuTeam. Licensed under the MIT Licence.
+// See the LICENCE & LICENCE-OSU file in the repository root for full licence text.
 
 using System;
 using System.Collections.Specialized;
@@ -7,7 +7,6 @@ using System.ComponentModel;
 using System.Linq;
 using Humanizer;
 using osu.Framework.Allocation;
-using osu.Framework.Bindables;
 using osu.Framework.Graphics;
 using osu.Framework.Graphics.Containers;
 using osu.Framework.Graphics.Shapes;
@@ -17,9 +16,7 @@ using osu.Game.Graphics.Containers;
 using osu.Game.Graphics.Sprites;
 using osu.Game.Graphics.UserInterface;
 using osu.Game.Graphics.UserInterfaceV2;
-using osu.Game.Localisation;
 using osu.Game.Online.API;
-using osu.Game.Online.API.Requests.Responses;
 using osu.Game.Online.Rooms;
 using osu.Game.Overlays;
 using osu.Game.Rulesets;
@@ -80,10 +77,7 @@ namespace osu.Game.Screens.OnlinePlay.Playlists
             [Resolved]
             private RulesetStore rulesets { get; set; } = null!;
 
-            private IBindable<APIUser> localUser = null!;
-
             private readonly Room room;
-            private OsuSpriteText durationNoticeText = null!;
 
             public MatchSettings(Room room)
             {
@@ -156,11 +150,6 @@ namespace osu.Game.Screens.OnlinePlay.Playlists
                                                                     {
                                                                         RelativeSizeAxes = Axes.X
                                                                     },
-                                                                },
-                                                                durationNoticeText = new OsuSpriteText
-                                                                {
-                                                                    Alpha = 0,
-                                                                    Colour = colours.Yellow,
                                                                 },
                                                             }
                                                         },
@@ -312,19 +301,7 @@ namespace osu.Game.Screens.OnlinePlay.Playlists
                     loadingLayer = new LoadingLayer(true)
                 };
 
-                DurationField.Current.BindValueChanged(_ =>
-                {
-                    if (hasValidDuration)
-                        durationNoticeText.Hide();
-                    else
-                    {
-                        durationNoticeText.Show();
-                        durationNoticeText.Text = OnlinePlayStrings.SupporterOnlyDurationNotice;
-                    }
-                });
-
-                localUser = api.LocalUser.GetBoundCopy();
-                localUser.BindValueChanged(populateDurations, true);
+                populateDurations();
             }
 
             protected override void LoadComplete()
@@ -391,7 +368,7 @@ namespace osu.Game.Screens.OnlinePlay.Playlists
             private void updateRoomPlaylist()
                 => playlist.Items.ReplaceRange(0, playlist.Items.Count, room.Playlist);
 
-            private void populateDurations(ValueChangedEvent<APIUser> user)
+            private void populateDurations()
             {
                 // roughly correct (see https://github.com/Humanizr/Humanizer/blob/18167e56c082449cc4fe805b8429e3127a7b7f93/readme.md?plain=1#L427)
                 // if we want this to be more accurate we might consider sending an actual end time, not a time span. probably not required though.
@@ -426,10 +403,7 @@ namespace osu.Game.Screens.OnlinePlay.Playlists
             private void onPlaylistChanged(object? sender, NotifyCollectionChangedEventArgs e) =>
                 playlistLength.Text = $"Length: {room.Playlist.GetTotalDuration(rulesets)}";
 
-            private bool hasValidSettings => room.RoomID == null && NameField.Text.Length > 0 && room.Playlist.Count > 0
-                                             && hasValidDuration;
-
-            private bool hasValidDuration => DurationField.Current.Value <= TimeSpan.FromDays(14) || localUser.Value.IsSupporter;
+            private bool hasValidSettings => room.RoomID == null && NameField.Text.Length > 0 && room.Playlist.Count > 0;
 
             private void apply()
             {

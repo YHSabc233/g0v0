@@ -1,5 +1,5 @@
-// Copyright (c) ppy Pty Ltd <contact@ppy.sh>. Licensed under the MIT Licence.
-// See the LICENCE-OSU file in the repository root for full licence text.
+// Copyright (c) ppy Pty Ltd <contact@ppy.sh> & GooGuTeam. Licensed under the MIT Licence.
+// See the LICENCE & LICENCE-OSU file in the repository root for full licence text.
 
 using System;
 using System.Linq;
@@ -330,7 +330,6 @@ namespace osu.Game.Tests.Visual.Online
                     {
                         Id = messageId,
                         Username = $"TestUser{messageId}",
-                        IsSupporter = true,
                     },
                     Content = "Hello how are you today?",
                     Timestamp = new DateTimeOffset(2021, 12, 11, 13, 33, 24, TimeSpan.Zero)
@@ -358,7 +357,6 @@ namespace osu.Game.Tests.Visual.Online
                         {
                             Id = messageId,
                             Username = $"TestUser{messageId}",
-                            IsSupporter = true,
                             ProfileHue = hue,
                         },
                         Content = "Hello how are you today?",
@@ -373,7 +371,6 @@ namespace osu.Game.Tests.Visual.Online
                     {
                         Id = messageId,
                         Username = $"TestUser{messageId}",
-                        IsSupporter = true,
                         Colour = "#E45678",
                     },
                     Content = "Hello how are you today?",

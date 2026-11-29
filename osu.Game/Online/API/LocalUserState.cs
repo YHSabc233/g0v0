@@ -1,5 +1,5 @@
-// Copyright (c) ppy Pty Ltd <contact@ppy.sh>. Licensed under the MIT Licence.
-// See the LICENCE-OSU file in the repository root for full licence text.
+// Copyright (c) ppy Pty Ltd <contact@ppy.sh> & GooGuTeam. Licensed under the MIT Licence.
+// See the LICENCE & LICENCE-OSU file in the repository root for full licence text.
 
 using System.Diagnostics;
 using System.Linq;
@@ -35,7 +35,6 @@ namespace osu.Game.Online.API
         private bool populatingSettings;
 
         private readonly Bindable<UserStatus> configStatus = new Bindable<UserStatus>();
-        private readonly Bindable<bool> configSupporter = new Bindable<bool>();
         private readonly Bindable<bool> configPMFriendsOnly = new Bindable<bool>();
 
         #endregion
@@ -45,7 +44,6 @@ namespace osu.Game.Online.API
             this.api = api;
 
             config.BindWith(OsuSetting.UserOnlineStatus, configStatus);
-            config.BindWith(OsuSetting.WasSupporter, configSupporter);
 
             config.BindWith(OsuSetting.PMFriendsOnly, configPMFriendsOnly);
             configPMFriendsOnly.BindValueChanged(_ => scheduleSettingSyncToWeb());
@@ -68,7 +66,6 @@ namespace osu.Game.Online.API
             localUser.Value = new APIUser
             {
                 Username = username,
-                IsSupporter = configSupporter.Value,
             };
         }
 
@@ -91,7 +88,6 @@ namespace osu.Game.Online.API
             Schedule(() =>
             {
                 localUser.Value = createGuestUser();
-                configSupporter.Value = false;
                 friends.Clear();
                 blocks.Clear();
                 favouriteBeatmapSets.Clear();
@@ -107,8 +103,6 @@ namespace osu.Game.Online.API
             Debug.Assert(ThreadSafety.IsUpdateThread);
 
             populatingSettings = true;
-
-            configSupporter.Value = me.IsSupporter;
 
             // `last_visit` is assumed to be `null` if and only if the web-side "hide online presence toggle" is enabled
             if (me.LastVisit == null)

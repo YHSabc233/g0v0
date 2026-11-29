@@ -1,5 +1,5 @@
-// Copyright (c) ppy Pty Ltd <contact@ppy.sh>. Licensed under the MIT Licence.
-// See the LICENCE-OSU file in the repository root for full licence text.
+// Copyright (c) ppy Pty Ltd <contact@ppy.sh> & GooGuTeam. Licensed under the MIT Licence.
+// See the LICENCE & LICENCE-OSU file in the repository root for full licence text.
 
 using System;
 using System.Collections.Generic;
@@ -102,12 +102,6 @@ namespace osu.Game.Online.Leaderboards
                     if (newCriteria.Beatmap.OnlineID <= 0 || newCriteria.Beatmap.Status <= BeatmapOnlineStatus.Pending)
                     {
                         scores.Value = LeaderboardScores.Failure(LeaderboardFailState.BeatmapUnavailable);
-                        return;
-                    }
-
-                    if ((newCriteria.Scope.RequiresSupporter(newCriteria.ExactMods != null)) && !api.LocalUser.Value.IsSupporter)
-                    {
-                        scores.Value = LeaderboardScores.Failure(LeaderboardFailState.NotSupporter);
                         return;
                     }
 
@@ -280,7 +274,6 @@ namespace osu.Game.Online.Leaderboards
         RulesetUnavailable = -3,
         NoneSelected = -4,
         NotLoggedIn = -5,
-        NotSupporter = -6,
         NoTeam = -7
     }
 }

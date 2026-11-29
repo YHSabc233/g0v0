@@ -1,5 +1,5 @@
-﻿// Copyright (c) ppy Pty Ltd <contact@ppy.sh>. Licensed under the MIT Licence.
-// See the LICENCE-OSU file in the repository root for full licence text.
+﻿// Copyright (c) ppy Pty Ltd <contact@ppy.sh> & GooGuTeam. Licensed under the MIT Licence.
+// See the LICENCE & LICENCE-OSU file in the repository root for full licence text.
 
 using System.Diagnostics;
 using osu.Framework.Allocation;
@@ -115,17 +115,6 @@ namespace osu.Game.Users
                     Anchor = Anchor.CentreLeft,
                     Origin = Anchor.CentreLeft,
                     User = { Value = User }
-                });
-            }
-
-            if (User.IsSupporter)
-            {
-                details.Add(new SupporterIcon
-                {
-                    Anchor = Anchor.CentreLeft,
-                    Origin = Anchor.CentreLeft,
-                    Height = 16,
-                    SupportLevel = User.SupportLevel
                 });
             }
 

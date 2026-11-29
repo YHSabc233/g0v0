@@ -395,7 +395,6 @@ namespace osu.Game.Tests.Visual.Online
                 Available = 10,
                 Total = 50
             },
-            SupportLevel = 2,
             Location = "Somewhere",
             Interests = "Rhythm games",
             Occupation = "Gamer",

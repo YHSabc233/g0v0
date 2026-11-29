@@ -1,5 +1,5 @@
-﻿// Copyright (c) ppy Pty Ltd <contact@ppy.sh>. Licensed under the MIT Licence.
-// See the LICENCE-OSU file in the repository root for full licence text.
+﻿// Copyright (c) ppy Pty Ltd <contact@ppy.sh> & GooGuTeam. Licensed under the MIT Licence.
+// See the LICENCE & LICENCE-OSU file in the repository root for full licence text.
 
 using osu.Framework.Allocation;
 using osu.Framework.Graphics;
@@ -10,12 +10,12 @@ using osu.Game.Overlays.Changelog;
 
 namespace osu.Game.Tests.Visual.Online
 {
-    public partial class TestSceneChangelogSupporterPromo : OsuTestScene
+    public partial class TestSceneChangelogContributionPromo : OsuTestScene
     {
         [Cached]
         private readonly OverlayColourProvider colourProvider = new OverlayColourProvider(OverlayColourScheme.Purple);
 
-        public TestSceneChangelogSupporterPromo()
+        public TestSceneChangelogContributionPromo()
         {
             Child = new Container
             {
@@ -27,7 +27,7 @@ namespace osu.Game.Tests.Visual.Online
                         RelativeSizeAxes = Axes.Both,
                         Colour = colourProvider.Background4,
                     },
-                    new ChangelogSupporterPromo(),
+                    new ChangelogContributionPromo(),
                 }
             };
         }

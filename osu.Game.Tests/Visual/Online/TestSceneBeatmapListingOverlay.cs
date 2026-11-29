@@ -113,7 +113,6 @@ namespace osu.Game.Tests.Visual.Online
                     return true;
                 });
 
-                // non-supporter user
                 api.LocalUser.Value = new APIUser
                 {
                     Username = "TestBot",
@@ -322,41 +321,9 @@ namespace osu.Game.Tests.Visual.Online
         }
 
         [Test]
-        public void TestUserWithoutSupporterUsesSupporterOnlyFiltersWithoutResults()
+        public void TestRankAndPlayedFiltersWithoutResults()
         {
             AddStep("fetch for 0 beatmaps", () => fetchFor());
-
-            AddStep("set dummy as non-supporter", () => ((DummyAPIAccess)API).LocalUser.Value.IsSupporter = false);
-
-            // only Rank Achieved filter
-            setRankAchievedFilter(new[] { ScoreRank.XH });
-            supporterRequiredPlaceholderShown();
-
-            setRankAchievedFilter(Array.Empty<ScoreRank>());
-            notFoundPlaceholderShown();
-
-            // only Played filter
-            setPlayedFilter(SearchPlayed.Played);
-            supporterRequiredPlaceholderShown();
-
-            setPlayedFilter(SearchPlayed.Any);
-            notFoundPlaceholderShown();
-
-            // both RankAchieved and Played filters
-            setRankAchievedFilter(new[] { ScoreRank.XH });
-            setPlayedFilter(SearchPlayed.Played);
-            supporterRequiredPlaceholderShown();
-
-            setRankAchievedFilter(Array.Empty<ScoreRank>());
-            setPlayedFilter(SearchPlayed.Any);
-            notFoundPlaceholderShown();
-        }
-
-        [Test]
-        public void TestUserWithSupporterUsesSupporterOnlyFiltersWithoutResults()
-        {
-            AddStep("fetch for 0 beatmaps", () => fetchFor());
-            AddStep("set dummy as supporter", () => ((DummyAPIAccess)API).LocalUser.Value.IsSupporter = true);
 
             // only Rank Achieved filter
             setRankAchievedFilter(new[] { ScoreRank.XH });
@@ -383,46 +350,11 @@ namespace osu.Game.Tests.Visual.Online
         }
 
         [Test]
-        public void TestUserWithoutSupporterUsesSupporterOnlyFiltersWithResults()
+        public void TestRankAndPlayedFiltersWithResults()
         {
             AddStep("fetch for 1 beatmap", () => fetchFor(CreateAPIBeatmapSet(Ruleset.Value)));
 
             noPlaceholderShown();
-
-            AddStep("set dummy as non-supporter", () => ((DummyAPIAccess)API).LocalUser.Value.IsSupporter = false);
-
-            // only Rank Achieved filter
-            setRankAchievedFilter(new[] { ScoreRank.XH });
-            supporterRequiredPlaceholderShown();
-
-            setRankAchievedFilter(Array.Empty<ScoreRank>());
-            noPlaceholderShown();
-
-            // only Played filter
-            setPlayedFilter(SearchPlayed.Played);
-            supporterRequiredPlaceholderShown();
-
-            setPlayedFilter(SearchPlayed.Any);
-            noPlaceholderShown();
-
-            // both Rank Achieved and Played filters
-            setRankAchievedFilter(new[] { ScoreRank.XH });
-            setPlayedFilter(SearchPlayed.Played);
-            supporterRequiredPlaceholderShown();
-
-            setRankAchievedFilter(Array.Empty<ScoreRank>());
-            setPlayedFilter(SearchPlayed.Any);
-            noPlaceholderShown();
-        }
-
-        [Test]
-        public void TestUserWithSupporterUsesSupporterOnlyFiltersWithResults()
-        {
-            AddStep("fetch for 1 beatmap", () => fetchFor(CreateAPIBeatmapSet(Ruleset.Value)));
-
-            noPlaceholderShown();
-
-            AddStep("set dummy as supporter", () => ((DummyAPIAccess)API).LocalUser.Value.IsSupporter = true);
 
             // only Rank Achieved filter
             setRankAchievedFilter(new[] { ScoreRank.XH });
@@ -510,11 +442,6 @@ namespace osu.Game.Tests.Visual.Online
             AddStep($"set Played filter to {played}", () => searchControl.Played.Value = played);
         }
 
-        private void supporterRequiredPlaceholderShown()
-        {
-            AddUntilStep("\"supporter required\" placeholder shown", () => overlay.ChildrenOfType<BeatmapListingOverlay.SupporterRequiredDrawable>().SingleOrDefault()?.IsPresent == true);
-        }
-
         private void notFoundPlaceholderShown()
         {
             AddUntilStep("\"no maps found\" placeholder shown", () => overlay.ChildrenOfType<BeatmapListingOverlay.NotFoundDrawable>().SingleOrDefault()?.IsPresent == true);
@@ -522,7 +449,6 @@ namespace osu.Game.Tests.Visual.Online
 
         private void noPlaceholderShown()
         {
-            AddUntilStep("\"supporter required\" placeholder not shown", () => !overlay.ChildrenOfType<BeatmapListingOverlay.SupporterRequiredDrawable>().Any(d => d.IsPresent));
             AddUntilStep("\"no maps found\" placeholder not shown", () => !overlay.ChildrenOfType<BeatmapListingOverlay.NotFoundDrawable>().Any(d => d.IsPresent));
         }
 

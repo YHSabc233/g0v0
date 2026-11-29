@@ -10,7 +10,6 @@ using System.Threading.Tasks;
 using osu.Framework.Allocation;
 using osu.Framework.Bindables;
 using osu.Framework.Extensions.IEnumerableExtensions;
-using osu.Framework.Localisation;
 using osu.Framework.Graphics;
 using osu.Framework.Graphics.Containers;
 using osu.Framework.Graphics.Shapes;
@@ -20,8 +19,8 @@ using osu.Framework.Input.Events;
 using osu.Game.Audio;
 using osu.Game.Beatmaps.Drawables.Cards;
 using osu.Game.Graphics;
-using osu.Game.Graphics.Sprites;
 using osu.Game.Graphics.Containers;
+using osu.Game.Graphics.Sprites;
 using osu.Game.Online.API;
 using osu.Game.Online.API.Requests.Responses;
 using osu.Game.Overlays.BeatmapListing;
@@ -174,13 +173,6 @@ namespace osu.Game.Overlays
             cancellationToken?.Cancel();
 
             clearPageError();
-
-            if (searchResult.Type == BeatmapListingFilterControl.SearchResultType.SupporterOnlyFilters)
-            {
-                var supporterOnly = new SupporterRequiredDrawable(searchResult.SupporterOnlyFiltersUsed);
-                replaceResultsAreaContent(supporterOnly);
-                return;
-            }
 
             if (searchResult.Type == BeatmapListingFilterControl.SearchResultType.SearchFailed)
             {
@@ -337,66 +329,6 @@ namespace osu.Game.Overlays
                         }
                     }
                 });
-            }
-        }
-
-        // TODO: localisation requires Text/LinkFlowContainer support for localising strings with links inside
-        // (https://github.com/ppy/osu-framework/issues/4530)
-        public partial class SupporterRequiredDrawable : CompositeDrawable
-        {
-            private LinkFlowContainer supporterRequiredText;
-
-            private readonly List<LocalisableString> filtersUsed;
-
-            public SupporterRequiredDrawable(List<LocalisableString> filtersUsed)
-            {
-                RelativeSizeAxes = Axes.X;
-                Height = 225;
-                Alpha = 0;
-
-                this.filtersUsed = filtersUsed;
-            }
-
-            [BackgroundDependencyLoader]
-            private void load(LargeTextureStore textures)
-            {
-                AddInternal(new FillFlowContainer
-                {
-                    Anchor = Anchor.Centre,
-                    Origin = Anchor.Centre,
-                    RelativeSizeAxes = Axes.Y,
-                    AutoSizeAxes = Axes.X,
-                    Direction = FillDirection.Horizontal,
-                    Children = new Drawable[]
-                    {
-                        new Sprite
-                        {
-                            Anchor = Anchor.Centre,
-                            Origin = Anchor.Centre,
-                            RelativeSizeAxes = Axes.Both,
-                            FillMode = FillMode.Fit,
-                            Texture = textures.Get(@"Online/supporter-required"),
-                        },
-                        supporterRequiredText = new LinkFlowContainer
-                        {
-                            Anchor = Anchor.Centre,
-                            Origin = Anchor.Centre,
-                            AutoSizeAxes = Axes.Both,
-                            Margin = new MarginPadding { Bottom = 10 },
-                        },
-                    }
-                });
-
-                supporterRequiredText.AddText(
-                    BeatmapsStrings.ListingSearchSupporterFilterQuoteDefault(string.Join(" and ", filtersUsed), "").ToString(),
-                    t =>
-                    {
-                        t.Font = OsuFont.GetFont(size: 16);
-                        t.Colour = Colour4.White;
-                    }
-                );
-
-                supporterRequiredText.AddLink(BeatmapsStrings.ListingSearchSupporterFilterQuoteLinkText.ToString(), @"/store/products/supporter-tag");
             }
         }
 

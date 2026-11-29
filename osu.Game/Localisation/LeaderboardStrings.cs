@@ -40,11 +40,6 @@ namespace osu.Game.Localisation
         public static LocalisableString PleaseSignInToViewOnlineLeaderboards => new TranslatableString(getKey(@"please_sign_in_to_view_online_leaderboards"), @"Please sign in to view online leaderboards!");
 
         /// <summary>
-        /// "Active supporter status is required to view this leaderboard."
-        /// </summary>
-        public static LocalisableString PleaseInvestInAnOsuSupporterTagToViewThisLeaderboard => new TranslatableString(getKey(@"please_invest_in_an_osu_supporter_tag_to_view_this_leaderboard"), @"Active supporter status is required to view this leaderboard.");
-
-        /// <summary>
         /// "You are not on a team. Maybe you should join one!"
         /// </summary>
         public static LocalisableString NoTeam => new TranslatableString(getKey(@"no_team"), @"You are not on a team. Maybe you should join one!");

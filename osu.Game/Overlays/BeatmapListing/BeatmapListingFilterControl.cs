@@ -13,7 +13,6 @@ using osu.Framework.Graphics;
 using osu.Framework.Graphics.Containers;
 using osu.Framework.Graphics.Effects;
 using osu.Framework.Graphics.Shapes;
-using osu.Framework.Localisation;
 using osu.Framework.Logging;
 using osu.Framework.Threading;
 using osu.Game.Beatmaps.Drawables.Cards;
@@ -21,7 +20,6 @@ using osu.Game.Configuration;
 using osu.Game.Online.API;
 using osu.Game.Online.API.Requests;
 using osu.Game.Online.API.Requests.Responses;
-using osu.Game.Resources.Localisation.Web;
 using osuTK;
 using osuTK.Graphics;
 
@@ -287,25 +285,6 @@ namespace osu.Game.Overlays.BeatmapListing
                 lastResponse = response;
                 getSetsRequest = null;
 
-                // check if a non-supporter used supporter-only filters
-                if (!api.LocalUser.Value.IsSupporter)
-                {
-                    List<LocalisableString> filters = new List<LocalisableString>();
-
-                    if (searchControl.Played.Value != SearchPlayed.Any)
-                        filters.Add(BeatmapsStrings.ListingSearchFiltersPlayed);
-
-                    if (searchControl.Ranks.Any())
-                        filters.Add(BeatmapsStrings.ListingSearchFiltersRank);
-
-                    if (filters.Any())
-                    {
-                        var supporterOnlyFilters = SearchResult.SupporterOnlyFilters(filters);
-                        SearchFinished?.Invoke(supporterOnlyFilters);
-                        return;
-                    }
-                }
-
                 var resultsReturned = SearchResult.ResultsReturned(sets);
                 SearchFinished?.Invoke(resultsReturned);
             };
@@ -379,11 +358,6 @@ namespace osu.Game.Overlays.BeatmapListing
             ResultsReturned,
 
             /// <summary>
-            /// The user is not a supporter, but used supporter-only search filters.
-            /// </summary>
-            SupporterOnlyFilters,
-
-            /// <summary>
             /// The results could not be retrieved, for example because the client is offline or the server is unreachable.
             /// </summary>
             SearchFailed,
@@ -408,12 +382,6 @@ namespace osu.Game.Overlays.BeatmapListing
             public List<APIBeatmapSet> Results { get; private set; }
 
             /// <summary>
-            /// Contains the names of supporter-only filters requested by the user.
-            /// Valid for read if and only if <see cref="Type"/> is <see cref="SearchResultType.SupporterOnlyFilters"/>.
-            /// </summary>
-            public List<LocalisableString> SupporterOnlyFiltersUsed { get; private set; }
-
-            /// <summary>
             /// The failure which caused the search to abort.
             /// Valid for read if and only if <see cref="Type"/> is <see cref="SearchResultType.SearchFailed"/> or
             /// <see cref="SearchResultType.PageFailed"/>.
@@ -424,12 +392,6 @@ namespace osu.Game.Overlays.BeatmapListing
             {
                 Type = SearchResultType.ResultsReturned,
                 Results = results,
-            };
-
-            public static SearchResult SupporterOnlyFilters(List<LocalisableString> filters) => new SearchResult
-            {
-                Type = SearchResultType.SupporterOnlyFilters,
-                SupporterOnlyFiltersUsed = filters
             };
 
             public static SearchResult Failed(Exception exception) => new SearchResult

@@ -257,8 +257,6 @@ namespace osu.Game.Configuration
             // GU specific settings
             SetDefault(OsuSetting.DisableAutomaticUpdates, false);
 
-            SetDefault(OsuSetting.WasSupporter, false);
-
             // intentionally uses `DateTime?` and not `DateTimeOffset?` because the latter fails due to `DateTimeOffset` not implementing `IConvertible`
             SetDefault(OsuSetting.LastOnlineTagsPopulation, (DateTime?)null);
 
@@ -494,12 +492,6 @@ namespace osu.Game.Configuration
         EditorShowStoryboard,
         EditorSubmissionNotifyOnDiscussionReplies,
         EditorSubmissionLoadInBrowserAfterSubmission,
-
-        /// <summary>
-        /// Cached state of whether local user is a supporter.
-        /// Used to allow early checks (ie for startup samples) to be in the correct state, even if the API authentication process has not completed.
-        /// </summary>
-        WasSupporter,
 
         LastOnlineTagsPopulation,
 
