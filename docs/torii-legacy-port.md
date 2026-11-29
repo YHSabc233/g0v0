@@ -21,12 +21,15 @@ The dedicated legacy song-select, ranking, and footer components are copied from
 
 ## Configuration
 
-The original Torii keys are used:
+The settings were first introduced under Torii-prefixed names and have since been renamed to `Legacy*`:
 
-- `ToriiLegacyFooterUseSkin`
-- `ToriiLegacySongSelectFooter`
-- `ToriiStableResults`
-- `ToriiLegacyFont`
+- `LegacyFooterUseSkin`
+- `LegacySongSelectFooter`
+- `LegacyStableResults`
+- `LegacyFont`
+
+The rename also changes the persisted keys in `game.ini`, so values saved under the old
+`Torii*` names fall back to their defaults once.
 
 The simplified `UseLegacySongSelect` / `UseLegacyResultsScreen` keys from the first port attempt were removed before release. The original settings subsection is mounted under the existing User Interface section; it does not replace other settings.
 

@@ -209,7 +209,7 @@ namespace osu.Game.Screens.Select
 
             inputManager = GetContainingInputManager()!;
 
-            legacyActive = config.GetBindable<bool>(OsuSetting.ToriiLegacyFooterUseSkin);
+            legacyActive = config.GetBindable<bool>(OsuSetting.LegacyFooterUseSkin);
 
             scores.BindTo(leaderboardManager.Scores);
             scores.BindValueChanged(_ => updateScores());

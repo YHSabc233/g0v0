@@ -83,7 +83,7 @@ namespace osu.Game.Skinning.Select
             // toggle de "skinear el footer del song-select". prendido: usa el songselect-bottom
             // del skin activo + los glyphs selection-* del skin. apagado: una barra limpia y pareja
             // con los botones classic bundleados.
-            bool useSkin = config.Get<bool>(OsuSetting.ToriiLegacyFooterUseSkin);
+            bool useSkin = config.Get<bool>(OsuSetting.LegacyFooterUseSkin);
 
             // null = agarra las texturas del skin actual asi se ven los footers skineados, si no el
             // classic bundleado. el fallback por textura al classic vive en LegacyFooterButton, y cada

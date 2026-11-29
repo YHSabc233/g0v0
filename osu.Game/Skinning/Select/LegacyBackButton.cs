@@ -1,5 +1,5 @@
-// Copyright (c) ppy Pty Ltd <contact@ppy.sh>. Licensed under the MIT Licence.
-// See the LICENCE-OSU file in the repository root for full licence text.
+// Copyright (c) ppy Pty Ltd <contact@ppy.sh> & GooGuTeam. Licensed under the MIT Licence.
+// See the LICENCE & LICENCE-OSU file in the repository root for full licence text.
 // Ported from ShikkesoraSIM/torii-osu, commit 8d7f1f25b737263dd140bbe59b0d51b999a7fc24.
 
 using System;
@@ -12,7 +12,7 @@ namespace osu.Game.Skinning.Select
 {
     public partial class LegacyBackButton : CompositeDrawable
     {
-        // Torii: the housing PR ships the legacy back button visual-only ("buttons
+        // Legacy: the housing PR ships the legacy back button visual-only ("buttons
         // hooked up at a later stage"). We wire it so the legacy footer is actually
         // functional in song select. The child pieces handle the click sound/anim and
         // return unhandled, so the click bubbles up here to fire the action.

@@ -141,7 +141,7 @@ namespace osu.Game.Screens.Ranking
         {
             // Bind directly: a temporary GetBindable() copy may be collected and break live setting updates.
             config.BindWith(OsuSetting.UseV2ResultsScreen, useV2ResultsScreen);
-            useLegacyResults = config.Get<bool>(OsuSetting.ToriiStableResults);
+            useLegacyResults = config.Get<bool>(OsuSetting.LegacyStableResults);
 
             popInSample = audio.Samples.Get(@"UI/overlay-pop-in");
 

@@ -125,7 +125,7 @@ namespace osu.Game.Screens.Select
         private BeatmapDetailsArea detailsArea = null!;
         private FillFlowContainer wedgesContainer = null!;
 
-        // Torii: legacy (stable-style) song-select UI. When on, the modern lazer chrome
+        // Legacy: legacy (stable-style) song-select UI. When on, the modern lazer chrome
         // (filter/sort/star-rating bar + the left info & details wedges) is hidden so the
         // screen reads like osu!stable (carousel + legacy footer). Shares the footer-skin toggle.
         private Bindable<bool> legacyUi = null!;
@@ -134,7 +134,7 @@ namespace osu.Game.Screens.Select
         // caen en el mismo frame).
         private bool rebuildingLegacyChrome;
 
-        // Torii: watches the grouping config so a legacy-tab group change flags the carousel to collapse
+        // Legacy: watches the grouping config so a legacy-tab group change flags the carousel to collapse
         // all groups once the re-group completes (consumed in BeatmapCarousel.HandleFilterCompleted).
         private Bindable<GroupMode> legacyGroupCollapseWatcher = null!;
         private Drawable legacyTopContainer = null!;
@@ -344,7 +344,7 @@ namespace osu.Game.Screens.Select
                     Origin = Anchor.Centre,
                     RelativeSizeAxes = Axes.Both,
                 },
-                // Torii: stable-style song-select top panel for the legacy UI (songselect-top skin
+                // Legacy: stable-style song-select top panel for the legacy UI (songselect-top skin
                 // texture + beatmap info). Mounted in a 1366x768 logical space (matching the legacy
                 // footer) so it aligns with stable coordinates and skin textures render correctly.
                 // Hidden by default; shown in legacy mode via updateLegacyChrome.
@@ -362,7 +362,7 @@ namespace osu.Game.Screens.Select
                         FilterControl = FilterControl,
                     },
                 },
-                // Torii: stable-style bottom-left ranking panel (Local Ranking dropdown + scores)
+                // Legacy: stable-style bottom-left ranking panel (Local Ranking dropdown + scores)
                 // for the legacy UI, in the same 1366x768 scaled space. Hidden by default.
                 legacyLeaderboardContainer = new DrawSizePreservingFillContainer
                 {
@@ -387,7 +387,7 @@ namespace osu.Game.Screens.Select
                         },
                     },
                 },
-                // Torii: el readout de mods activos estilo stable (texto semi-transparente arriba
+                // Legacy: el readout de mods activos estilo stable (texto semi-transparente arriba
                 // del footer), en el mismo espacio 1366x768. no depende del skin, asi que no
                 // participa del rebuild del chrome.
                 legacyModsContainer = new DrawSizePreservingFillContainer
@@ -414,7 +414,7 @@ namespace osu.Game.Screens.Select
 
             showConvertedBeatmaps = config.GetBindable<bool>(OsuSetting.ShowConvertedBeatmaps);
 
-            legacyUi = config.GetBindable<bool>(OsuSetting.ToriiLegacyFooterUseSkin);
+            legacyUi = config.GetBindable<bool>(OsuSetting.LegacyFooterUseSkin);
             legacyUi.BindValueChanged(e =>
             {
                 // al PRENDER el stable estando ya en la pantalla, reconstruimos el chrome para que las
@@ -427,7 +427,7 @@ namespace osu.Game.Screens.Select
                     updateLegacyChrome();
             }, true);
 
-            // Torii: when the user picks a grouping via the legacy tabs, collapse all groups after the
+            // Legacy: when the user picks a grouping via the legacy tabs, collapse all groups after the
             // re-group so they see every group closed (stable's "group then Shift+Enter"), instead of
             // the selected group staying expanded. The carousel consumes this on the next completed
             // filter (HandleFilterCompleted), after its own selection/expansion has settled.
@@ -440,7 +440,7 @@ namespace osu.Game.Screens.Select
         }
 
         /// <summary>
-        /// Torii: hide/show the modern lazer song-select chrome for the legacy (stable-style)
+        /// Legacy: hide/show the modern lazer song-select chrome for the legacy (stable-style)
         /// UI mode. Hides the filter/sort bar and the left info + details wedges so only the
         /// carousel + legacy footer remain, matching osu!stable.
         /// </summary>
@@ -1247,7 +1247,7 @@ namespace osu.Game.Screens.Select
 
             var flattenedMods = ModUtils.FlattenMods(game.AvailableMods.Value.SelectMany(kv => kv.Value));
 
-            // Torii: in legacy mode the default lazer footer is hidden (alpha 0), so its buttons leave
+            // Legacy: in legacy mode the default lazer footer is hidden (alpha 0), so its buttons leave
             // the global key-binding queue and F1/F2/F3 stop working. Drive the same actions from the
             // (always-present) screen. Gated on the chrome being hidden so the normal footer path isn't
             // double-handled when the default footer is visible.

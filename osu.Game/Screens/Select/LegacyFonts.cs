@@ -15,7 +15,7 @@ namespace osu.Game.Screens.Select
     {
         /// <summary>
         /// Whether to use Inter instead of the default UI font.
-        /// Updated by <see cref="OsuGameBase"/> using the existing <c>ToriiLegacyFont</c> preference.
+        /// Updated by <see cref="OsuGameBase"/> using the existing <c>LegacyFont</c> preference.
         /// Changes apply when song select is next opened.
         /// </summary>
         public static bool UseInterFont { get; set; }

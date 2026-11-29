@@ -9,12 +9,12 @@ using osu.Game.Configuration;
 using osu.Game.Graphics.UserInterfaceV2;
 using osu.Game.Localisation;
 
-namespace osu.Game.Overlays.Settings.Sections.Torii
+namespace osu.Game.Overlays.Settings.Sections.UserInterface
 {
     /// <summary>
     /// Appearance options for the song select interface.
     /// </summary>
-    public partial class ToriiSongSelectSettings : SettingsSubsection
+    public partial class LegacySongSelectSettings : SettingsSubsection
     {
         protected override LocalisableString Header => UserInterfaceStrings.SongSelectAppearanceHeader;
 
@@ -41,15 +41,15 @@ namespace osu.Game.Overlays.Settings.Sections.Torii
         [BackgroundDependencyLoader]
         private void load(OsuConfigManager config)
         {
-            stableSongSelect = config.GetBindable<bool>(OsuSetting.ToriiLegacyFooterUseSkin);
-            footerPref = config.GetBindable<bool>(OsuSetting.ToriiLegacySongSelectFooter);
+            stableSongSelect = config.GetBindable<bool>(OsuSetting.LegacyFooterUseSkin);
+            footerPref = config.GetBindable<bool>(OsuSetting.LegacySongSelectFooter);
 
             Children = new Drawable[]
             {
                 new SettingsItemV2(new FormCheckBox
                 {
                     Caption = UserInterfaceStrings.LegacySongSelect,
-                    Current = config.GetBindable<bool>(OsuSetting.ToriiLegacyFooterUseSkin),
+                    Current = config.GetBindable<bool>(OsuSetting.LegacyFooterUseSkin),
                     HintText = UserInterfaceStrings.LegacySongSelectDescription,
                 })
                 {
@@ -58,7 +58,7 @@ namespace osu.Game.Overlays.Settings.Sections.Torii
                 new SettingsItemV2(new FormCheckBox
                 {
                     Caption = UserInterfaceStrings.UseInterFont,
-                    Current = config.GetBindable<bool>(OsuSetting.ToriiLegacyFont),
+                    Current = config.GetBindable<bool>(OsuSetting.LegacyFont),
                     HintText = UserInterfaceStrings.UseInterFontDescription,
                 })
                 {

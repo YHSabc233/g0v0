@@ -15,7 +15,7 @@ namespace osu.Game.Screens.Select
     {
         private readonly Action? resetCarouselPosition;
 
-        // Torii: forwards a drag that starts in this (empty, in legacy mode) left area into the carousel
+        // Legacy: forwards a drag that starts in this (empty, in legacy mode) left area into the carousel
         // scroll, and a predicate gating that to legacy mode only. Without this, the container eats the
         // mouse-down (OnMouseDown => true) so the carousel never gets the drag, making the empty left
         // area a drag dead-zone.

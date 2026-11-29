@@ -21,15 +21,15 @@ namespace osu.Game.Tests.Visual.SongSelect
         public void TestLegacyLayout()
         {
             AddStep("load user statistics", () => Add(statisticsProvider));
-            AddStep("enable legacy song select", () => Config.SetValue(OsuSetting.ToriiLegacyFooterUseSkin, true));
+            AddStep("enable legacy song select", () => Config.SetValue(OsuSetting.LegacyFooterUseSkin, true));
             ImportBeatmapForRuleset(0);
             LoadSongSelect();
             AddUntilStep("legacy top loaded", () => SongSelect.ChildrenOfType<LegacySongSelectTop>().SingleOrDefault()?.IsLoaded == true);
             AddAssert("global footer owns legacy presentation", () => SongSelect.FooterContent.Value.Mode == ScreenFooterContent.FooterMode.Argon && SongSelect.AllowLegacyFooterSkinning);
             AddUntilStep("modern filter hidden", () => !SongSelect.ChildrenOfType<FilterControl>().Single().IsPresent);
-            AddStep("disable legacy live", () => Config.SetValue(OsuSetting.ToriiLegacyFooterUseSkin, false));
+            AddStep("disable legacy live", () => Config.SetValue(OsuSetting.LegacyFooterUseSkin, false));
             AddUntilStep("modern filter restored", () => SongSelect.ChildrenOfType<FilterControl>().Single().Alpha == 1);
-            AddStep("enable legacy live", () => Config.SetValue(OsuSetting.ToriiLegacyFooterUseSkin, true));
+            AddStep("enable legacy live", () => Config.SetValue(OsuSetting.LegacyFooterUseSkin, true));
             AddUntilStep("legacy top rebuilt", () => SongSelect.ChildrenOfType<LegacySongSelectTop>().Single().IsLoaded);
             AddUntilStep("modern filter hidden again", () => !SongSelect.ChildrenOfType<FilterControl>().Single().IsPresent);
         }

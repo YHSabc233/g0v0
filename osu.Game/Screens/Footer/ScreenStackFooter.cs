@@ -48,7 +48,7 @@ namespace osu.Game.Screens.Footer
 
         private readonly ScreenStackTracker screenTracker;
 
-        // ─── Torii: legacy (stable-style) song-select footer ────────────────
+        // ─── Legacy: legacy (stable-style) song-select footer ────────────────
         // frenzibyte's upstream PRs add the skinnable legacy footer but leave it
         // unmounted. We render it here (ScreenStackFooter is full-screen) inside a
         // DrawSizePreservingFillContainer at the same 1366x768 logical space the PR
@@ -109,12 +109,12 @@ namespace osu.Game.Screens.Footer
 
             // Rebuild the legacy footer when the "skin the footer" toggle changes so it
             // applies live (it reads the setting once at construction).
-            footerUseSkin = config.GetBindable<bool>(OsuSetting.ToriiLegacyFooterUseSkin);
+            footerUseSkin = config.GetBindable<bool>(OsuSetting.LegacyFooterUseSkin);
             footerUseSkin.BindValueChanged(_ => onSkinChanged());
 
             // The standalone "Legacy footer" toggle only flips whether the footer is mounted, so a plain
             // updateLegacyFooter (lazy-load + fade) is enough - no full skin teardown needed.
-            legacyFooterStandalone = config.GetBindable<bool>(OsuSetting.ToriiLegacySongSelectFooter);
+            legacyFooterStandalone = config.GetBindable<bool>(OsuSetting.LegacySongSelectFooter);
             legacyFooterStandalone.BindValueChanged(_ => updateLegacyFooter());
 
             // When an overlay (mod select etc.) takes/leaves the footer, the legacy
@@ -170,7 +170,7 @@ namespace osu.Game.Screens.Footer
                 Anchor = Anchor.BottomLeft,
                 Origin = Anchor.BottomLeft,
                 RelativeSizeAxes = Axes.X,
-                // Torii: nudge the whole footer down a few logical px so its content sits flush
+                // Legacy: nudge the whole footer down a few logical px so its content sits flush
                 // on the screen bottom (closes the small gap the bottom-anchored elements leave).
                 Y = 4,
                 // The legacy footer drives the real song-select actions via the default footer.

@@ -48,10 +48,10 @@ namespace osu.Game.Graphics.UserInterfaceV2
             }
         }
 
-        // Torii: when true, a small "+18" red pill is appended after
+        // Legacy: when true, a small "+18" red pill is appended after
         // the tooltip icon. Used for settings that toggle access to
         // adult-rated content — currently the NSFW profile media
-        // toggle in Settings → Torii → Interface. The pill is a
+        // toggle in Settings → Interface. The pill is a
         // visual cue only; the enforcement is server-side via
         // UserPreference.profile_media_show_nsfw + apply_nsfw_media_policy.
         private readonly bool showExplicitContentBadge;

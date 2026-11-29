@@ -332,7 +332,7 @@ namespace osu.Game
             dependencies.Cache(onlineAssetStore = new OnlineAssetCachingStore(Host, realm));
 
             dependencies.CacheAs(LocalConfig);
-            LocalConfig.BindWith(OsuSetting.ToriiLegacyFont, legacyFontSetting);
+            LocalConfig.BindWith(OsuSetting.LegacyFont, legacyFontSetting);
             legacyFontSetting.BindValueChanged(e => Screens.Select.LegacyFonts.UseInterFont = e.NewValue, true);
             LocalConfig.BindWith(OsuSetting.UseModSpecificCalculation, useModSpecificCalculation);
             useModSpecificCalculation.BindValueChanged(e => Rulesets.Difficulty.ModSpecificCalculation.Enabled = e.NewValue, true);

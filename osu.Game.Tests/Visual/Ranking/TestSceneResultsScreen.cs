@@ -99,18 +99,18 @@ namespace osu.Game.Tests.Visual.Ranking
         public void TestLegacyResults()
         {
             TestResultsScreen screen = null;
-            AddStep("enable legacy results", () => config.SetValue(OsuSetting.ToriiStableResults, true));
+            AddStep("enable legacy results", () => config.SetValue(OsuSetting.LegacyStableResults, true));
             AddStep("load legacy results", () => Child = resultsContainer = new TestResultsContainer(screen = createResultsScreen()));
             AddUntilStep("legacy panel loaded", () => this.ChildrenOfType<LegacyRankingPanel>().Any(p => p.IsLoaded));
             AddAssert("modern overview disabled", () => !screen.IsV2Overview);
             AddAssert("legacy back exits at top", () => !screen.OnBackButton());
-            AddStep("reset legacy setting", () => config.SetValue(OsuSetting.ToriiStableResults, false));
+            AddStep("reset legacy setting", () => config.SetValue(OsuSetting.LegacyStableResults, false));
         }
 
         [Test]
         public void TestLegacyResultsFavouriteButton()
         {
-            AddStep("enable legacy results", () => config.SetValue(OsuSetting.ToriiStableResults, true));
+            AddStep("enable legacy results", () => config.SetValue(OsuSetting.LegacyStableResults, true));
 
             AddStep("set up network requests", () =>
             {
@@ -166,13 +166,13 @@ namespace osu.Game.Tests.Visual.Ranking
 
             AddStep("click favourite button", () => favouriteButton.TriggerClick());
             AddStep("click favourite button again", () => favouriteButton.TriggerClick());
-            AddStep("reset legacy setting", () => config.SetValue(OsuSetting.ToriiStableResults, false));
+            AddStep("reset legacy setting", () => config.SetValue(OsuSetting.LegacyStableResults, false));
         }
 
         [Test]
         public void TestLegacyResultsCollectionButton()
         {
-            AddStep("enable legacy results", () => config.SetValue(OsuSetting.ToriiStableResults, true));
+            AddStep("enable legacy results", () => config.SetValue(OsuSetting.LegacyStableResults, true));
 
             AddStep("load legacy results", () =>
             {
@@ -198,13 +198,13 @@ namespace osu.Game.Tests.Visual.Ranking
             AddUntilStep("collection popover hidden", () =>
                 this.ChildrenOfType<CollectionPopover>().All(p => p.State.Value != Visibility.Visible));
 
-            AddStep("reset legacy setting", () => config.SetValue(OsuSetting.ToriiStableResults, false));
+            AddStep("reset legacy setting", () => config.SetValue(OsuSetting.LegacyStableResults, false));
         }
 
         [Test]
         public void TestLegacyResultsFavouriteButtonBeatmapSetFetchFailure()
         {
-            AddStep("enable legacy results", () => config.SetValue(OsuSetting.ToriiStableResults, true));
+            AddStep("enable legacy results", () => config.SetValue(OsuSetting.LegacyStableResults, true));
 
             AddStep("set up failing beatmap set request", () =>
             {
@@ -240,7 +240,7 @@ namespace osu.Game.Tests.Visual.Ranking
             AddUntilStep("favourite button disabled", () => !favouriteButton.Enabled.Value);
 
             AddStep("click disabled favourite button", () => favouriteButton.TriggerClick());
-            AddStep("reset legacy setting", () => config.SetValue(OsuSetting.ToriiStableResults, false));
+            AddStep("reset legacy setting", () => config.SetValue(OsuSetting.LegacyStableResults, false));
         }
 
         [Test]
@@ -249,7 +249,7 @@ namespace osu.Game.Tests.Visual.Ranking
             ScoreInfo testScore = TestResources.CreateTestScoreInfo();
             testScore.OnlineID = onlineScoreID++;
 
-            AddStep("enable legacy results", () => config.SetValue(OsuSetting.ToriiStableResults, true));
+            AddStep("enable legacy results", () => config.SetValue(OsuSetting.LegacyStableResults, true));
 
             AddStep("set up failing favourite request", () =>
             {
@@ -290,7 +290,7 @@ namespace osu.Game.Tests.Visual.Ranking
 
             AddStep("click favourite button (post fails)", () => favouriteButton.TriggerClick());
             AddStep("click favourite button again (post fails)", () => favouriteButton.TriggerClick());
-            AddStep("reset legacy setting", () => config.SetValue(OsuSetting.ToriiStableResults, false));
+            AddStep("reset legacy setting", () => config.SetValue(OsuSetting.LegacyStableResults, false));
         }
 
         [Test]
@@ -300,7 +300,7 @@ namespace osu.Game.Tests.Visual.Ranking
             ScoreInfo testScore = TestResources.CreateTestScoreInfo();
             testScore.OnlineID = onlineScoreID++;
 
-            AddStep("enable legacy results", () => config.SetValue(OsuSetting.ToriiStableResults, true));
+            AddStep("enable legacy results", () => config.SetValue(OsuSetting.LegacyStableResults, true));
 
             AddStep("set up slow requests", () =>
             {
@@ -345,7 +345,7 @@ namespace osu.Game.Tests.Visual.Ranking
 
             AddStep("exit screen with request in flight", () => screen.Exit());
 
-            AddStep("reset legacy setting", () => config.SetValue(OsuSetting.ToriiStableResults, false));
+            AddStep("reset legacy setting", () => config.SetValue(OsuSetting.LegacyStableResults, false));
         }
 
         [Test]

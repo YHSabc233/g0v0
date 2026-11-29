@@ -72,10 +72,10 @@ namespace osu.Game.Configuration
 
             SetDefault(OsuSetting.SongSelectBackgroundBlur, false);
             SetDefault(OsuSetting.UseV2ResultsScreen, false);
-            SetDefault(OsuSetting.ToriiLegacyFooterUseSkin, false);
-            SetDefault(OsuSetting.ToriiLegacySongSelectFooter, false);
-            SetDefault(OsuSetting.ToriiStableResults, false);
-            SetDefault(OsuSetting.ToriiLegacyFont, false);
+            SetDefault(OsuSetting.LegacyFooterUseSkin, false);
+            SetDefault(OsuSetting.LegacySongSelectFooter, false);
+            SetDefault(OsuSetting.LegacyStableResults, false);
+            SetDefault(OsuSetting.LegacyFont, false);
 
             // Online settings
             SetDefault(OsuSetting.Username, string.Empty);
@@ -532,10 +532,10 @@ namespace osu.Game.Configuration
         /// Uses the full-width results layout for solo scores.
         /// </summary>
         UseV2ResultsScreen,
-        ToriiLegacyFooterUseSkin,
-        ToriiLegacySongSelectFooter,
-        ToriiStableResults,
-        ToriiLegacyFont,
+        LegacyFooterUseSkin,
+        LegacySongSelectFooter,
+        LegacyStableResults,
+        LegacyFont,
 
         /// <summary>
         /// Uses the mod-specific difficulty and performance algorithms of rulesets which provide them (for example Relax in osu!).

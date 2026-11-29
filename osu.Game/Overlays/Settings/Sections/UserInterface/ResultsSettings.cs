@@ -24,7 +24,7 @@ namespace osu.Game.Overlays.Settings.Sections.UserInterface
         private void load(OsuConfigManager config)
         {
             // Retain the existing configuration keys so older preferences require no migration.
-            legacyResults = config.GetBindable<bool>(OsuSetting.ToriiStableResults);
+            legacyResults = config.GetBindable<bool>(OsuSetting.LegacyStableResults);
             v2Results = config.GetBindable<bool>(OsuSetting.UseV2ResultsScreen);
 
             Children = new Drawable[]
