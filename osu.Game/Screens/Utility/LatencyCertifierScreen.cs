@@ -1,5 +1,5 @@
-// Copyright (c) ppy Pty Ltd <contact@ppy.sh>. Licensed under the MIT Licence.
-// See the LICENCE-OSU file in the repository root for full licence text.
+// Copyright (c) ppy Pty Ltd <contact@ppy.sh> & GooGuTeam. Licensed under the MIT Licence.
+// See the LICENCE & LICENCE-OSU file in the repository root for full licence text.
 
 using System;
 using System.Diagnostics;
@@ -379,7 +379,7 @@ namespace osu.Game.Screens.Utility
                 (certifiedText = new OsuSpriteText
                 {
                     Alpha = 0,
-                    Font = OsuFont.MapleMono.With(size: 80, weight: FontWeight.Bold),
+                    Font = OsuFont.UI.With(size: 80, weight: FontWeight.Bold),
                     Text = "Certified!",
                     Blending = BlendingParameters.Additive,
                 }).WithEffect(new GlowEffect
@@ -396,7 +396,7 @@ namespace osu.Game.Screens.Utility
                     Text = $"You should use a frame limiter with update rate of {mapDifficultyToTargetFrameRate(DifficultyLevel + 1)} Hz (or fps) for best results!",
                     Anchor = Anchor.Centre,
                     Origin = Anchor.Centre,
-                    Font = OsuFont.MapleMono.With(size: 24, weight: FontWeight.SemiBold),
+                    Font = OsuFont.UI.With(size: 24, weight: FontWeight.SemiBold),
                     Y = 80,
                 }
             });

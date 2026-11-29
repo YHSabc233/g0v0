@@ -1,5 +1,5 @@
-// Copyright (c) ppy Pty Ltd <contact@ppy.sh>. Licensed under the MIT Licence.
-// See the LICENCE-OSU file in the repository root for full licence text.
+// Copyright (c) ppy Pty Ltd <contact@ppy.sh> & GooGuTeam. Licensed under the MIT Licence.
+// See the LICENCE & LICENCE-OSU file in the repository root for full licence text.
 
 using System;
 using System.Linq;
@@ -67,7 +67,7 @@ namespace osu.Game.Screens.OnlinePlay.Matchmaking.RankedPlay
                         Anchor = Anchor.TopCentre,
                         Origin = Anchor.TopCentre,
                         Text = "VICTORY",
-                        Font = OsuFont.MapleMono.With(size: 100, weight: FontWeight.SemiBold),
+                        Font = OsuFont.UI.With(size: 100, weight: FontWeight.SemiBold),
                         UseFullGlyphHeight = false,
                         Colour = colours.Green1,
                     },

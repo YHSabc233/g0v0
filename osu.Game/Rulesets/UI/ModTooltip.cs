@@ -1,5 +1,5 @@
-// Copyright (c) ppy Pty Ltd <contact@ppy.sh>. Licensed under the MIT Licence.
-// See the LICENCE-OSU file in the repository root for full licence text.
+// Copyright (c) ppy Pty Ltd <contact@ppy.sh> & GooGuTeam. Licensed under the MIT Licence.
+// See the LICENCE & LICENCE-OSU file in the repository root for full licence text.
 
 using System.Linq;
 using osu.Framework.Allocation;
@@ -72,14 +72,14 @@ namespace osu.Game.Rulesets.UI
                             {
                                 nameText = new OsuSpriteText
                                 {
-                                    Font = OsuFont.MapleMono.With(size: 16f, weight: FontWeight.SemiBold),
+                                    Font = OsuFont.UI.With(size: 16f, weight: FontWeight.SemiBold),
                                     Colour = colourProvider.Content1,
                                     UseFullGlyphHeight = false,
                                 },
                                 settingsLabelsFlow = new TextFlowContainer(t =>
                                 {
                                     t.AllowMultiline = false;
-                                    t.Font = OsuFont.MapleMono.With(size: 12f, weight: FontWeight.SemiBold);
+                                    t.Font = OsuFont.UI.With(size: 12f, weight: FontWeight.SemiBold);
                                 })
                                 {
                                     AutoSizeAxes = Axes.Both,
@@ -90,7 +90,7 @@ namespace osu.Game.Rulesets.UI
                         settingsValuesFlow = new TextFlowContainer(t =>
                         {
                             t.AllowMultiline = false;
-                            t.Font = OsuFont.MapleMono.With(size: 12f, weight: FontWeight.SemiBold);
+                            t.Font = OsuFont.UI.With(size: 12f, weight: FontWeight.SemiBold);
                         })
                         {
                             Anchor = Anchor.BottomLeft,

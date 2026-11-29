@@ -1,5 +1,5 @@
-// Copyright (c) ppy Pty Ltd <contact@ppy.sh>. Licensed under the MIT Licence.
-// See the LICENCE-OSU file in the repository root for full licence text.
+// Copyright (c) ppy Pty Ltd <contact@ppy.sh> & GooGuTeam. Licensed under the MIT Licence.
+// See the LICENCE & LICENCE-OSU file in the repository root for full licence text.
 
 using System;
 using osu.Framework.Allocation;
@@ -185,8 +185,8 @@ namespace osu.Game.Screens.Play.HUD
 
             private void updateFont(bool winning)
                 => displayedSpriteText.Font = winning
-                    ? OsuFont.MapleMono.With(weight: FontWeight.Bold, size: font_size, fixedWidth: true)
-                    : OsuFont.MapleMono.With(weight: FontWeight.Regular, size: font_size * 0.8f, fixedWidth: true);
+                    ? OsuFont.UI.With(weight: FontWeight.Bold, size: font_size, fixedWidth: true)
+                    : OsuFont.UI.With(weight: FontWeight.Regular, size: font_size * 0.8f, fixedWidth: true);
         }
 
         private partial class MatchScoreDiffCounter : CommaSeparatedScoreCounter
@@ -194,7 +194,7 @@ namespace osu.Game.Screens.Play.HUD
             protected override OsuSpriteText CreateSpriteText() => base.CreateSpriteText().With(s =>
             {
                 s.Spacing = new Vector2(-2);
-                s.Font = OsuFont.MapleMono.With(weight: FontWeight.Regular, size: bar_height, fixedWidth: true);
+                s.Font = OsuFont.UI.With(weight: FontWeight.Regular, size: bar_height, fixedWidth: true);
             });
         }
     }

@@ -1,5 +1,5 @@
-// Copyright (c) ppy Pty Ltd <contact@ppy.sh>. Licensed under the MIT Licence.
-// See the LICENCE-OSU file in the repository root for full licence text.
+// Copyright (c) ppy Pty Ltd <contact@ppy.sh> & GooGuTeam. Licensed under the MIT Licence.
+// See the LICENCE & LICENCE-OSU file in the repository root for full licence text.
 
 using System;
 using System.Collections.Generic;
@@ -62,7 +62,7 @@ namespace osu.Game.Screens.Play.HUD
                 {
                     Alpha = 0,
                     Text = label.GetValueOrDefault(),
-                    Font = OsuFont.MapleMono.With(size: 12, weight: FontWeight.Bold),
+                    Font = OsuFont.UI.With(size: 12, weight: FontWeight.Bold),
                     Margin = new MarginPadding { Left = 2.5f },
                 },
                 NumberContainer = new Container

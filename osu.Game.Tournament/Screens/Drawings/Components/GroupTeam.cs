@@ -1,5 +1,5 @@
-﻿// Copyright (c) ppy Pty Ltd <contact@ppy.sh>. Licensed under the MIT Licence.
-// See the LICENCE-OSU file in the repository root for full licence text.
+﻿// Copyright (c) ppy Pty Ltd <contact@ppy.sh> & GooGuTeam. Licensed under the MIT Licence.
+// See the LICENCE & LICENCE-OSU file in the repository root for full licence text.
 
 using osu.Framework.Graphics;
 using osu.Framework.Graphics.Containers;
@@ -26,7 +26,7 @@ namespace osu.Game.Tournament.Screens.Drawings.Components
             AcronymText.Anchor = Anchor.TopCentre;
             AcronymText.Origin = Anchor.TopCentre;
             AcronymText.Text = team.Acronym.Value.ToUpperInvariant();
-            AcronymText.Font = OsuFont.MapleMono.With(weight: FontWeight.Bold, size: 10);
+            AcronymText.Font = OsuFont.UI.With(weight: FontWeight.Bold, size: 10);
             Flag.Scale = new Vector2(0.48f);
 
             InternalChildren = new Drawable[]

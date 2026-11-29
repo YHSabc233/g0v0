@@ -1,5 +1,5 @@
-// Copyright (c) ppy Pty Ltd <contact@ppy.sh>. Licensed under the MIT Licence.
-// See the LICENCE-OSU file in the repository root for full licence text.
+// Copyright (c) ppy Pty Ltd <contact@ppy.sh> & GooGuTeam. Licensed under the MIT Licence.
+// See the LICENCE & LICENCE-OSU file in the repository root for full licence text.
 
 using osu.Framework.Allocation;
 using osu.Framework.Input.Events;
@@ -46,7 +46,7 @@ namespace osu.Game.Screens.Utility
 
             Height = 100;
             SpriteText.Colour = overlayColourProvider.Background6;
-            SpriteText.Font = OsuFont.MapleMono.With(size: 34);
+            SpriteText.Font = OsuFont.UI.With(size: 34);
 
             Triangles?.Hide();
         }

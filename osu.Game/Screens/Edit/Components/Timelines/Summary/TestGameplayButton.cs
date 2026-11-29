@@ -1,5 +1,5 @@
-// Copyright (c) ppy Pty Ltd <contact@ppy.sh>. Licensed under the MIT Licence.
-// See the LICENCE-OSU file in the repository root for full licence text.
+// Copyright (c) ppy Pty Ltd <contact@ppy.sh> & GooGuTeam. Licensed under the MIT Licence.
+// See the LICENCE & LICENCE-OSU file in the repository root for full licence text.
 
 using osu.Framework.Allocation;
 using osu.Framework.Graphics;
@@ -23,7 +23,7 @@ namespace osu.Game.Screens.Edit.Components.Timelines.Summary
             Depth = -1,
             Origin = Anchor.Centre,
             Anchor = Anchor.Centre,
-            Font = OsuFont.MapleMono.With(weight: FontWeight.Light, size: 24),
+            Font = OsuFont.UI.With(weight: FontWeight.Light, size: 24),
             Shadow = false
         };
 

@@ -21,7 +21,7 @@ namespace osu.Game.Screens.Ranking.Expanded.Statistics
 
         protected override OsuSpriteText CreateSpriteText() => base.CreateSpriteText().With(s =>
         {
-            s.Font = UseV2Style ? OsuFont.Numeric.With(size: 20, weight: FontWeight.Light) : OsuFont.MapleMono.With(size: 20, fixedWidth: true);
+            s.Font = UseV2Style ? OsuFont.Numeric.With(size: 20, weight: FontWeight.Light) : OsuFont.UI.With(size: 20, fixedWidth: true);
             s.Shadow = !UseV2Style;
             s.Colour = UseV2Style ? ColourInfo.GradientVertical(Colour4.White, Colour4.FromHex("#AFE8FF")) : Colour4.White;
             s.Spacing = new Vector2(UseV2Style ? 0 : -2, 0);

@@ -1,5 +1,5 @@
-// Copyright (c) ppy Pty Ltd <contact@ppy.sh>. Licensed under the MIT Licence.
-// See the LICENCE-OSU file in the repository root for full licence text.
+// Copyright (c) ppy Pty Ltd <contact@ppy.sh> & GooGuTeam. Licensed under the MIT Licence.
+// See the LICENCE & LICENCE-OSU file in the repository root for full licence text.
 
 using osu.Framework.Allocation;
 using osu.Framework.Bindables;
@@ -111,7 +111,7 @@ namespace osu.Game.Tournament.Screens.TeamWin
                         new TournamentSpriteText
                         {
                             Text = "WINNER",
-                            Font = OsuFont.MapleMono.With(size: 100, weight: FontWeight.Bold),
+                            Font = OsuFont.UI.With(size: 100, weight: FontWeight.Bold),
                             Margin = new MarginPadding { Bottom = 50 },
                         },
                         new DrawableTeamWithPlayers(match.Winner, match.WinnerColour)

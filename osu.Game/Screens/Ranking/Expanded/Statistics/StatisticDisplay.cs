@@ -84,7 +84,7 @@ namespace osu.Game.Screens.Ranking.Expanded.Statistics
                             {
                                 Anchor = UseV2Style ? Anchor.CentreLeft : Anchor.Centre,
                                 Origin = UseV2Style ? Anchor.CentreLeft : Anchor.Centre,
-                                Font = UseV2Style ? OsuFont.Default.With(size: 14) : OsuFont.MapleMono.With(size: 12, weight: FontWeight.SemiBold),
+                                Font = UseV2Style ? OsuFont.Default.With(size: 14) : OsuFont.UI.With(size: 12, weight: FontWeight.SemiBold),
                                 Shadow = !UseV2Style,
                                 Text = (UseV2Style ? V2Header ?? header : header).ToUpper(),
                             }

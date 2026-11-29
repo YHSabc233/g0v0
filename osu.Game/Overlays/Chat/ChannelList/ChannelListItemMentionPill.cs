@@ -1,5 +1,5 @@
-// Copyright (c) ppy Pty Ltd <contact@ppy.sh>. Licensed under the MIT Licence.
-// See the LICENCE-OSU file in the repository root for full licence text.
+// Copyright (c) ppy Pty Ltd <contact@ppy.sh> & GooGuTeam. Licensed under the MIT Licence.
+// See the LICENCE & LICENCE-OSU file in the repository root for full licence text.
 
 using osu.Framework.Allocation;
 using osu.Framework.Bindables;
@@ -39,7 +39,7 @@ namespace osu.Game.Overlays.Chat.ChannelList
                 {
                     Anchor = Anchor.Centre,
                     Origin = Anchor.Centre,
-                    Font = OsuFont.MapleMono.With(size: 11, weight: FontWeight.Bold),
+                    Font = OsuFont.UI.With(size: 11, weight: FontWeight.Bold),
                     Margin = new MarginPadding { Bottom = 1 },
                     Colour = colourProvider.Background5,
                 },

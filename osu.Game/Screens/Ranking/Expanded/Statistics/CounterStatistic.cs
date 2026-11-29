@@ -79,7 +79,7 @@ namespace osu.Game.Screens.Ranking.Expanded.Statistics
                 {
                     Anchor = Anchor.BottomCentre,
                     Origin = Anchor.BottomCentre,
-                    Font = UseV2Style ? OsuFont.Numeric.With(size: 10) : OsuFont.MapleMono.With(size: 12, fixedWidth: true),
+                    Font = UseV2Style ? OsuFont.Numeric.With(size: 10) : OsuFont.UI.With(size: 12, fixedWidth: true),
                     Spacing = new Vector2(UseV2Style ? 0 : -2, 0),
                     Text = $"/{maxCount}",
                     Colour = UseV2Style ? ColourInfo.GradientVertical(Colour4.White, Colour4.FromHex("#AFE8FF")) : Colour4.White,

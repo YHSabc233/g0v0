@@ -1,5 +1,5 @@
-// Copyright (c) ppy Pty Ltd <contact@ppy.sh>. Licensed under the MIT Licence.
-// See the LICENCE-OSU file in the repository root for full licence text.
+// Copyright (c) ppy Pty Ltd <contact@ppy.sh> & GooGuTeam. Licensed under the MIT Licence.
+// See the LICENCE & LICENCE-OSU file in the repository root for full licence text.
 
 using System;
 using System.Collections.Generic;
@@ -115,10 +115,10 @@ namespace osu.Game.Overlays.Chat.Listing
                                 Anchor = Anchor.CentreLeft,
                                 Origin = Anchor.CentreLeft,
                                 Text = Channel.Name,
-                                Font = OsuFont.MapleMono.With(size: text_size, weight: FontWeight.SemiBold),
+                                Font = OsuFont.UI.With(size: text_size, weight: FontWeight.SemiBold),
                                 Margin = new MarginPadding { Bottom = 2 },
                             },
-                            topicText = new OsuTextFlowContainer(t => t.Font = OsuFont.MapleMono.With(size: text_size))
+                            topicText = new OsuTextFlowContainer(t => t.Font = OsuFont.UI.With(size: text_size))
                             {
                                 RelativeSizeAxes = Axes.X,
                                 AutoSizeAxes = Axes.Y,
@@ -141,7 +141,7 @@ namespace osu.Game.Overlays.Chat.Listing
                                 Anchor = Anchor.CentreLeft,
                                 Origin = Anchor.CentreLeft,
                                 Text = Channel.ActiveUserCount?.ToLocalisableString("N0") ?? "-",
-                                Font = OsuFont.MapleMono.With(size: text_size),
+                                Font = OsuFont.UI.With(size: text_size),
                                 Margin = new MarginPadding { Bottom = 2 },
                                 Colour = colourProvider.Light3,
                             },

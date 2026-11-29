@@ -1,5 +1,5 @@
-﻿// Copyright (c) ppy Pty Ltd <contact@ppy.sh>. Licensed under the MIT Licence.
-// See the LICENCE-OSU file in the repository root for full licence text.
+﻿// Copyright (c) ppy Pty Ltd <contact@ppy.sh> & GooGuTeam. Licensed under the MIT Licence.
+// See the LICENCE & LICENCE-OSU file in the repository root for full licence text.
 
 using osu.Framework.Graphics;
 using osu.Game.Graphics.Sprites;
@@ -37,7 +37,7 @@ namespace osu.Game.Screens.Edit.Components
                 bpm = new OsuSpriteText
                 {
                     Colour = colours.Orange1,
-                    Font = OsuFont.MapleMono.With(size: 14, weight: FontWeight.SemiBold, fixedWidth: true),
+                    Font = OsuFont.UI.With(size: 14, weight: FontWeight.SemiBold, fixedWidth: true),
                     Spacing = new Vector2(-1, 0),
                     Position = new Vector2(0, 4),
                     Anchor = Anchor.CentreRight,
@@ -46,7 +46,7 @@ namespace osu.Game.Screens.Edit.Components
                 progress = new OsuSpriteText
                 {
                     Colour = colours.Purple1,
-                    Font = OsuFont.MapleMono.With(size: 14, weight: FontWeight.SemiBold, fixedWidth: true),
+                    Font = OsuFont.UI.With(size: 14, weight: FontWeight.SemiBold, fixedWidth: true),
                     Spacing = new Vector2(-1, 0),
                     Anchor = Anchor.CentreLeft,
                     Position = new Vector2(2, 4),
@@ -127,7 +127,7 @@ namespace osu.Game.Screens.Edit.Components
                         Anchor = Anchor.CentreLeft,
                         Origin = Anchor.CentreLeft,
                         Spacing = new Vector2(-2, 0),
-                        Font = OsuFont.MapleMono.With(size: 32, fixedWidth: true, weight: FontWeight.Light),
+                        Font = OsuFont.UI.With(size: 32, fixedWidth: true, weight: FontWeight.Light),
                     },
                     inputTextBox = new TimestampTextBox
                     {

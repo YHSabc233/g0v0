@@ -1,5 +1,5 @@
-// Copyright (c) ppy Pty Ltd <contact@ppy.sh>. Licensed under the MIT Licence.
-// See the LICENCE-OSU file in the repository root for full licence text.
+// Copyright (c) ppy Pty Ltd <contact@ppy.sh> & GooGuTeam. Licensed under the MIT Licence.
+// See the LICENCE & LICENCE-OSU file in the repository root for full licence text.
 
 using System.Collections.Generic;
 using osu.Framework.Allocation;
@@ -91,7 +91,7 @@ namespace osu.Game.Screens.Play.HUD
         private void load()
         {
             info.TextColour = Colour4.White;
-            info.Font = OsuFont.MapleMono.With(size: 18, weight: FontWeight.Bold);
+            info.Font = OsuFont.UI.With(size: 18, weight: FontWeight.Bold);
         }
 
         protected override void LoadComplete()

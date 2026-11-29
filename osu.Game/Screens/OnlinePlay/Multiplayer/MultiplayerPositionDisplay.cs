@@ -1,5 +1,5 @@
-// Copyright (c) ppy Pty Ltd <contact@ppy.sh>. Licensed under the MIT Licence.
-// See the LICENCE-OSU file in the repository root for full licence text.
+// Copyright (c) ppy Pty Ltd <contact@ppy.sh> & GooGuTeam. Licensed under the MIT Licence.
+// See the LICENCE & LICENCE-OSU file in the repository root for full licence text.
 
 using System;
 using System.Linq;
@@ -186,7 +186,7 @@ namespace osu.Game.Screens.OnlinePlay.Multiplayer
             {
                 return new OsuSpriteText
                 {
-                    Font = OsuFont.MapleMono.With(size: 60, weight: FontWeight.Light, fixedWidth: true),
+                    Font = OsuFont.UI.With(size: 60, weight: FontWeight.Light, fixedWidth: true),
                     Spacing = new Vector2(-8, 0),
                 };
             }

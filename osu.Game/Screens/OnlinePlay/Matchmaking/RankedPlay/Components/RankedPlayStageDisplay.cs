@@ -1,5 +1,5 @@
-// Copyright (c) ppy Pty Ltd <contact@ppy.sh>. Licensed under the MIT Licence.
-// See the LICENCE-OSU file in the repository root for full licence text.
+// Copyright (c) ppy Pty Ltd <contact@ppy.sh> & GooGuTeam. Licensed under the MIT Licence.
+// See the LICENCE & LICENCE-OSU file in the repository root for full licence text.
 
 using System;
 using osu.Framework.Allocation;
@@ -135,7 +135,7 @@ namespace osu.Game.Screens.OnlinePlay.Matchmaking.RankedPlay.Components
                         Left = 20,
                     },
                     Text = Heading,
-                    Font = OsuFont.MapleMono.With(size: 34),
+                    Font = OsuFont.UI.With(size: 34),
                     Shadow = false,
                 },
                 new Container
@@ -185,7 +185,7 @@ namespace osu.Game.Screens.OnlinePlay.Matchmaking.RankedPlay.Components
                                 Left = 10
                             },
                             UseFullGlyphHeight = false,
-                            Font = OsuFont.MapleMono.With(size: 16, fixedWidth: true, weight: FontWeight.SemiBold)
+                            Font = OsuFont.UI.With(size: 16, fixedWidth: true, weight: FontWeight.SemiBold)
                         }
                     ]
                 },
@@ -197,7 +197,7 @@ namespace osu.Game.Screens.OnlinePlay.Matchmaking.RankedPlay.Components
                         Left = 20
                     },
                     Text = Caption,
-                    Font = OsuFont.MapleMono.With(size: 24, weight: FontWeight.SemiBold)
+                    Font = OsuFont.UI.With(size: 24, weight: FontWeight.SemiBold)
                 }
             };
         }

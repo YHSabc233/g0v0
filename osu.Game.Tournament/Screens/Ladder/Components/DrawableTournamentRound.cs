@@ -1,5 +1,5 @@
-// Copyright (c) ppy Pty Ltd <contact@ppy.sh>. Licensed under the MIT Licence.
-// See the LICENCE-OSU file in the repository root for full licence text.
+// Copyright (c) ppy Pty Ltd <contact@ppy.sh> & GooGuTeam. Licensed under the MIT Licence.
+// See the LICENCE & LICENCE-OSU file in the repository root for full licence text.
 
 using JetBrains.Annotations;
 using osu.Framework.Bindables;
@@ -38,7 +38,7 @@ namespace osu.Game.Tournament.Screens.Ladder.Components
                     },
                     textName = new TournamentSpriteText
                     {
-                        Font = OsuFont.MapleMono.With(weight: FontWeight.Bold),
+                        Font = OsuFont.UI.With(weight: FontWeight.Bold),
                         Colour = TournamentGame.TEXT_COLOUR,
                         Origin = Anchor.TopCentre,
                         Anchor = Anchor.TopCentre

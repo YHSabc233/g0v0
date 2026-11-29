@@ -1,5 +1,5 @@
-// Copyright (c) ppy Pty Ltd <contact@ppy.sh>. Licensed under the MIT Licence.
-// See the LICENCE-OSU file in the repository root for full licence text.
+// Copyright (c) ppy Pty Ltd <contact@ppy.sh> & GooGuTeam. Licensed under the MIT Licence.
+// See the LICENCE & LICENCE-OSU file in the repository root for full licence text.
 
 using System;
 using osu.Framework.Allocation;
@@ -67,7 +67,7 @@ namespace osu.Game.Tournament.Screens.Ladder.Components
 
             AcronymText.Anchor = AcronymText.Origin = Anchor.CentreLeft;
             AcronymText.Padding = new MarginPadding { Left = 50 };
-            AcronymText.Font = OsuFont.MapleMono.With(size: 22, weight: FontWeight.Bold);
+            AcronymText.Font = OsuFont.UI.With(size: 22, weight: FontWeight.Bold);
 
             isWinner = () => match.Winner == Team;
 
@@ -120,7 +120,7 @@ namespace osu.Game.Tournament.Screens.Ladder.Components
                         {
                             Anchor = Anchor.Centre,
                             Origin = Anchor.Centre,
-                            Font = OsuFont.MapleMono.With(size: 22),
+                            Font = OsuFont.UI.With(size: 22),
                         }
                     }
                 }

@@ -1,5 +1,5 @@
-// Copyright (c) ppy Pty Ltd <contact@ppy.sh>. Licensed under the MIT Licence.
-// See the LICENCE-OSU file in the repository root for full licence text.
+// Copyright (c) ppy Pty Ltd <contact@ppy.sh> & GooGuTeam. Licensed under the MIT Licence.
+// See the LICENCE & LICENCE-OSU file in the repository root for full licence text.
 
 using System;
 using System.Collections.Generic;
@@ -154,7 +154,7 @@ namespace osu.Game.Screens.Edit.Timing
                                 {
                                     new OsuSpriteText
                                     {
-                                        Font = OsuFont.MapleMono.With(size: 34, weight: FontWeight.SemiBold),
+                                        Font = OsuFont.UI.With(size: 34, weight: FontWeight.SemiBold),
                                         Anchor = Anchor.Centre,
                                         Origin = Anchor.BottomCentre,
                                         Y = 5,
@@ -162,7 +162,7 @@ namespace osu.Game.Screens.Edit.Timing
                                     },
                                     bpmText = new OsuSpriteText
                                     {
-                                        Font = OsuFont.MapleMono.With(size: 23, weight: FontWeight.Regular),
+                                        Font = OsuFont.UI.With(size: 23, weight: FontWeight.Regular),
                                         Anchor = Anchor.Centre,
                                         Origin = Anchor.TopCentre,
                                         Y = -1,

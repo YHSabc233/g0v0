@@ -1,5 +1,5 @@
-// Copyright (c) ppy Pty Ltd <contact@ppy.sh>. Licensed under the MIT Licence.
-// See the LICENCE-OSU file in the repository root for full licence text.
+// Copyright (c) ppy Pty Ltd <contact@ppy.sh> & GooGuTeam. Licensed under the MIT Licence.
+// See the LICENCE & LICENCE-OSU file in the repository root for full licence text.
 
 using System;
 using osu.Framework.Allocation;
@@ -67,7 +67,7 @@ namespace osu.Game.Screens.Play
                                 {
                                     Anchor = Anchor.TopLeft,
                                     Origin = Anchor.TopLeft,
-                                    Font = OsuFont.MapleMono.With(size: name_font_size * scale_factor, weight: FontWeight.Bold),
+                                    Font = OsuFont.UI.With(size: name_font_size * scale_factor, weight: FontWeight.Bold),
                                     Colour = colours.Blue0,
                                     Text = Trigger.Name
                                 },
@@ -75,7 +75,7 @@ namespace osu.Game.Screens.Play
                                 {
                                     Anchor = Anchor.BottomLeft,
                                     Origin = Anchor.BottomLeft,
-                                    Font = OsuFont.MapleMono.With(size: count_font_size * scale_factor, weight: FontWeight.Bold),
+                                    Font = OsuFont.UI.With(size: count_font_size * scale_factor, weight: FontWeight.Bold),
                                 },
                             }
                         }

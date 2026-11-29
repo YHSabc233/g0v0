@@ -1,5 +1,5 @@
-// Copyright (c) ppy Pty Ltd <contact@ppy.sh>. Licensed under the MIT Licence.
-// See the LICENCE-OSU file in the repository root for full licence text.
+// Copyright (c) ppy Pty Ltd <contact@ppy.sh> & GooGuTeam. Licensed under the MIT Licence.
+// See the LICENCE & LICENCE-OSU file in the repository root for full licence text.
 
 using System;
 using System.Collections.Specialized;
@@ -72,7 +72,7 @@ namespace osu.Game.Tournament.Components
                         new TournamentSpriteText
                         {
                             Text = Beatmap?.GetDisplayTitleRomanisable(false, false) ?? (LocalisableString)@"unknown",
-                            Font = OsuFont.MapleMono.With(weight: FontWeight.Bold),
+                            Font = OsuFont.UI.With(weight: FontWeight.Bold),
                         },
                         new FillFlowContainer
                         {
@@ -84,24 +84,24 @@ namespace osu.Game.Tournament.Components
                                 {
                                     Text = "mapper",
                                     Padding = new MarginPadding { Right = 5 },
-                                    Font = OsuFont.MapleMono.With(weight: FontWeight.Regular, size: 14)
+                                    Font = OsuFont.UI.With(weight: FontWeight.Regular, size: 14)
                                 },
                                 new TournamentSpriteText
                                 {
                                     Text = Beatmap?.Metadata.Author.Username ?? "unknown",
                                     Padding = new MarginPadding { Right = 20 },
-                                    Font = OsuFont.MapleMono.With(weight: FontWeight.Bold, size: 14)
+                                    Font = OsuFont.UI.With(weight: FontWeight.Bold, size: 14)
                                 },
                                 new TournamentSpriteText
                                 {
                                     Text = "difficulty",
                                     Padding = new MarginPadding { Right = 5 },
-                                    Font = OsuFont.MapleMono.With(weight: FontWeight.Regular, size: 14)
+                                    Font = OsuFont.UI.With(weight: FontWeight.Regular, size: 14)
                                 },
                                 new TournamentSpriteText
                                 {
                                     Text = Beatmap?.DifficultyName ?? "unknown",
-                                    Font = OsuFont.MapleMono.With(weight: FontWeight.Bold, size: 14)
+                                    Font = OsuFont.UI.With(weight: FontWeight.Bold, size: 14)
                                 },
                             }
                         }

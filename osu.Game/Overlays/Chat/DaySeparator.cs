@@ -1,5 +1,5 @@
-// Copyright (c) ppy Pty Ltd <contact@ppy.sh>. Licensed under the MIT Licence.
-// See the LICENCE-OSU file in the repository root for full licence text.
+// Copyright (c) ppy Pty Ltd <contact@ppy.sh> & GooGuTeam. Licensed under the MIT Licence.
+// See the LICENCE & LICENCE-OSU file in the repository root for full licence text.
 
 using System;
 using osu.Framework.Allocation;
@@ -81,7 +81,7 @@ namespace osu.Game.Overlays.Chat
                                         Anchor = Anchor.CentreRight,
                                         Origin = Anchor.CentreRight,
                                         Text = Date.ToLocalTime().ToLocalisableString(@"dd MMMM yyyy").ToUpper(),
-                                        Font = OsuFont.MapleMono.With(size: TextSize, weight: FontWeight.SemiBold),
+                                        Font = OsuFont.UI.With(size: TextSize, weight: FontWeight.SemiBold),
                                         Colour = colourProvider?.Content1 ?? Colour4.White,
                                     },
                                 }

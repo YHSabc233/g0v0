@@ -1,5 +1,5 @@
-// Copyright (c) ppy Pty Ltd <contact@ppy.sh>. Licensed under the MIT Licence.
-// See the LICENCE-OSU file in the repository root for full licence text.
+// Copyright (c) ppy Pty Ltd <contact@ppy.sh> & GooGuTeam. Licensed under the MIT Licence.
+// See the LICENCE & LICENCE-OSU file in the repository root for full licence text.
 
 #nullable disable
 
@@ -106,7 +106,7 @@ namespace osu.Game.Graphics.Containers.Markdown
                     {
                         t.Colour = colourProvider.Light1;
                         t.Text = Text;
-                        t.Font = OsuFont.MapleMono.With(size: t.Font.Size);
+                        t.Font = OsuFont.UI.With(size: t.Font.Size);
                         t.Padding = new MarginPadding
                         {
                             Vertical = 1,

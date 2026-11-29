@@ -1,5 +1,5 @@
-// Copyright (c) ppy Pty Ltd <contact@ppy.sh>. Licensed under the MIT Licence.
-// See the LICENCE-OSU file in the repository root for full licence text.
+// Copyright (c) ppy Pty Ltd <contact@ppy.sh> & GooGuTeam. Licensed under the MIT Licence.
+// See the LICENCE & LICENCE-OSU file in the repository root for full licence text.
 
 using System.Collections.Generic;
 using osu.Framework.Allocation;
@@ -102,7 +102,7 @@ namespace osu.Game.Overlays.Mods
                                 },
                                 headerText = new OsuTextFlowContainer(t =>
                                 {
-                                    t.Font = OsuFont.MapleMono.With(size: 17);
+                                    t.Font = OsuFont.UI.With(size: 17);
                                     t.Shadow = false;
                                     t.Colour = Colour4.Black;
                                 })

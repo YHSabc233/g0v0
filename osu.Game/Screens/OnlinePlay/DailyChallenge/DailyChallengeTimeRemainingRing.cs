@@ -1,5 +1,5 @@
-// Copyright (c) ppy Pty Ltd <contact@ppy.sh>. Licensed under the MIT Licence.
-// See the LICENCE-OSU file in the repository root for full licence text.
+// Copyright (c) ppy Pty Ltd <contact@ppy.sh> & GooGuTeam. Licensed under the MIT Licence.
+// See the LICENCE & LICENCE-OSU file in the repository root for full licence text.
 
 using System;
 using System.ComponentModel;
@@ -78,7 +78,7 @@ namespace osu.Game.Screens.OnlinePlay.DailyChallenge
                                 timeText = new OsuSpriteText
                                 {
                                     Text = "00:00:00",
-                                    Font = OsuFont.MapleMono.With(size: 40),
+                                    Font = OsuFont.UI.With(size: 40),
                                     Anchor = Anchor.Centre,
                                     Origin = Anchor.Centre,
                                 },

@@ -1,5 +1,5 @@
-// Copyright (c) ppy Pty Ltd <contact@ppy.sh>. Licensed under the MIT Licence.
-// See the LICENCE-OSU file in the repository root for full licence text.
+// Copyright (c) ppy Pty Ltd <contact@ppy.sh> & GooGuTeam. Licensed under the MIT Licence.
+// See the LICENCE & LICENCE-OSU file in the repository root for full licence text.
 
 #nullable disable
 
@@ -64,7 +64,7 @@ namespace osu.Game.Screens.Ranking.Expanded
             s.Anchor = Anchor.TopCentre;
             s.Origin = Anchor.TopCentre;
 
-            s.Font = OsuFont.MapleMono.With(size: 60, weight: FontWeight.Light, fixedWidth: true);
+            s.Font = OsuFont.UI.With(size: 60, weight: FontWeight.Light, fixedWidth: true);
             s.Spacing = new Vector2(-5, 0);
         });
 

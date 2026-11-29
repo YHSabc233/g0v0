@@ -1,5 +1,5 @@
-// Copyright (c) ppy Pty Ltd <contact@ppy.sh>. Licensed under the MIT Licence.
-// See the LICENCE-OSU file in the repository root for full licence text.
+// Copyright (c) ppy Pty Ltd <contact@ppy.sh> & GooGuTeam. Licensed under the MIT Licence.
+// See the LICENCE & LICENCE-OSU file in the repository root for full licence text.
 
 using System;
 using System.Linq;
@@ -599,7 +599,7 @@ namespace osu.Game.Screens.OnlinePlay.Matchmaking.Queue
                         Origin = Anchor.BottomCentre,
                         Y = -4,
                         Text = $"Your rating ({rating})",
-                        Font = OsuFont.MapleMono.With(size: 12),
+                        Font = OsuFont.UI.With(size: 12),
                     }
                 };
             }
@@ -694,7 +694,7 @@ namespace osu.Game.Screens.OnlinePlay.Matchmaking.Queue
                             {
                                 ratingText = new OsuSpriteText
                                 {
-                                    Font = OsuFont.MapleMono.With(weight: FontWeight.SemiBold)
+                                    Font = OsuFont.UI.With(weight: FontWeight.SemiBold)
                                 },
                                 new FillFlowContainer
                                 {
@@ -709,7 +709,7 @@ namespace osu.Game.Screens.OnlinePlay.Matchmaking.Queue
                                         },
                                         valueText = new OsuSpriteText
                                         {
-                                            Font = OsuFont.MapleMono.With(size: 12)
+                                            Font = OsuFont.UI.With(size: 12)
                                         }
                                     }
                                 }

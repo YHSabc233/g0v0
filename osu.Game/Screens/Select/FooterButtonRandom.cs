@@ -1,5 +1,5 @@
-// Copyright (c) ppy Pty Ltd <contact@ppy.sh>. Licensed under the MIT Licence.
-// See the LICENCE-OSU file in the repository root for full licence text.
+// Copyright (c) ppy Pty Ltd <contact@ppy.sh> & GooGuTeam. Licensed under the MIT Licence.
+// See the LICENCE & LICENCE-OSU file in the repository root for full licence text.
 
 using System;
 using osu.Framework.Allocation;
@@ -43,7 +43,7 @@ namespace osu.Game.Screens.Select
                 {
                     randomSpriteText = new OsuSpriteText
                     {
-                        Font = OsuFont.MapleMono.With(size: 16),
+                        Font = OsuFont.UI.With(size: 16),
                         AlwaysPresent = true,
                         Anchor = Anchor.TopCentre,
                         Origin = Anchor.TopCentre,
@@ -51,7 +51,7 @@ namespace osu.Game.Screens.Select
                     },
                     rewindSpriteText = new OsuSpriteText
                     {
-                        Font = OsuFont.MapleMono.With(size: 16),
+                        Font = OsuFont.UI.With(size: 16),
                         AlwaysPresent = true,
                         Anchor = Anchor.TopCentre,
                         Origin = Anchor.TopCentre,
@@ -76,7 +76,7 @@ namespace osu.Game.Screens.Select
                         AlwaysPresent = true, // make sure the button is sized large enough to always show this
                         Anchor = Anchor.BottomCentre,
                         Origin = Anchor.BottomCentre,
-                        Font = OsuFont.MapleMono.With(size: 16),
+                        Font = OsuFont.UI.With(size: 16),
                     });
 
                     fallingRewind.FadeOutFromOne(fade_time, Easing.In);

@@ -1,5 +1,5 @@
-// Copyright (c) ppy Pty Ltd <contact@ppy.sh>. Licensed under the MIT Licence.
-// See the LICENCE-OSU file in the repository root for full licence text.
+// Copyright (c) ppy Pty Ltd <contact@ppy.sh> & GooGuTeam. Licensed under the MIT Licence.
+// See the LICENCE & LICENCE-OSU file in the repository root for full licence text.
 
 using osu.Framework.Allocation;
 using osu.Framework.Audio;
@@ -92,7 +92,7 @@ namespace osu.Game.Screens.OnlinePlay.Matchmaking.RankedPlay
                                         Origin = Anchor.Centre,
                                         Shear = -OsuGame.SHEAR,
                                         Padding = new MarginPadding { Vertical = 20 },
-                                        Font = OsuFont.MapleMono.With(size: 72),
+                                        Font = OsuFont.UI.With(size: 72),
                                         Shadow = false,
                                         Text = stageName,
                                     },
@@ -141,7 +141,7 @@ namespace osu.Game.Screens.OnlinePlay.Matchmaking.RankedPlay
                             Anchor = Anchor.CentreLeft,
                             Origin = Anchor.CentreLeft,
                             UseFullGlyphHeight = false,
-                            Font = OsuFont.MapleMono.With(size: 32),
+                            Font = OsuFont.UI.With(size: 32),
                             Text = $"{PickingUser.Username}'s pick",
                             Colour = colourScheme.Primary,
                         },

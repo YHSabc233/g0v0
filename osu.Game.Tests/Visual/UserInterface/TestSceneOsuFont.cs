@@ -1,5 +1,5 @@
-// Copyright (c) ppy Pty Ltd <contact@ppy.sh>. Licensed under the MIT Licence.
-// See the LICENCE-OSU file in the repository root for full licence text.
+// Copyright (c) ppy Pty Ltd <contact@ppy.sh> & GooGuTeam. Licensed under the MIT Licence.
+// See the LICENCE & LICENCE-OSU file in the repository root for full licence text.
 
 #nullable disable
 
@@ -42,7 +42,7 @@ namespace osu.Game.Tests.Visual.UserInterface
 
         private void updateFont()
         {
-            FontUsage usage = OsuFont.MapleMono;
+            FontUsage usage = OsuFont.UI;
             spriteText.Font = usage.With(size: 40, weight: weight.Value);
         }
 

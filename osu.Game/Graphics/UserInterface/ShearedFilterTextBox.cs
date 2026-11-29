@@ -1,5 +1,5 @@
-// Copyright (c) ppy Pty Ltd <contact@ppy.sh>. Licensed under the MIT Licence.
-// See the LICENCE-OSU file in the repository root for full licence text.
+// Copyright (c) ppy Pty Ltd <contact@ppy.sh> & GooGuTeam. Licensed under the MIT Licence.
+// See the LICENCE & LICENCE-OSU file in the repository root for full licence text.
 
 using osu.Framework.Allocation;
 using osu.Framework.Graphics;
@@ -36,7 +36,7 @@ namespace osu.Game.Graphics.UserInterface
                 {
                     Anchor = Anchor.BottomLeft,
                     Origin = Anchor.TopLeft,
-                    Font = OsuFont.MapleMono.With(size: filter_text_size, weight: FontWeight.SemiBold),
+                    Font = OsuFont.UI.With(size: filter_text_size, weight: FontWeight.SemiBold),
                     Margin = new MarginPadding { Top = 2, Left = -1 },
                     Colour = colours.Yellow
                 });

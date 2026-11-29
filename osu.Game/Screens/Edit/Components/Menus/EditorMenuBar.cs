@@ -1,5 +1,5 @@
-﻿// Copyright (c) ppy Pty Ltd <contact@ppy.sh>. Licensed under the MIT Licence.
-// See the LICENCE-OSU file in the repository root for full licence text.
+﻿// Copyright (c) ppy Pty Ltd <contact@ppy.sh> & GooGuTeam. Licensed under the MIT Licence.
+// See the LICENCE & LICENCE-OSU file in the repository root for full licence text.
 
 using osu.Framework.Allocation;
 using osu.Framework.Graphics;
@@ -65,10 +65,10 @@ namespace osu.Game.Screens.Edit.Components.Menus
                 },
             });
 
-            text.AddText(@"g0v0!", t => t.Font = OsuFont.MapleMono);
+            text.AddText(@"g0v0!", t => t.Font = OsuFont.UI);
             text.AddText(@"editor", t =>
             {
-                t.Font = OsuFont.MapleMono;
+                t.Font = OsuFont.UI;
                 t.Colour = colourProvider.Highlight1;
             });
         }
