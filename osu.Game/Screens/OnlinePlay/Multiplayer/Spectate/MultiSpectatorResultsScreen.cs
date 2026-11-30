@@ -14,6 +14,9 @@ namespace osu.Game.Screens.OnlinePlay.Multiplayer.Spectate
         {
         }
 
+        // the statistics of the spectated play open on their own, which the default layout provides.
+        public override bool UsesSkinLayout => false;
+
         protected override void LoadComplete()
         {
             base.LoadComplete();
