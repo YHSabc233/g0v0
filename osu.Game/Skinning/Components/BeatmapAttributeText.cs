@@ -247,6 +247,7 @@ namespace osu.Game.Skinning.Components
         protected override void SetFont(FontUsage font) => text.Font = font.With(size: DEFAULT_TEXT_SIZE);
 
         protected override void SetTextColour(Colour4 textColour) => text.Colour = textColour;
+        protected override void SetTextShadow(bool shadow) => text.Shadow = shadow;
 
         protected override void Dispose(bool isDisposing)
         {
