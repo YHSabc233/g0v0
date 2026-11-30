@@ -1,5 +1,5 @@
-// Copyright (c) ppy Pty Ltd <contact@ppy.sh>. Licensed under the MIT Licence.
-// See the LICENCE-OSU file in the repository root for full licence text.
+// Copyright (c) ppy Pty Ltd <contact@ppy.sh> & GooGuTeam. Licensed under the MIT Licence.
+// See the LICENCE & LICENCE-OSU file in the repository root for full licence text.
 // Ported from ShikkesoraSIM/torii-osu, commit 8d7f1f25b737263dd140bbe59b0d51b999a7fc24.
 
 using System;
@@ -21,25 +21,23 @@ using osuTK.Graphics;
 namespace osu.Game.Screens.Select
 {
     /// <summary>
-    /// torii: dropdown estilo osu!stable para la barra de arriba del song-select legacy. caja negra
-    /// redondeada con borde de 1px de color, un label y un chevron hacia abajo, mas una lista de
-    /// opciones negra y plana que se ilumina con el accent al hacer hover. todo el comportamiento
-    /// (abrir/cerrar/seleccionar/teclado) viene del <see cref="Dropdown{T}"/> del framework; aca solo
-    /// piso el look.
+    /// Dropdown for the top bar of legacy song select: a rounded black box
+    /// (open / close / select / keyboard) comes from the framework's <see cref="Dropdown{T}"/>; this
+    /// only overrides the look.
     /// </summary>
     public partial class LegacyStableDropdown<T> : Dropdown<T>
     {
         /// <summary>
-        /// el "highlight colour" de stable para este dropdown (azul para Group, verde para Sort). define
-        /// el borde de la caja y el color de hover de las opciones.
+        /// "highlight colour" for this dropdown (blue for Group, green for Sort). It sets
+        /// the box's border and the options' hover colour.
         /// </summary>
         public Color4 AccentColour { get; init; } = Color4.White;
 
-        /// <summary>el tinte de hover de las opciones, por si tiene que ser distinto al borde de la caja
-        /// (el dropdown de ranking de stable tiene caja cyan pero hover rosa). por defecto usa <see cref="AccentColour"/>.</summary>
+        /// <summary>The options' hover tint, in case it has to differ from the box's border
+        /// (The ranking dropdown has a cyan box but a pink hover.) Defaults to <see cref="AccentColour"/>.</summary>
         public Color4? HoverColour { get; init; }
 
-        /// <summary>override opcional para como se arma el texto de cada item (ej "Global Ranking").</summary>
+        /// <summary>Optional override for how each item's text is built (e.g. "Global Ranking").</summary>
         public Func<T, LocalisableString>? ItemText { get; init; }
 
         protected override DropdownHeader CreateHeader() => new LegacyDropdownHeader();
@@ -49,9 +47,9 @@ namespace osu.Game.Screens.Select
         [BackgroundDependencyLoader]
         private void load()
         {
-            // AccentColour todavia no esta seteado cuando CreateHeader()/CreateMenu() corren adentro
-            // del ctor base, asi que el borde de color y el tinte de hover hay que aplicarlos aca (si no
-            // se quedan en el blanco por defecto).
+            // AccentColour is not set yet when CreateHeader() / CreateMenu() run inside
+            // the base constructor, so the coloured border and the hover tint have to be applied here (otherwise
+            // they stay at the default white).
             Header.BorderColour = AccentColour;
             ((LegacyDropdownMenu)Menu).AccentColour = HoverColour ?? AccentColour;
         }
@@ -87,8 +85,8 @@ namespace osu.Game.Screens.Select
                 CornerRadius = 5;
                 BorderThickness = 2;
 
-                // semitransparente asi el color de la decoracion skinnable de arriba se transluce por la
-                // caja (las cajas Group/Sort/ranking de stable estan tinteadas, no negro solido).
+                // Semi-transparent so the colour of the skinnable decoration above shows through the
+                // box (Group / Sort / ranking boxes are tinted, not solid black).
                 BackgroundColour = new Color4(0f, 0f, 0f, 0.45f);
                 BackgroundColourHover = new Color4(0.16f, 0.16f, 0.16f, 0.6f);
 
@@ -101,7 +99,7 @@ namespace osu.Game.Screens.Select
                         Anchor = Anchor.CentreLeft,
                         Origin = Anchor.CentreLeft,
                         RelativeSizeAxes = Axes.X,
-                        Padding = new MarginPadding { Right = 16 },
+                        Padding = new MarginPadding { Right = 21 },
                         Font = LegacyFonts.Get(19, FontWeight.Regular),
                     },
                     new SpriteIcon
@@ -109,7 +107,7 @@ namespace osu.Game.Screens.Select
                         Anchor = Anchor.CentreRight,
                         Origin = Anchor.CentreRight,
                         Icon = FontAwesome.Solid.ChevronDown,
-                        Size = new Vector2(9),
+                        Size = new Vector2(15),
                     },
                 };
             }
@@ -134,7 +132,7 @@ namespace osu.Game.Screens.Select
         {
             private Color4 accent = Color4.White;
 
-            /// <summary>el tinte de hover de las opciones (azul/verde/cyan). tambien se aplica a los items ya existentes.</summary>
+            /// <summary>The options' hover tint (blue / green / cyan). Also applied to existing items.</summary>
             public Color4 AccentColour
             {
                 get => accent;
@@ -155,7 +153,6 @@ namespace osu.Game.Screens.Select
             [BackgroundDependencyLoader]
             private void load()
             {
-                // negro oscuro medio transparente (las opciones de stable son ~negro alpha 240/255).
                 BackgroundColour = new Color4(0f, 0f, 0f, 0.9f);
             }
 
@@ -206,7 +203,6 @@ namespace osu.Game.Screens.Select
                 protected override void UpdateForegroundColour()
                 {
                     base.UpdateForegroundColour();
-                    // la opcion seleccionada se ve en bold en la lista abierta (como stable).
                     content.Font = LegacyFonts.Get(17, IsSelected ? FontWeight.Bold : FontWeight.Regular);
                 }
             }

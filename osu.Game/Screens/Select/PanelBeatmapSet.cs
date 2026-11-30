@@ -126,7 +126,7 @@ namespace osu.Game.Screens.Select
                     {
                         titleText = new OsuSpriteText
                         {
-                            Font = OsuFont.Style.Heading1.With(typeface: Typeface.MapleMono),
+                            Font = OsuFont.Style.Heading1.With(typeface: Typeface.Inter),
                         },
                         artistText = new OsuSpriteText
                         {
@@ -199,6 +199,7 @@ namespace osu.Game.Screens.Select
             var beatmapSet = groupedBeatmapSet.BeatmapSet;
 
             // Choice of background image matches BSS implementation (always uses the lowest `beatmap_id` from the set).
+            scheduledBackgroundRetrieval?.Cancel();
             scheduledBackgroundRetrieval = Scheduler.AddDelayed(s => setBackground.Beatmap = beatmaps.GetWorkingBeatmap(s.Beatmaps.MinBy(b => b.OnlineID)), beatmapSet, 50);
 
             titleText.Text = new RomanisableString(beatmapSet.Metadata.TitleUnicode, beatmapSet.Metadata.Title);
@@ -224,6 +225,23 @@ namespace osu.Game.Screens.Select
 
         [Resolved]
         private ManageCollectionsDialog? manageCollectionsDialog { get; set; }
+
+        protected override void OnLegacyRightClick()
+        {
+            if (Item == null)
+                return;
+
+            var beatmapSet = groupedBeatmapSet.BeatmapSet;
+
+            if (!Expanded.Value || Carousel?.CurrentBeatmap?.BeatmapSet?.Equals(beatmapSet) != true)
+                Carousel?.Activate(Item);
+
+            var target = Carousel?.CurrentBeatmap?.BeatmapSet?.Equals(beatmapSet) == true
+                ? Carousel.CurrentBeatmap
+                : beatmapSet.Beatmaps.FirstOrDefault();
+
+            (songSelect as SongSelect)?.OpenLegacyBeatmapOptions(target);
+        }
 
         public override MenuItem[] ContextMenuItems
         {

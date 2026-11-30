@@ -1,5 +1,5 @@
-// Copyright (c) ppy Pty Ltd <contact@ppy.sh>. Licensed under the MIT Licence.
-// See the LICENCE-OSU file in the repository root for full licence text.
+// Copyright (c) ppy Pty Ltd <contact@ppy.sh> & GooGuTeam. Licensed under the MIT Licence.
+// See the LICENCE & LICENCE-OSU file in the repository root for full licence text.
 // Ported from ShikkesoraSIM/torii-osu, commit 8d7f1f25b737263dd140bbe59b0d51b999a7fc24.
 
 using System;
@@ -12,12 +12,17 @@ using osu.Framework.Bindables;
 using osu.Framework.Extensions;
 using osu.Framework.Graphics;
 using osu.Framework.Graphics.Containers;
+using osu.Framework.Graphics.Cursor;
 using osu.Framework.Graphics.Sprites;
+using osu.Framework.Localisation;
 using osu.Game.Beatmaps;
+using osu.Game.Configuration;
 using osu.Game.Graphics;
 using osu.Game.Graphics.Sprites;
 using osu.Game.Rulesets;
+using osu.Game.Rulesets.Difficulty;
 using osu.Game.Rulesets.Mods;
+using osu.Game.Rulesets.Objects.Legacy;
 using osu.Game.Rulesets.Objects.Types;
 using osu.Game.Skinning;
 using osu.Game.Utils;
@@ -27,12 +32,7 @@ using osuTK.Graphics;
 namespace osu.Game.Screens.Select
 {
     /// <summary>
-    /// torii: el bloque de info del beatmap estilo osu!stable (arriba a la izquierda del song select legacy).
-    /// replica el layout exacto del stable (SongSelection.cs:261-289): el icono de ranked-status en la
-    /// esquina, el titulo pegado arriba de todo, despues mapper / length-bpm-objects / cantidad de circulos /
-    /// stats de dificultad. las coords son las del stable (espacio de 480) x1.6 para que peguen con el espacio
-    /// legacy de 1366x768. length/BPM y los stats se tiñen con los mods activos (rojo = mas dificil,
-    /// verde = mas facil), como stable con DT/HT/HR/EZ.
+    /// Beatmap info block (top left of legacy song select).
     /// </summary>
     public partial class LegacyBeatmapInfoPanel : CompositeDrawable
     {
@@ -57,7 +57,9 @@ namespace osu.Game.Screens.Select
         private OsuSpriteText mapperText = null!;
         private FillFlowContainer lengthLine = null!;
         private OsuSpriteText countsText = null!;
-        private FillFlowContainer statsLine = null!;
+        private DetailsLine statsLine = null!;
+
+        public Drawable StatsLine => statsLine;
 
         private ISkinSource skin = null!;
 
@@ -66,18 +68,19 @@ namespace osu.Game.Screens.Select
         private IBindable<StarDifficulty>? starDifficulty;
         private CancellationTokenSource? starCancellation;
 
-        // el SR SIN mods calculado en vivo, base de comparacion para el tinte. comparar contra
-        // info.StarRating (el valor de la base) tiñe al azar: el calculador actual suele diferir
-        // unas centesimas del valor guardado aunque no haya ningun mod puesto.
+        // The live-calculated star rating without mods, the baseline for the tint. Comparing against
+        // info.StarRating (the stored value) tints at random: the current calculator often differs
+        // from the stored value by a few hundredths even with no mods selected.
         private double? baselineStars;
         private CancellationTokenSource? baselineCancellation;
 
         private Ruleset? rulesetInstance;
         private RulesetInfo? rulesetInstanceSource;
+        private ModSettingChangeTracker? modSettingChangeTracker;
 
-        // valor subido por mods = mas dificil = calido; bajado = mas facil = frio.
-        private static readonly Color4 harder_colour = new Color4(255, 102, 102, 255);
-        private static readonly Color4 easier_colour = new Color4(130, 220, 130, 255);
+        // The legacy stat tint colours (SongSelection.UpdateDetails): warm pink when harder, LightBlue when easier.
+        private static readonly Color4 harder_colour = new Color4(246, 154, 161, 255);
+        private static readonly Color4 easier_colour = Color4.LightBlue;
 
         private static string formatCounts(WorkingBeatmap working)
         {
@@ -90,6 +93,8 @@ namespace osu.Game.Screens.Select
                     switch (hitObject)
                     {
                         case IHasPath:
+                        case ConvertHold:
+                        case IHasDuration and IHasColumn:
                             sliders++;
                             break;
 
@@ -107,7 +112,6 @@ namespace osu.Game.Screens.Select
             }
             catch
             {
-                // decode fallido (archivo corrupto / faltante); stable tambien muestra ceros aca.
                 return @"Circles: 0   Sliders: 0   Spinners: 0";
             }
         }
@@ -125,10 +129,9 @@ namespace osu.Game.Screens.Select
                     Anchor = Anchor.TopLeft,
                     Origin = Anchor.Centre,
                     Position = new Vector2(19, 19),
-                    Size = new Vector2(28),
                 },
-                // glyph de fallback cuando ni el skin ni el classic bundleado traen el icono de
-                // status (selection-ranked / selection-loved / etc).
+                // Fallback glyph when neither the skin nor the bundled classic skin has the status icon
+                // (selection-ranked / selection-loved / etc).
                 statusGlyph = new SpriteIcon
                 {
                     Anchor = Anchor.TopLeft,
@@ -138,14 +141,20 @@ namespace osu.Game.Screens.Select
                     Shadow = true,
                     Alpha = 0,
                 },
-                // el titulo va pegado arriba de todo, corrido para pasar el icono de status (stable 21,-3).
-                // con depth mas alta asi siempre queda DETRAS de las lineas de detalle cuando un titulo
-                // largo/alto se les superpone.
+                // It has a higher depth so it always stays behind the detail lines when a long / tall title
+                // overlaps them.
                 titleText = line(new Vector2(34, -3), 28, FontWeight.Light, depth: 1),
                 mapperText = line(new Vector2(37, 19), 18, FontWeight.Light),
                 lengthLine = flowLine(new Vector2(2, 38)),
                 countsText = line(new Vector2(2, 58), 18, FontWeight.Bold),
-                statsLine = flowLine(new Vector2(2, 78)),
+                statsLine = new DetailsLine
+                {
+                    Anchor = Anchor.TopLeft,
+                    Origin = Anchor.TopLeft,
+                    Position = new Vector2(2, 78),
+                    AutoSizeAxes = Axes.Both,
+                    Direction = FillDirection.Horizontal,
+                },
             };
 
             static OsuSpriteText line(Vector2 position, float size, FontWeight weight, float depth = 0) => new OsuSpriteText
@@ -188,12 +197,24 @@ namespace osu.Game.Screens.Select
         {
             base.LoadComplete();
             beatmap.BindValueChanged(_ => updateDisplay(), true);
-            // mods y ruleset afectan la linea de length/BPM y la de stats; el bindable de star
-            // rating de abajo ya trackea los cambios de mod/ruleset por su cuenta.
-            mods.BindValueChanged(_ => Scheduler.AddOnce(refreshModSensitiveLines));
+            // Mods and ruleset affect the length / BPM line and the stats line; the star rating
+            // bindable below already tracks mod / ruleset changes itself.
+            mods.BindValueChanged(m =>
+            {
+                modSettingChangeTracker?.Dispose();
+                modSettingChangeTracker = null;
+
+                if (m.NewValue.Count > 0)
+                {
+                    modSettingChangeTracker = new ModSettingChangeTracker(m.NewValue);
+                    modSettingChangeTracker.SettingChanged += _ => Scheduler.AddOnce(refreshModSensitiveLines);
+                }
+
+                Scheduler.AddOnce(refreshModSensitiveLines);
+            }, true);
             ruleset.BindValueChanged(_ =>
             {
-                // el baseline sin mods depende del ruleset (convertidos cambian de SR).
+                // The no-mod baseline depends on the ruleset (converts change star rating).
                 refreshBaselineStars();
                 Scheduler.AddOnce(refreshModSensitiveLines);
             });
@@ -202,13 +223,18 @@ namespace osu.Game.Screens.Select
         private void refreshBaselineStars()
         {
             baselineCancellation?.Cancel();
+            baselineCancellation?.Dispose();
             baselineStars = null;
 
             var info = beatmap.Value.BeatmapInfo;
-            var token = (baselineCancellation = new CancellationTokenSource()).Token;
+            var cts = baselineCancellation = new CancellationTokenSource();
+            var token = cts.Token;
 
             difficultyCache.GetDifficultyAsync(info, ruleset.Value, null, token).ContinueWith(task =>
             {
+                if (task.Exception != null || !task.IsCompletedSuccessfully || token.IsCancellationRequested)
+                    return;
+
                 if (task.GetResultSafely() is StarDifficulty diff)
                 {
                     Schedule(() =>
@@ -220,7 +246,7 @@ namespace osu.Game.Screens.Select
                         Scheduler.AddOnce(refreshStatsLine);
                     });
                 }
-            }, token);
+            });
         }
 
         private void updateDisplay()
@@ -229,12 +255,17 @@ namespace osu.Game.Screens.Select
             var info = working.BeatmapInfo;
             var metadata = info.Metadata;
 
-            titleText.Text = $"{metadata.Artist} - {metadata.Title} [{info.DifficultyName}]";
+            var artist = new RomanisableString(metadata.ArtistUnicode, metadata.Artist);
+            var title = new RomanisableString(metadata.TitleUnicode, metadata.Title);
+            string difficultySuffix = string.IsNullOrEmpty(info.DifficultyName) ? string.Empty : $" [{info.DifficultyName}]";
+
+            titleText.Text = LocalisableString.Interpolate($"{artist} - {title}{difficultySuffix}");
             mapperText.Text = $"Mapped by {metadata.Author.Username}";
 
-            // star rating con los mods actuales aplicados; el bindable ademas se actualiza solo
-            // con los cambios de mod/ruleset.
+            // Star rating with the current mods applied; the bindable also updates itself
+            // on mod / ruleset changes.
             starCancellation?.Cancel();
+            starCancellation?.Dispose();
             starDifficulty?.UnbindAll();
             starDifficulty = difficultyCache.GetBindableDifficulty(info, (starCancellation = new CancellationTokenSource()).Token);
             starDifficulty.BindValueChanged(_ => Scheduler.AddOnce(refreshStatsLine));
@@ -244,43 +275,44 @@ namespace osu.Game.Screens.Select
             refreshLengthLine();
             refreshStatsLine();
 
-            // la cantidad de circles/sliders/spinners no esta en la base local (solo los totales),
-            // asi que la derivamos de los hit objects reales como hace stable. si el beatmap ya
-            // esta decodeado en memoria lo usamos directo; si no, decodeamos en un task de fondo
-            // (los mapas grandes tardan unas decenas de ms) y llenamos la linea cuando termina.
+            // Circle / slider / spinner counts are not in the local database (only totals),
+            // decoded in memory use it directly; otherwise decode in a background task
+            // (large maps take a few tens of ms) and fill in the line when it finishes.
             countsCancellation?.Cancel();
+            countsCancellation?.Dispose();
+            countsCancellation = null;
 
-            if (working.BeatmapLoaded)
-                countsText.Text = formatCounts(working);
-            else
+            countsText.Text = string.Empty;
+            var cts = countsCancellation = new CancellationTokenSource();
+            var token = cts.Token;
+
+            Task.Run(() =>
             {
-                countsText.Text = string.Empty;
+                if (token.IsCancellationRequested)
+                    return;
 
-                var cts = countsCancellation = new CancellationTokenSource();
+                string text = formatCounts(working);
+                double length = working.CalculatePlayableLength();
 
-                Task.Run(() =>
+                Schedule(() =>
                 {
-                    string text = formatCounts(working);
-
-                    Schedule(() =>
+                    if (!token.IsCancellationRequested)
                     {
-                        if (!cts.IsCancellationRequested)
-                            countsText.Text = text;
-                    });
-                }, cts.Token);
-            }
+                        countsText.Text = text;
+                        working.BeatmapInfo.Length = length;
+                        refreshLengthLine();
+                    }
+                });
+            }, token);
 
             var status = info.BeatmapSet?.Status ?? info.Status;
 
-            var tex = skin.GetTexture(statusTextureName(status)) ?? skins.DefaultClassicSkin.GetTexture(statusTextureName(status));
+            var tex = skin.GetStableTexture(statusTextureName(status)) ?? skins.DefaultClassicSkin.GetStableTexture(statusTextureName(status));
             statusIcon.Texture = tex;
 
             if (tex != null)
             {
-                // encajar en el slot de 28px manteniendo el aspecto; forzar cuadrado estiraba a lo
-                // ancho los iconos no cuadrados (ej. selection-question es 15x26).
-                float fit = Math.Min(28f / tex.DisplayWidth, 28f / tex.DisplayHeight);
-                statusIcon.Size = new Vector2(tex.DisplayWidth, tex.DisplayHeight) * fit;
+                statusIcon.Size = new Vector2(tex.DisplayWidth, tex.DisplayHeight);
                 statusIcon.Alpha = 1;
                 statusGlyph.Alpha = 0;
             }
@@ -304,7 +336,10 @@ namespace osu.Game.Screens.Select
             int total = info.TotalObjectCount >= 0 ? info.TotalObjectCount : 0;
 
             double rate = ModUtils.CalculateRateWithMods(mods.Value);
-            int lengthSeconds = (int)(info.Length / rate / 1000);
+            double rawSeconds = rate > 0 ? info.Length / rate / 1000 : 0;
+            long lengthSeconds = double.IsNaN(rawSeconds) || rawSeconds <= 0
+                ? 0
+                : (long)Math.Round(Math.Min(rawSeconds, TimeSpan.MaxValue.TotalSeconds));
             int bpm = FormatUtils.RoundBPM(info.BPM, rate);
 
             var rateColour = rate > 1.0005 ? harder_colour : rate < 0.9995 ? easier_colour : Color4.White;
@@ -327,7 +362,7 @@ namespace osu.Game.Screens.Select
                 rulesetInstanceSource = ruleset.Value;
             }
 
-            // primero el orden de stats de stable (CS AR OD HP), despues los extras del ruleset.
+            // Stat order first (CS AR OD HP), then the ruleset's extras.
             string[] preferredOrder = { @"CS", @"AR", @"OD", @"HP" };
 
             var attributes = rulesetInstance.GetBeatmapAttributesForDisplay(info, mods.Value)
@@ -335,7 +370,19 @@ namespace osu.Game.Screens.Select
                                             {
                                                 int i = Array.IndexOf(preferredOrder, a.Acronym);
                                                 return i < 0 ? int.MaxValue : i;
-                                            });
+                                            })
+                                            .ToArray();
+
+            double rate = ModUtils.CalculateRateWithMods(mods.Value);
+            IReadOnlyList<Mod> nonRateMods = mods.Value.Any(m => m is IApplicableToRate)
+                ? mods.Value.Where(m => m is not IApplicableToRate).ToArray()
+                : mods.Value;
+
+            Dictionary<string, float>? nonRateLookup = ReferenceEquals(nonRateMods, mods.Value)
+                ? null
+                : rulesetInstance.GetBeatmapAttributesForDisplay(info, nonRateMods)
+                                 .GroupBy(a => a.Acronym)
+                                 .ToDictionary(g => g.Key, g => g.First().AdjustedValue);
 
             bool first = true;
 
@@ -345,12 +392,27 @@ namespace osu.Game.Screens.Select
                     : attribute.AdjustedValue < attribute.OriginalValue - 0.005f ? easier_colour
                     : Color4.White;
 
-                segments.Add(($"{(first ? string.Empty : @" ")}{attribute.Acronym}:{attribute.AdjustedValue:0.##}", colour));
+                string arrow = string.Empty;
+
+                if (nonRateLookup != null && (attribute.Acronym == @"AR" || attribute.Acronym == @"OD" || attribute.Acronym == @"HP"))
+                {
+                    if (nonRateLookup.TryGetValue(attribute.Acronym, out float nonRateValue))
+                    {
+                        if (attribute.AdjustedValue > nonRateValue + 0.005f)
+                            arrow = @"▴";
+                        else if (attribute.AdjustedValue < nonRateValue - 0.005f)
+                            arrow = @"▾";
+                        else if (attribute.Acronym == @"HP" && attribute.AdjustedValue > 0)
+                            arrow = rate > 1.0005 ? @"▴" : rate < 0.9995 ? @"▾" : string.Empty;
+                    }
+                }
+
+                segments.Add(($"{(first ? string.Empty : @" ")}{attribute.Acronym}:{attribute.AdjustedValue:0.##}{arrow}", colour));
                 first = false;
             }
 
-            // tinte solo contra el baseline vivo sin mods (misma version del calculador); hasta
-            // que llega, blanco. el valor mostrado si puede caer al de la base mientras calcula.
+            // Tint only against the live no-mod baseline (same calculator version); until it
+            // arrives, white. The displayed value may fall back to the stored one while calculating.
             double stars = starDifficulty?.Value.Stars ?? info.StarRating;
             var starColour = Color4.White;
 
@@ -361,16 +423,54 @@ namespace osu.Game.Screens.Select
                     : Color4.White;
             }
 
-            segments.Add(($"   Star Rating: {stars:0.0}", starColour));
+            segments.Add(($"   Star Rating: {Math.Floor(stars * 100) / 100:0.##}", starColour));
 
             setSegments(statsLine, 13, FontWeight.Bold, segments);
+            statsLine.TooltipText = createDetailsTooltip(attributes);
+        }
+
+        /// <summary>
+        /// Shown when hovering the difficulty line: approach time and hit windows, then object radius
+        /// </summary>
+        private static LocalisableString createDetailsTooltip(IEnumerable<RulesetBeatmapAttribute> attributes)
+        {
+            string[] detailOrder = { @"AR", @"OD", @"CS" };
+
+            var lines = attributes.Select(a => (attribute: a, order: Array.IndexOf(detailOrder, a.Acronym)))
+                                  .Where(a => a.order >= 0)
+                                  .OrderBy(a => a.order)
+                                  .SelectMany(a => a.attribute.AdditionalMetrics)
+                                  .Select(m => LocalisableString.Interpolate($@"{m.Name}: {m.Value}"))
+                                  .ToArray();
+
+            if (lines.Length == 0)
+                return default;
+
+            LocalisableString text = lines[0];
+
+            for (int i = 1; i < lines.Length; i++)
+                text = LocalisableString.Interpolate($"{text}\n{lines[i]}");
+
+            return text;
         }
 
         protected override void Dispose(bool isDisposing)
         {
             countsCancellation?.Cancel();
+            countsCancellation?.Dispose();
+            countsCancellation = null;
+
             starCancellation?.Cancel();
+            starCancellation?.Dispose();
+            starCancellation = null;
+
             baselineCancellation?.Cancel();
+            baselineCancellation?.Dispose();
+            baselineCancellation = null;
+
+            modSettingChangeTracker?.Dispose();
+            modSettingChangeTracker = null;
+
             base.Dispose(isDisposing);
         }
 
@@ -413,6 +513,11 @@ namespace osu.Game.Screens.Select
                 default:
                     return @"selection-question";
             }
+        }
+
+        private partial class DetailsLine : FillFlowContainer, IHasTooltip
+        {
+            public LocalisableString TooltipText { get; set; }
         }
     }
 }

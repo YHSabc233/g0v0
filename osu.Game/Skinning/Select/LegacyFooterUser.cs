@@ -4,39 +4,24 @@
 
 using osu.Framework.Allocation;
 using osu.Framework.Bindables;
-using osu.Framework.Extensions.Color4Extensions;
 using osu.Framework.Extensions.ObjectExtensions;
 using osu.Framework.Graphics;
-using osu.Framework.Graphics.Containers;
-using osu.Framework.Graphics.Primitives;
-using osu.Framework.Graphics.Sprites;
 using osu.Framework.Input.Events;
-using osu.Game.Audio;
-using osu.Game.Graphics;
-using osu.Game.Graphics.Containers;
-using osu.Game.Graphics.Sprites;
+using osu.Game.Localisation;
 using osu.Game.Online;
 using osu.Game.Online.API;
 using osu.Game.Online.API.Requests.Responses;
 using osu.Game.Overlays;
 using osu.Game.Rulesets;
-using osu.Game.Users.Drawables;
-using osuTK;
 using osuTK.Graphics;
 
 namespace osu.Game.Skinning.Select
 {
-    public partial class LegacyFooterUser : CompositeDrawable
+    /// <summary>
+    /// the local user's <see cref="LegacyUserCard"/>, shown in song select's footer, the main menu's top-left corner and the online ranking.
+    /// </summary>
+    public partial class LegacyFooterUser : LegacyUserCard
     {
-        private Sprite background = null!;
-        private OsuSpriteText usernameText = null!;
-        private OsuTextFlowContainer infoText = null!;
-        private OsuSpriteText rankText = null!;
-        private Sprite rulesetIcon = null!;
-        private Sprite levelBar = null!;
-        private UpdateableAvatar avatar = null!;
-        private SkinnableSound hoverSound = null!;
-
         [Resolved]
         private LocalUserStatisticsProvider userStatisticsProvider { get; set; } = null!;
 
@@ -47,168 +32,97 @@ namespace osu.Game.Skinning.Select
         private IBindable<RulesetInfo> ruleset { get; set; } = null!;
 
         [Resolved]
-        private SkinManager skins { get; set; } = null!;
-
-        [Resolved]
         private UserProfileOverlay? profileOverlay { get; set; }
 
+        [Resolved]
+        private LoginOverlay? loginOverlay { get; set; }
+
+        private readonly IBindable<APIUser> localUser = new Bindable<APIUser>();
+
         private APIUser? currentUser;
-
-        [BackgroundDependencyLoader]
-        private void load()
-        {
-            AutoSizeAxes = Axes.Both;
-
-            // reference: https://github.com/peppy/osu-stable-reference/blob/c34a74fb61c17c5667486a12548485d1f03baa2e/osu!/Online/Drawable/User.cs#L622
-            // with minor adjustments to position/size specifications to better match visually (besides multiplying by 1.6)
-            InternalChildren = new Drawable[]
-            {
-                usernameText = new OsuSpriteText
-                {
-                    Position = new Vector2(50.5f, -2f) * 1.6f,
-                    Font = OsuFont.Default.With(size: 14 * 1.6f),
-                },
-                infoText = new OsuTextFlowContainer(t => t.Font = OsuFont.Default.With(size: 10 * 1.6f))
-                {
-                    Position = new Vector2(50f, 11.5f) * 1.6f,
-                },
-                rulesetIcon = new Sprite
-                {
-                    Position = new Vector2(176, 0) * 1.6f,
-                    Colour = Color4.White.Opacity(70),
-                },
-                rankText = new OsuSpriteText
-                {
-                    Position = new Vector2(200, 9) * 1.6f,
-                    Font = OsuFont.Default.With(size: 36 * 1.6f * 0.9f),
-                    Origin = Anchor.TopRight,
-                },
-                levelBar = new Sprite
-                {
-                    Texture = skins.DefaultClassicSkin.GetTexture("levelbar"),
-                    // fixing the texture rectangle allows us to crop the texture by the drawable width.
-                    TextureRelativeSizeAxes = Axes.Y,
-                    TextureRectangle = new RectangleF(0, 0, 200, 1),
-                    OriginPosition = new Vector2(-120, -62),
-                    Colour = new Color4(252, 184, 6, 255),
-                    Alpha = 0.7f,
-                },
-                new Sprite
-                {
-                    Texture = skins.DefaultClassicSkin.GetTexture("levelbar-bg"),
-                    OriginPosition = new Vector2(-120, -62),
-                    Alpha = 0.4f,
-                },
-                background = new Sprite
-                {
-                    Texture = skins.DefaultClassicSkin.GetTexture("user-bg"),
-                    // https://github.com/peppy/osu-stable-reference/blob/c34a74fb61c17c5667486a12548485d1f03baa2e/osu!/Online/Drawable/User.cs#L520-L521
-                    Colour = new Color4(1, 1, 1, 255),
-                    Blending = BlendingParameters.Additive,
-                    Position = new Vector2(-4) * 1.6f,
-                },
-                avatar = new UpdateableAvatar(isInteractive: false, showUserPanelOnHover: false)
-                {
-                    Size = new Vector2(74),
-                    Position = new Vector2(23.5f) * 1.6f,
-                    Origin = Anchor.Centre,
-                },
-                hoverSound = new SkinnableSound(new SampleInfo("click-short")),
-            };
-        }
 
         protected override void LoadComplete()
         {
             base.LoadComplete();
 
             userStatisticsProvider.StatisticsUpdated += onStatisticsUpdated;
+            localUser.BindTo(api.LocalUser);
+            localUser.BindValueChanged(_ => Schedule(updateDisplay));
             ruleset.BindValueChanged(_ => updateDisplay(), true);
         }
 
         private void onStatisticsUpdated(UserStatisticsUpdate statistics)
         {
-            if (ruleset.Value.Equals(statistics.Ruleset))
-                updateDisplay();
+            if (!ruleset.Value.Equals(statistics.Ruleset))
+                return;
+
+            updateDisplay();
+
+            if (statistics.OldStatistics != null && api.IsLoggedIn)
+                Schedule(() => ShowStatisticsChange(statistics.OldStatistics, statistics.NewStatistics));
         }
 
         private void updateDisplay()
         {
             var statistics = userStatisticsProvider.GetStatisticsFor(ruleset.Value);
 
-            // sin estadisticas todavia (recien logueado / offline pero con sesion): igual mostramos
-            // avatar y nombre del usuario local, como stable, en vez de un panel vacio.
+            // No statistics yet (just logged in / offline but with a session): still show the
             currentUser = statistics?.User ?? (api.IsLoggedIn ? api.LocalUser.Value : null);
-            avatar.User = currentUser;
+            Avatar.User = currentUser;
 
-            if (statistics == null)
+            if (!api.IsLoggedIn)
             {
-                usernameText.Text = currentUser?.Username ?? string.Empty;
-                infoText.Text = string.Empty;
-                rankText.Text = string.Empty;
-                rulesetIcon.Hide();
+                // Guest card (User.UpdateStats): "Guest", with a prompt to sign in in place of the statistics.
+                UsernameText.Text = UserInterfaceStrings.LegacyGuest;
+                InfoText.Text = UserInterfaceStrings.LegacySignIn;
+                RankText.Text = string.Empty;
+                RulesetIcon.Hide();
+                LevelBar.Hide();
+            }
+            else if (statistics == null)
+            {
+                UsernameText.Text = currentUser?.Username ?? string.Empty;
+                InfoText.Text = string.Empty;
+                RankText.Text = string.Empty;
+                RulesetIcon.Hide();
+                LevelBar.Hide();
             }
             else
             {
-                usernameText.Text = currentUser?.Username ?? string.Empty;
-                infoText.Clear();
-                infoText.AddText($"Performance:{statistics.PP:N0}pp");
-                infoText.NewLine();
-                infoText.AddText($"Accuracy:{statistics.DisplayAccuracy}");
-                infoText.NewLine();
-                infoText.AddText($"Lv{statistics.Level.Current}");
+                UsernameText.Text = currentUser?.Username ?? string.Empty;
+                SetStatistics(statistics, false);
 
-                if (!statistics.GlobalRank.HasValue)
-                    rankText.Hide();
-                else
-                {
-                    int rank = statistics.GlobalRank.Value;
-
-                    rankText.Text = $"#{rank}";
-
-                    if (rank > 100000)
-                        rankText.Colour = new Color4(255, 255, 255, 40);
-                    else if (rank > 50000)
-                        rankText.Colour = new Color4(255, 255, 255, 60);
-                    else if (rank > 1000)
-                        rankText.Colour = new Color4(255, 255, 255, 80);
-                    else if (rank > 10)
-                        rankText.Colour = new Color4(255, 255, 255, 100);
-                    else if (rank > 1)
-                        rankText.Colour = new Color4(244, 218, 73, 120);
-                    else
-                        rankText.Colour = new Color4(88, 171, 248, 120);
-                }
-
-                rulesetIcon.Alpha = 70 / 255f;
-                rulesetIcon.Texture = skins.DefaultClassicSkin.GetTexture($"mode-{ruleset.Value.ShortName}-small");
+                SetRank(statistics.GlobalRank);
+                SetRuleset(ruleset.Value.ShortName);
 
                 if (statistics.Level.Progress == 0)
-                    levelBar.Hide();
+                    LevelBar.Hide();
                 else
                 {
-                    levelBar.Width = 198 * statistics.Level.Progress / 100f;
-                    levelBar.Show();
+                    LevelBar.Width = (int)(198 * statistics.Level.Progress / 100f);
+                    LevelBar.Show();
                 }
             }
         }
 
         protected override bool OnHover(HoverEvent e)
         {
-            background.FadeColour(new Color4(41, 41, 41, 255), 200);
-            hoverSound.Play();
+            Background.FadeColour(new Color4(41, 41, 41, 255), 200);
+            HoverSound.Play();
             return true;
         }
 
         protected override void OnHoverLost(HoverLostEvent e)
         {
-            background.FadeColour(new Color4(1, 1, 1, 255), 200);
+            Background.FadeColour(new Color4(1, 1, 1, 255), 200);
             base.OnHoverLost(e);
         }
 
         protected override bool OnClick(ClickEvent e)
         {
-            // Stable opens the local user's profile when the footer user panel is clicked.
-            if (currentUser != null)
+            if (!api.IsLoggedIn)
+                loginOverlay?.ToggleVisibility();
+            else if (currentUser != null)
                 profileOverlay?.ShowUser(currentUser);
 
             return true;

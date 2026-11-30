@@ -176,8 +176,6 @@ namespace osu.Game
 
         protected ScalingContainer ScreenContainer { get; private set; }
 
-        public void SetLegacyScreenAspectLock(float? aspectRatio) => ScreenContainer.SetForcedAspectRatio(aspectRatio);
-
         protected Container ScreenOffsetContainer { get; private set; }
 
         private Container overlayOffsetContainer;
@@ -230,11 +228,32 @@ namespace osu.Game
 
         private FPSCounter fpsCounter;
 
+        private readonly BindableBool legacySongSelectEnabled = new BindableBool();
+        private readonly BindableBool legacyGameplayScreensEnabled = new BindableBool();
+
         private readonly BindableBool legacyFpsCounter = new BindableBool();
+        private readonly Bindable<LegacySongSelectAspectRatio> legacySongSelectAspectRatio = new Bindable<LegacySongSelectAspectRatio>();
+        private readonly Bindable<LegacySongSelectAspectRatio> gameplayAspectRatio = new Bindable<LegacySongSelectAspectRatio>();
 
         private VolumeOverlay volume;
 
         private OsuLogo osuLogo;
+
+        private Container logoContainer;
+        private ScreenFrontLayer screenFrontLayer;
+        private bool logoInFront;
+
+        /// <summary>
+        /// The footer holds the logo in front of everything while it tracks it. A screen may keep it just below the
+        /// <see cref="ScreenFrontLayer"/> instead (above the footer, under the layer's content).
+        /// </summary>
+        private void updateLogoDepth()
+        {
+            float depth = !logoInFront ? 0 : screenFrontLayer.HoldLogoBelow.Value ? -1.5f : float.MinValue;
+
+            if (logoContainer.Depth != depth)
+                ScreenContainer.ChangeChildDepth(logoContainer, depth);
+        }
 
         private MainMenu menuScreen;
 
@@ -1237,8 +1256,6 @@ namespace osu.Game
 
             Add(sessionIdleTracker);
 
-            Container logoContainer;
-
             AddRange(new Drawable[]
             {
                 ScreenOffsetContainer = new Container
@@ -1271,10 +1288,16 @@ namespace osu.Game
                                     Child = screenStackFooter = new ScreenStackFooter(ScreenStack, backReceptor)
                                     {
                                         // TODO: this is really really weird and should not exist.
-                                        RequestLogoInFront = inFront => ScreenContainer.ChangeChildDepth(logoContainer, inFront ? float.MinValue : 0),
+                                        RequestLogoInFront = inFront =>
+                                        {
+                                            logoInFront = inFront;
+                                            updateLogoDepth();
+                                        },
                                         BackButtonPressed = handleBackButton
                                     },
                                 },
+                                // screen content drawn above the footer (legacy song select's HUD).
+                                screenFrontLayer = new ScreenFrontLayer { Depth = -2 },
                             }
                         },
                     }
@@ -1299,6 +1322,17 @@ namespace osu.Game
             Add(new ScrollAdjustsVolume(requireAltPressed: true));
 
             Dependencies.Cache(ScreenFooter);
+            Dependencies.Cache(screenFrontLayer);
+            screenFrontLayer.HoldLogoBelow.BindValueChanged(_ => updateLogoDepth());
+
+            LocalConfig.BindWith(OsuSetting.LegacyGameplayScreens, legacyGameplayScreensEnabled);
+            legacyGameplayScreensEnabled.BindValueChanged(_ => updateLegacySongSelectAspectRatio());
+            LocalConfig.BindWith(OsuSetting.LegacyFooterUseSkin, legacySongSelectEnabled);
+            LocalConfig.BindWith(OsuSetting.LegacySongSelectAspectRatio, legacySongSelectAspectRatio);
+            LocalConfig.BindWith(OsuSetting.GameplayAspectRatio, gameplayAspectRatio);
+            legacySongSelectEnabled.BindValueChanged(_ => updateLegacySongSelectAspectRatio());
+            legacySongSelectAspectRatio.BindValueChanged(_ => updateLegacySongSelectAspectRatio());
+            gameplayAspectRatio.BindValueChanged(_ => updateLegacySongSelectAspectRatio());
 
             ScreenStack.ScreenPushed += screenPushed;
             ScreenStack.ScreenExited += screenExited;
@@ -1347,6 +1381,8 @@ namespace osu.Game
                 },
             }, toolbar =>
             {
+                Toolbar.TrackScreenVisibility(ScreenStack, LocalConfig);
+
                 // the toolbar's icon buttons need both a full-screen context menu container and a full-screen popover
                 // container to be present as ancestors, as both need to know the available space around their target.
                 topMostOverlayContent.Add(new PopoverContainer
@@ -2007,6 +2043,8 @@ namespace osu.Game
 
         protected virtual void ScreenChanged([CanBeNull] IOsuScreen current, [CanBeNull] IOsuScreen newScreen)
         {
+            updateLegacySongSelectAspectRatio();
+
             SentrySdk.ConfigureScope(scope =>
             {
                 scope.Contexts[@"screen stack"] = new
@@ -2071,6 +2109,33 @@ namespace osu.Game
 
                 skinEditor.SetTarget(newOsuScreen);
             }
+        }
+
+        private void updateLegacySongSelectAspectRatio()
+        {
+            LegacySongSelectAspectRatio setting = LegacySongSelectAspectRatio.FollowWindow;
+
+            // One skin canvas across selection, loading and gameplay.
+            switch (ScreenStack.CurrentScreen)
+            {
+                case SongSelect when legacySongSelectEnabled.Value:
+                    setting = legacySongSelectAspectRatio.Value;
+                    break;
+
+                case PlayerLoader or Player:
+                    if (gameplayAspectRatio.Value != LegacySongSelectAspectRatio.FollowWindow)
+                        setting = gameplayAspectRatio.Value;
+                    else if (legacySongSelectEnabled.Value || legacyGameplayScreensEnabled.Value)
+                        setting = legacySongSelectAspectRatio.Value;
+                    break;
+            }
+
+            ScreenContainer.SetFixedAspectRatio(setting switch
+            {
+                LegacySongSelectAspectRatio.Widescreen => 16f / 9,
+                LegacySongSelectAspectRatio.WidescreenTall => 16f / 10,
+                _ => null,
+            });
         }
 
         private void screenPushed(IScreen lastScreen, IScreen newScreen) => ScreenChanged((OsuScreen)lastScreen, (OsuScreen)newScreen);

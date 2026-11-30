@@ -39,40 +39,43 @@ using WebCommonStrings = osu.Game.Resources.Localisation.Web.CommonStrings;
 namespace osu.Game.Screens.Select
 {
     /// <summary>
-    /// torii: el panel de ranking abajo a la izquierda estilo osu!stable para la UI legacy. dropdown
-    /// de scope ("Local Ranking") mas la lista de scores del beatmap (badge de rank / player / score /
-    /// accuracy), y el grafico "selection-norecords" de stable cuando no hay nada. usa el
-    /// <see cref="LeaderboardManager"/> compartido solo mientras la UI legacy esta activa asi no se
-    /// pelea con los fetches del leaderboard moderno.
+    /// Bottom-left ranking panel for the legacy UI: a scope dropdown
+    /// ("Local Ranking") plus the beatmap's score list (rank badge / player / score /
+    /// accuracy), and "selection-norecords" graphic when there is nothing. It uses the
+    /// shared <see cref="LeaderboardManager"/> only while the legacy UI is active, so it does not
+    /// fight the modern leaderboard's fetches.
     /// </summary>
     public partial class LegacyLeaderboard : CompositeDrawable
     {
         public readonly Bindable<BeatmapLeaderboardScope> Scope = new Bindable<BeatmapLeaderboardScope>(BeatmapLeaderboardScope.Local);
 
+        internal BeatmapLeaderboardScope? InitialPreferredScope { get; init; }
+
+        internal BeatmapLeaderboardScope PreferredScope => preferredScope;
+
         /// <summary>
-        /// torii: lo dispara SongSelect (con carousel.ScrollToSelection). hoverear la leaderboard hace
-        /// volver el carousel a la cancion seleccionada, como en el modo normal. solo se dispara sobre
-        /// la region real de la leaderboard (scores/dropdown/PB), no sobre la zona vacia de al lado.
+        /// Fired by SongSelect (with carousel.ScrollToSelection). Hovering the leaderboard
+        /// returns the carousel to the selected song, as in the normal mode. It only fires over
+        /// the leaderboard's actual region (scores / dropdown / PB), not the empty area beside it.
         /// </summary>
         public Action? HoverScrollRequested { get; init; }
 
         private InputManager inputManager = null!;
         private bool wasLeaderboardHovered;
 
-        // el scope que el usuario quiere para mapas con leaderboard online (Global por default si
-        // esta logueado, como stable); los mapas sin leaderboard fuerzan Local sin pisar esta preferencia.
+        // The scope the user wants for beatmaps with an online leaderboard (Global by default when
         private BeatmapLeaderboardScope preferredScope = BeatmapLeaderboardScope.Local;
         private bool updatingScopeProgrammatically;
 
-        // el ultimo criteria que pedimos nosotros: si otro componente le pide otra cosa al
-        // LeaderboardManager compartido mientras estamos visibles, lo re-reclamamos una vez.
+        // The last criteria we requested: if another component asks the shared
+        // LeaderboardManager for something else while we are visible, we reclaim it once.
         private LeaderboardCriteria? lastFetchedCriteria;
         private bool reclaimedForeignFetch;
 
         [Resolved]
         private OsuConfigManager config { get; set; } = null!;
 
-        /// <summary>si la UI legacy (y por ende este leaderboard) esta visible ahora.</summary>
+        /// <summary>Whether the legacy UI (and therefore this leaderboard) is visible right now.</summary>
         private Bindable<bool> legacyActive = null!;
 
         [Resolved]
@@ -92,35 +95,55 @@ namespace osu.Game.Screens.Select
         private OsuScrollContainer scoreScroll = null!;
         private Container scoreContainer = null!;
         private Container personalBest = null!;
+        private LegacyStableDropdown<BeatmapLeaderboardScope> scopeDropdown = null!;
+
+        private Container proxyHome = null!;
+        private Drawable? scopeDropdownProxy;
+        private bool holdInFrontLayer = true;
+
+        public bool HoldInFrontLayer
+        {
+            get => holdInFrontLayer;
+            set
+            {
+                if (holdInFrontLayer == value)
+                    return;
+
+                holdInFrontLayer = value;
+                updateFrontLayer();
+            }
+        }
+
+        [Resolved(CanBeNull = true)]
+        private ScreenFrontLayer? frontLayer { get; set; }
         private Sprite noRecords = null!;
         private LoadingSpinner loadingSpinner = null!;
 
         private const float row_step = 52;
 
-        // en stable el contenido de la fila llega a ~x258 (time-ago) / x236 (acc) en espacio 480; la
-        // carta es un poco mas ancha que eso -> ~430 en el espacio x1.6.
         private const float list_width = 410;
         private const int max_rows = 8;
 
-        // la lista muestra max_rows a la vez (como stable); si hay mas, scrollean.
         private const float list_top = 150;
 
+        private static readonly Vector2 no_records_position = new Vector2(118, 170) * 1.6f;
+        private const float no_records_slide = 30 * 1.6f;
         private const float scroll_height = max_rows * row_step;
 
-        // el Personal Best va pegado abajo del scroll (no forma parte), con un huequito.
+        // The Personal Best sits below the scroll (not part of it), with a small gap.
         private const float pb_top = list_top + scroll_height + 12;
 
         [BackgroundDependencyLoader]
-        private void load(ISkinSource skin)
+        private void load(ISkinSource skin, SkinManager skins)
         {
             RelativeSizeAxes = Axes.Both;
 
             InternalChildren = new Drawable[]
             {
-                // lista de scores con drag-scroll. las filas las posiciono a mano (Y = i * step)
-                // adentro del scroll asi cada una hace su propio slide-in sin pelearse con el flow.
-                // alto fijo (max_rows) para que la zona de abajo a la izquierda siempre se quede con
-                // el input (el carousel no dragea ahi) y los scores de mas scrollean.
+                // Score list with drag scrolling. Rows are positioned by hand (Y = i * step)
+                // inside the scroll so each does its own slide-in without fighting a flow.
+                // Fixed height (max_rows) so the bottom-left area always keeps
+                // the input (the carousel does not drag there), and extra scores scroll.
                 scoreScroll = new OsuScrollContainer
                 {
                     Anchor = Anchor.TopLeft,
@@ -145,11 +168,11 @@ namespace osu.Game.Screens.Select
                 {
                     Anchor = Anchor.TopLeft,
                     Origin = Anchor.Centre,
-                    Position = new Vector2(2 + list_width / 2, list_top + 150),
-                    Texture = skin.GetTexture(@"selection-norecords"),
+                    Position = no_records_position,
+                    Texture = skin.GetStableTexture(@"selection-norecords") ?? skins.DefaultClassicSkin.GetStableTexture(@"selection-norecords"),
                     Alpha = 0,
                 },
-                // seccion Personal Best, pegada abajo del scroll (no scrollea con la lista).
+                // Personal Best section, below the scroll (it does not scroll with the list).
                 personalBest = new Container
                 {
                     Anchor = Anchor.TopLeft,
@@ -158,8 +181,8 @@ namespace osu.Game.Screens.Select
                     Width = list_width,
                     AutoSizeAxes = Axes.Y,
                 },
-                // se dibuja ultimo asi el menu abierto del dropdown queda arriba de los scores / "no records".
-                new LegacyStableDropdown<BeatmapLeaderboardScope>
+                // Drawn last so the dropdown's open menu stays above the scores / "no records".
+                scopeDropdown = new LegacyStableDropdown<BeatmapLeaderboardScope>
                 {
                     Anchor = Anchor.TopLeft,
                     Origin = Anchor.TopLeft,
@@ -171,29 +194,41 @@ namespace osu.Game.Screens.Select
                     ItemText = scope => $@"{scope} Ranking",
                     Current = { BindTarget = Scope },
                 },
+                proxyHome = new Container
+                {
+                    Depth = -10,
+                },
             };
+
+            scopeDropdownProxy = scopeDropdown.CreateProxy();
+            scopeDropdownProxy.Depth = ScreenFrontLayer.Depths.TOP_CONTROLS;
+            proxyHome.Add(scopeDropdownProxy);
         }
 
-        // overlay de pantalla completa, pero solo el contenido del leaderboard (scores / dropdown)
-        // tiene que capturar input. el lado derecho vacio deja pasar asi se puede dragear el carousel.
+        // Full-screen overlay, but only the leaderboard's content (scores / dropdown)
+        // should capture input. The empty right side lets input through so the carousel can be dragged.
         public override bool ReceivePositionalInputAt(Vector2 screenSpacePos)
-        {
-            foreach (var child in InternalChildren)
-            {
-                if (child.ReceivePositionalInputAt(screenSpacePos))
-                    return true;
-            }
+            => scoreScroll.ReceivePositionalInputAt(screenSpacePos)
+               || personalBest.ReceivePositionalInputAt(screenSpacePos)
+               || scopeDropdown.ReceivePositionalInputAt(screenSpacePos);
 
-            return false;
+        private void updateFrontLayer()
+        {
+            if (frontLayer == null || scopeDropdownProxy == null)
+                return;
+
+            frontLayer.Hold(scopeDropdownProxy, holdInFrontLayer, proxyHome);
         }
 
         protected override void Update()
         {
             base.Update();
 
-            // torii: cuando el mouse entra a la region real de la leaderboard (la misma que captura
-            // input) disparamos el scroll-a-la-seleccion una sola vez. la zona vacia de al lado no
-            // entra aca (RPIAt da false ahi), asi sigue siendo solo para drag-scroll.
+            updateFrontLayer();
+
+            // When the mouse enters the leaderboard's actual region (the same one that captures
+            // input), trigger the scroll-to-selection once. The empty area beside it does not
+            // count (ReceivePositionalInputAt is false there), so it stays drag-scroll only.
             bool over = HoverScrollRequested != null
                         && ReceivePositionalInputAt(inputManager.CurrentState.Mouse.Position);
 
@@ -201,6 +236,14 @@ namespace osu.Game.Screens.Select
                 HoverScrollRequested?.Invoke();
 
             wasLeaderboardHovered = over;
+        }
+
+        protected override void Dispose(bool isDisposing)
+        {
+            if (scopeDropdownProxy != null)
+                frontLayer?.Release(scopeDropdownProxy);
+
+            base.Dispose(isDisposing);
         }
 
         protected override void LoadComplete()
@@ -214,9 +257,9 @@ namespace osu.Game.Screens.Select
             scores.BindTo(leaderboardManager.Scores);
             scores.BindValueChanged(_ => updateScores());
 
-            // como stable: si estas logueado arrancamos mostrando el ranking Global en los mapas
-            // que tienen leaderboard online; sin login queda Local.
-            preferredScope = api.IsLoggedIn ? BeatmapLeaderboardScope.Global : BeatmapLeaderboardScope.Local;
+            // with an online leaderboard; without login it stays Local.
+            preferredScope = InitialPreferredScope
+                             ?? (!Scope.IsDefault ? Scope.Value : api.IsLoggedIn ? BeatmapLeaderboardScope.Global : BeatmapLeaderboardScope.Local);
 
             beatmap.BindValueChanged(_ =>
             {
@@ -226,8 +269,8 @@ namespace osu.Game.Screens.Select
             ruleset.BindValueChanged(_ => refetch());
             Scope.BindValueChanged(scope =>
             {
-                // solo los cambios del usuario actualizan la preferencia; los forzados a Local
-                // (mapa sin leaderboard online) no la pisan.
+                // Only the user's changes update the preference; forced switches to Local
+                // (a beatmap without an online leaderboard) do not overwrite it.
                 if (!updatingScopeProgrammatically)
                     preferredScope = scope.NewValue;
 
@@ -245,8 +288,8 @@ namespace osu.Game.Screens.Select
             updateScores();
         }
 
-        // mapas sin leaderboard online (unranked / sin online id): forzar Local; en los demas,
-        // volver al scope preferido del usuario.
+        // Beatmaps without an online leaderboard (unranked / no online ID): force Local; otherwise
+        // return to the user's preferred scope.
         private void applyScopeForBeatmap()
         {
             var target = hasOnlineLeaderboard() ? preferredScope : BeatmapLeaderboardScope.Local;
@@ -281,8 +324,8 @@ namespace osu.Game.Screens.Select
 
         private void refetch()
         {
-            // solo me adueño del leaderboard mientras la UI legacy esta visible; si no, se lo dejo al
-            // leaderboard moderno asi no se pisan los fetches.
+            // Only take over the leaderboard while the legacy UI is visible; otherwise leave it to the
+            // modern leaderboard so the fetches do not clash.
             if (!legacyActive.Value)
                 return;
 
@@ -296,10 +339,10 @@ namespace osu.Game.Screens.Select
             if (IsDisposed)
                 return;
 
-            // fetch ajeno: otro componente le pidio otra cosa al LeaderboardManager compartido
-            // mientras la UI legacy sigue activa (ej. un lookup del modo moderno). esos scores no
-            // son nuestros: no los mostramos, y re-reclamamos nuestro criteria UNA vez (sin loop:
-            // si el otro vuelve a pedir, le toca a el).
+            // Foreign fetch: another component asked the shared LeaderboardManager for something else
+            // while the legacy UI is still active (e.g. a lookup from the modern mode). Those scores are
+            // not ours: don't show them, and reclaim our criteria once (no loop:
+            // if the other one asks again, it wins).
             if (legacyActive.Value && lastFetchedCriteria != null && leaderboardManager.CurrentCriteria != null
                 && !leaderboardManager.CurrentCriteria.Equals(lastFetchedCriteria))
             {
@@ -314,7 +357,7 @@ namespace osu.Game.Screens.Select
 
             var result = scores.Value;
 
-            // null == hay un fetch en curso: limpio, muestro el spinner y espero los resultados.
+            // null == a fetch is in progress: clear, show the spinner and wait for the results.
             if (result == null)
             {
                 scoreContainer.Clear();
@@ -334,14 +377,13 @@ namespace osu.Game.Screens.Select
             if (top.Count == 0)
             {
                 noRecords.ClearTransforms();
-                noRecords.ScaleTo(0.9f).Then().ScaleTo(1f, 600, Easing.OutQuint);
-                noRecords.FadeInFromZero(300, Easing.OutQuint);
+                noRecords.MoveTo(no_records_position).MoveToOffset(new Vector2(0, no_records_slide), 400, Easing.Out);
+                noRecords.FadeInFromZero(400);
                 return;
             }
 
             noRecords.FadeOut(80);
 
-            // hasta 50 (el tope de stable); lo que pase de max_rows scrollea adentro de la lista.
             var list = top.Take(50).ToList();
             int cascade = 0;
 
@@ -351,7 +393,7 @@ namespace osu.Game.Screens.Select
                 addAnimated(scoreContainer, new LegacyScoreRow(list[i], list[i].User.Username, diff) { Y = i * row_step }, cascade++);
             }
 
-            // seccion Personal Best, pegada abajo del scroll (las posiciones son relativas a personalBest).
+            // Personal Best section, below the scroll (positions are relative to personalBest).
             addAnimated(personalBest, new StrokedLegacyText
             {
                 Anchor = Anchor.TopLeft,
@@ -371,7 +413,7 @@ namespace osu.Game.Screens.Select
             }
             else
             {
-                // el placeholder vacio igual lleva la misma caja oscura, como si hubiera un score ahi.
+                // The empty placeholder still gets the same dark box, as if a score were there.
                 addAnimated(personalBest, new Container
                 {
                     RelativeSizeAxes = Axes.X,
@@ -403,9 +445,7 @@ namespace osu.Game.Screens.Select
         }
 
         /// <summary>
-        /// agrega un elemento al <paramref name="target"/> con el pop-in en cascada de stable: entra
-        /// deslizandose desde la izquierda y aparece, escalonado 50ms por elemento, con rebote OutBack.
-        /// la "ola" de arriba hacia abajo.
+        /// Adds an element to <paramref name="target"/> with cascading pop-in: it slides
         /// </summary>
         private void addAnimated(Container target, Drawable d, int cascadeIndex)
         {
@@ -455,7 +495,7 @@ namespace osu.Game.Screens.Select
             }
 
             [BackgroundDependencyLoader]
-            private void load(ISkinSource skin)
+            private void load(ISkinSource skin, SkinManager skins)
             {
                 RelativeSizeAxes = Axes.X;
                 Height = 50;
@@ -490,7 +530,6 @@ namespace osu.Game.Screens.Select
                         CornerRadius = 4,
                         Children = new Drawable[]
                         {
-                            // mas claro que antes; la fila de stable es ~negro 0.47, desvaneciendose a la derecha.
                             new Box
                             {
                                 RelativeSizeAxes = Axes.Both,
@@ -504,7 +543,7 @@ namespace osu.Game.Screens.Select
                             },
                         },
                     },
-                    // orden de stable: primero el avatar (a la izquierda del todo), despues el badge de grade, despues el nombre.
+                    // Order: the avatar first (far left), then the grade badge, then the name.
                     new UpdateableAvatar(score.User, isInteractive: false)
                     {
                         Anchor = Anchor.CentreLeft,
@@ -514,9 +553,9 @@ namespace osu.Game.Screens.Select
                         Masking = true,
                         CornerRadius = 4,
                     },
-                    // FillMode solo aplica con RelativeSizeAxes = Both; en un sprite de tamano fijo
-                    // es no-op y los badges de rank no cuadrados salian estirados a lo ancho. lo
-                    // envolvemos en un slot fijo y dejamos que el sprite se ajuste adentro.
+                    // FillMode only applies with RelativeSizeAxes = Both; on a fixed-size sprite it
+                    // is a no-op, and non-square rank badges came out stretched horizontally. So wrap
+                    // it in a fixed slot and let the sprite fit inside.
                     new Container
                     {
                         Anchor = Anchor.CentreLeft,
@@ -529,7 +568,7 @@ namespace osu.Game.Screens.Select
                             Origin = Anchor.Centre,
                             RelativeSizeAxes = Axes.Both,
                             FillMode = FillMode.Fit,
-                            Texture = skin.GetTexture($@"ranking-{score.Rank}-small"),
+                            Texture = skin.GetStableTexture($@"ranking-{score.Rank}-small") ?? skins.DefaultClassicSkin.GetStableTexture($@"ranking-{score.Rank}-small"),
                         },
                     },
                     new FillFlowContainer
@@ -571,11 +610,17 @@ namespace osu.Game.Screens.Select
                 {
                     var items = new List<MenuItem>();
 
-                    // los system mods nunca se copian.
+                    // System mods are never copied.
                     var copyableMods = score.Mods.Where(m => m.Type != ModType.System).ToArray();
 
-                    if (copyableMods.Length > 0 && selectedMods != null)
-                        items.Add(new OsuMenuItem(SongSelectStrings.UseTheseMods, MenuItemType.Highlighted, () => selectedMods.Value = copyableMods));
+                    if (copyableMods.Length > 0 && selectedMods is { Disabled: false })
+                    {
+                        items.Add(new OsuMenuItem(SongSelectStrings.UseTheseMods, MenuItemType.Highlighted, () =>
+                        {
+                            if (!selectedMods.Disabled)
+                                selectedMods.Value = copyableMods.Select(m => m.DeepClone()).ToArray();
+                        }));
+                    }
 
                     if (score.OnlineID > 0)
                         items.Add(new OsuMenuItem(CommonStrings.CopyLink, MenuItemType.Standard, () => game?.CopyToClipboard($@"{api.Endpoints.WebsiteUrl}/scores/{score.OnlineID}")));
@@ -596,8 +641,6 @@ namespace osu.Game.Screens.Select
                 }
             }
 
-            // estilo stable: texto con un contorno oscuro finito asi se lee sobre fondos claros o
-            // cargados (stable contornea el texto en vez de ponerle drop-shadow).
             private static StrokedLegacyText shadowed(string text, float size, FontWeight weight, Anchor anchor, Color4? colour = null) => new StrokedLegacyText
             {
                 Anchor = anchor,

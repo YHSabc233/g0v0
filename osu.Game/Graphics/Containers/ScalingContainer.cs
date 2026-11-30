@@ -1,7 +1,8 @@
-﻿// Copyright (c) ppy Pty Ltd <contact@ppy.sh>. Licensed under the MIT Licence.
-// See the LICENCE-OSU file in the repository root for full licence text.
+// Copyright (c) ppy Pty Ltd <contact@ppy.sh> & GooGuTeam. Licensed under the MIT Licence.
+// See the LICENCE & LICENCE-OSU file in the repository root for full licence text.
 // Ported from ShikkesoraSIM/torii-osu, commit 8d7f1f25b737263dd140bbe59b0d51b999a7fc24.
 
+using System;
 using System.Linq;
 using osu.Framework.Allocation;
 using osu.Framework.Bindables;
@@ -53,12 +54,12 @@ namespace osu.Game.Graphics.Containers
         private RectangleF? customRect;
         private bool customRectIsRelativePosition;
 
-        private float? forcedAspectRatio;
+        private float? fixedAspectRatio;
+
+        private bool initialUpdateComplete;
 
         private ITabletHandler? tabletHandler;
 
-        // torii: recalcula el letterbox forzado cuando cambia el tamanio (el rect depende del aspecto
-        // del area, asi que hay que rehacerlo en cada resize / toggle de la nav-bar).
         private readonly LayoutValue aspectLayout = new LayoutValue(Invalidation.DrawSize);
 
         /// <summary>
@@ -75,17 +76,14 @@ namespace osu.Game.Graphics.Containers
         }
 
         /// <summary>
-        /// torii: fuerza un letterbox a un aspect ratio fijo, centrado, tapando lo que sobra con el
-        /// fondo dimmeado (igual que el screen scaling). lo usa el song select legacy: cuando la nav-bar
-        /// arriba achica la altura y el area queda mas ancha que 16:9, en vez de estirarse el chrome
-        /// deja barras iguales a los dos costados. <c>null</c> limpia y vuelve al scaling normal.
+        /// Fits a centred viewport of the requested aspect ratio. A null ratio restores normal screen scaling.
         /// </summary>
-        public void SetForcedAspectRatio(float? aspectRatio)
+        internal void SetFixedAspectRatio(float? aspectRatio)
         {
-            if (forcedAspectRatio == aspectRatio)
+            if (fixedAspectRatio == aspectRatio)
                 return;
 
-            forcedAspectRatio = aspectRatio;
+            fixedAspectRatio = aspectRatio;
             if (IsLoaded) Scheduler.AddOnce(updateSize);
         }
 
@@ -106,7 +104,6 @@ namespace osu.Game.Graphics.Containers
             {
                 RelativeSizeAxes = Axes.Both,
                 RelativePositionAxes = Axes.Both,
-                CornerRadius = corner_radius,
                 Child = content = new ScalingDrawSizePreservingFillContainer(targetMode != ScalingMode.Gameplay)
             };
         }
@@ -115,15 +112,15 @@ namespace osu.Game.Graphics.Containers
         {
             base.Update();
 
-            // torii: el rect del letterbox forzado depende del aspecto del area, asi que lo rehacemos
-            // cuando cambia el tamanio (resize de ventana, toggle de la nav-bar, etc).
             if (!aspectLayout.IsValid)
             {
-                if (forcedAspectRatio != null)
+                if (fixedAspectRatio != null && customRect == null)
                     updateSize();
 
                 aspectLayout.Validate();
             }
+
+            initialUpdateComplete = true;
         }
 
         public partial class ScalingDrawSizePreservingFillContainer : DrawSizePreservingFillContainer
@@ -131,6 +128,8 @@ namespace osu.Game.Graphics.Containers
             private readonly bool applyUIScale;
 
             private Bindable<float>? uiScale;
+
+            private bool initialUpdateComplete;
 
             protected float CurrentScale { get; private set; } = 1;
 
@@ -150,7 +149,17 @@ namespace osu.Game.Graphics.Containers
                 if (applyUIScale)
                 {
                     uiScale = osuConfig.GetBindable<float>(OsuSetting.UIScale);
-                    uiScale.BindValueChanged(args => this.TransformTo(nameof(CurrentScale), args.NewValue, TRANSITION_DURATION, Easing.OutQuart), true);
+                    uiScale.BindValueChanged(args =>
+                    {
+                        if (!initialUpdateComplete)
+                        {
+                            ClearTransforms();
+                            CurrentScale = args.NewValue;
+                            return;
+                        }
+
+                        this.TransformTo(nameof(CurrentScale), args.NewValue, TRANSITION_DURATION, Easing.OutQuart);
+                    }, true);
                 }
             }
 
@@ -162,6 +171,8 @@ namespace osu.Game.Graphics.Containers
                 Size = new Vector2(1 / CurrentScale);
 
                 base.Update();
+
+                initialUpdateComplete = true;
             }
         }
 
@@ -209,6 +220,8 @@ namespace osu.Game.Graphics.Containers
 
         private void updateSize()
         {
+            double duration = initialUpdateComplete ? TRANSITION_DURATION : 0;
+
             if (targetMode == ScalingMode.Everything)
             {
                 // the top level scaling container manages the background to be displayed while scaling.
@@ -226,33 +239,30 @@ namespace osu.Game.Graphics.Containers
                         backgroundStack.Push(new ScalingBackgroundScreen());
                     }
 
-                    backgroundStack.FadeIn(TRANSITION_DURATION);
-                    backgroundStack.FadeColour(OsuColour.Gray(1.0f - scalingMenuBackgroundDim.Value), TRANSITION_DURATION, Easing.OutQuint);
+                    backgroundStack.FadeIn(duration);
+                    backgroundStack.FadeColour(OsuColour.Gray(1.0f - scalingMenuBackgroundDim.Value), duration, Easing.OutQuint);
                 }
                 else
-                    backgroundStack?.FadeOut(TRANSITION_DURATION);
+                    backgroundStack?.FadeOut(duration);
             }
 
             RectangleF targetRect = new RectangleF(Vector2.Zero, Vector2.One);
+            bool applyFixedAspectRatio = false;
 
-            if (forcedAspectRatio is float aspect && aspect > 0 && DrawWidth > 0 && DrawHeight > 0)
-            {
-                // torii: letterbox a un aspect fijo, centrado. el rect mas grande de ese aspecto que
-                // entra en el area, centrado, y lo que sobra queda de barras (mismo bg dimmeado atras).
-                sizableContainer.RelativePositionAxes = Axes.Both;
-
-                float areaAspect = DrawWidth / DrawHeight;
-                Vector2 size = areaAspect > aspect
-                    ? new Vector2(aspect / areaAspect, 1) // area mas ancha: barras a los costados
-                    : new Vector2(1, areaAspect / aspect); // area mas alta: barras arriba/abajo
-
-                targetRect = new RectangleF((Vector2.One - size) / 2, size);
-            }
-            else if (customRect != null)
+            if (customRect != null)
             {
                 sizableContainer.RelativePositionAxes = customRectIsRelativePosition ? Axes.Both : Axes.None;
 
                 targetRect = customRect.Value;
+            }
+            else if (fixedAspectRatio is float aspect && aspect > 0 && DrawWidth > 0 && DrawHeight > 0)
+            {
+                sizableContainer.RelativePositionAxes = Axes.Both;
+
+                float areaAspect = DrawWidth / DrawHeight;
+                var size = new Vector2(Math.Min(aspect / areaAspect, 1), Math.Min(areaAspect / aspect, 1));
+                targetRect = new RectangleF((Vector2.One - size) / 2, size);
+                applyFixedAspectRatio = true;
             }
             else if (targetMode == null || scalingMode.Value == targetMode)
             {
@@ -264,22 +274,32 @@ namespace osu.Game.Graphics.Containers
                 targetRect = new RectangleF(pos, scale);
             }
 
-            bool requiresMasking = targetRect.Size != Vector2.One
+            bool requiresMasking = applyFixedAspectRatio
+                                   || targetRect.Size != Vector2.One
                                    // For the top level scaling container, for now we apply masking if safe areas are in use.
                                    // In the future this can likely be removed as more of the actual UI supports overflowing into the safe areas.
                                    || (targetMode == ScalingMode.Everything && (applySafeAreaPadding.Value && safeAreaPadding.Value.Total != Vector2.Zero));
 
+            bool requiresCornerRadius = requiresMasking && !applyFixedAspectRatio;
+
             if (requiresMasking)
                 sizableContainer.Masking = true;
 
-            sizableContainer.MoveTo(targetRect.Location, TRANSITION_DURATION, Easing.OutQuart);
-            sizableContainer.ResizeTo(targetRect.Size, TRANSITION_DURATION, Easing.OutQuart);
+            sizableContainer.MoveTo(targetRect.Location, duration, Easing.OutQuart);
+            sizableContainer.ResizeTo(targetRect.Size, duration, Easing.OutQuart);
 
             // Of note, this will not work great in the case of nested ScalingContainers where multiple are applying corner radius.
             // Masking and corner radius should likely only be applied at one point in the full game stack to fix this.
             // An example of how this can occur is when the skin editor is visible and the game screen scaling is set to "Everything".
-            sizableContainer.TransformTo(nameof(CornerRadius), requiresMasking ? corner_radius : 0, TRANSITION_DURATION, requiresMasking ? Easing.OutQuart : Easing.None)
+            double cornerDuration = applyFixedAspectRatio ? 0 : duration;
+            sizableContainer.TransformTo(nameof(CornerRadius), requiresCornerRadius ? corner_radius : 0f, cornerDuration, requiresCornerRadius ? Easing.OutQuart : Easing.None)
                             .OnComplete(_ => { sizableContainer.Masking = requiresMasking; });
+
+            if (!initialUpdateComplete)
+            {
+                sizableContainer.FinishTransforms();
+                backgroundStack?.FinishTransforms();
+            }
 
             // when "everything" scaling mode is active, tablets are expected to constrain output area to the scaled size of the game
             if (tabletHandler != null)
@@ -293,8 +313,8 @@ namespace osu.Game.Graphics.Containers
         {
             protected override bool AllowStoryboardBackground => false;
 
-            // torii: el fondo del dim de layout busca layout-background primero (fallback a menu-background)
-            // asi el skinner puede shippear una imagen distinta para esta capa.
+            // The layout dim background looks up layout-background first (falling back to menu-background),
+            // so a skin can ship a different image for this layer.
             protected override string SkinBackgroundLookupName => @"layout-background";
 
             public override void OnEntering(ScreenTransitionEvent e)

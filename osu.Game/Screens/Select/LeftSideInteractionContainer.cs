@@ -5,6 +5,7 @@ using System;
 using osu.Framework.Graphics.Containers;
 using osu.Framework.Input;
 using osu.Framework.Input.Events;
+using osuTK.Input;
 
 namespace osu.Game.Screens.Select
 {
@@ -15,7 +16,7 @@ namespace osu.Game.Screens.Select
     {
         private readonly Action? resetCarouselPosition;
 
-        // Legacy: forwards a drag that starts in this (empty, in legacy mode) left area into the carousel
+        // forwards a drag that starts in this (empty, in legacy mode) left area into the carousel
         // scroll, and a predicate gating that to legacy mode only. Without this, the container eats the
         // mouse-down (OnMouseDown => true) so the carousel never gets the drag, making the empty left
         // area a drag dead-zone.
@@ -39,12 +40,12 @@ namespace osu.Game.Screens.Select
         // as those will usually correspond to other interactions like adjusting volume.
         protected override bool OnScroll(ScrollEvent e) => !e.ControlPressed && !e.AltPressed && !e.ShiftPressed && !e.SuperPressed;
 
-        // Only claim the mouse-down in legacy (drag-forwarding) mode; otherwise let it fall through to
-        // whatever is underneath, matching upstream's background-preview behaviour.
-        protected override bool OnMouseDown(MouseDownEvent e) => canForwardDrag?.Invoke() == true;
+        // Never claim the mouse-down: song select's press-and-hold background reveal needs it, and the drag below is still offered to this
+        // container, since nothing handled the press.
+        protected override bool OnMouseDown(MouseDownEvent e) => false;
 
-        // Only claim the drag when forwarding is allowed (legacy mode); otherwise leave behaviour as-is.
-        protected override bool OnDragStart(DragStartEvent e) => canForwardDrag?.Invoke() == true;
+        // Only claim left-button drags when forwarding is allowed (legacy mode); right-click in empty space performs absolute scrolling.
+        protected override bool OnDragStart(DragStartEvent e) => e.Button == MouseButton.Left && canForwardDrag?.Invoke() == true;
 
         protected override void OnDrag(DragEvent e)
         {
@@ -72,10 +73,10 @@ namespace osu.Game.Screens.Select
             if (isDragging)
                 return;
 
-            // torii: en modo legacy esta zona izquierda es para drag-scrollear el carousel y browsear.
-            // si dejamos el "volver a la seleccion" al hoverear, te tira el scroll de vuelta a la cancion
-            // actual cada vez que pasas el mouse por ahi (lo que el usuario veia como "la leaderboard me
-            // resetea el carousel"). asi que en legacy desactivamos el reset por hover.
+            // In legacy mode this left area is for drag-scrolling the carousel and browsing.
+            // Leaving "return to selection on hover" on would scroll back to the current song every time
+            // the mouse passes over it (which users saw as "the leaderboard resets my carousel"),
+            // so legacy mode disables the hover reset.
             if (canForwardDrag?.Invoke() == true)
             {
                 mouseContained = Contains(inputManager.CurrentState.Mouse.Position);

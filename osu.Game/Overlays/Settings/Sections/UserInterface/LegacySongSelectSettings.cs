@@ -18,24 +18,22 @@ namespace osu.Game.Overlays.Settings.Sections.UserInterface
     {
         protected override LocalisableString Header => UserInterfaceStrings.SongSelectAppearanceHeader;
 
-        // el toggle stable (que ademas trae el footer legacy bundleado). cuando esta prendido, el footer
-        // legacy va si o si, asi que el toggle de abajo queda forzado prendido y deshabilitado.
-        // se asignan en load() con el bindable del config DIRECTO (no new + BindTo a un temporal): las
-        // bindings de osu!framework son weak-ref y un bound-copy temporal sin guardar se lo come el GC,
-        // y ahi el toggle dejaba de reaccionar (quedaba grisado aunque apagaras el stable).
+        // so the toggle below is forced on and disabled.
+        // They are assigned in load() with the config's bindable directly (not new + BindTo a temporary): framework
+        // bindings are weak references, so an unstored temporary bound copy gets garbage-collected and the toggle
         private Bindable<bool> stableSongSelect = null!;
 
-        // la preferencia REAL del usuario para el footer legacy standalone (lo que se guarda en config).
+        // The user's real preference for the standalone legacy footer (what is saved to config).
         private Bindable<bool> footerPref = null!;
+        private Bindable<bool> modSelectPref = null!;
+        private readonly BindableBool modSelectDisplay = new BindableBool();
 
-        // lo que ve el checkbox: refleja la pref cuando stable esta apagado, o queda checked+disabled
-        // cuando stable esta prendido. el writeback a footerPref solo persiste clicks REALES del usuario.
+        // The writeback to footerPref only persists real clicks by the user.
         private readonly BindableBool footerDisplay = new BindableBool();
 
-        // suppress flag (mismo patron que PotatoModeToggleAndRestart / ToriiAuraSettings): cuando
-        // syncDisplay() escribe footerDisplay.Value programaticamente, el evento de cambio se dispara
-        // SINCRONO. sin esta bandera, el writeback de abajo correria con Disabled todavia en false
-        // (lo seteamos despues) y pisaria footerPref. con la bandera solo guardamos clicks del usuario.
+        // Suppress flag (same pattern as PotatoModeToggleAndRestart / AuraSettings): when syncDisplay() writes
+        // footerDisplay.Value programmatically, the change event fires synchronously. Without this flag the writeback
+        // below would run while Disabled is still false (it is set afterwards) and overwrite footerPref.
         private bool syncingDisplay;
 
         [BackgroundDependencyLoader]
@@ -43,6 +41,7 @@ namespace osu.Game.Overlays.Settings.Sections.UserInterface
         {
             stableSongSelect = config.GetBindable<bool>(OsuSetting.LegacyFooterUseSkin);
             footerPref = config.GetBindable<bool>(OsuSetting.LegacySongSelectFooter);
+            modSelectPref = config.GetBindable<bool>(OsuSetting.LegacyModSelect);
 
             Children = new Drawable[]
             {
@@ -53,7 +52,25 @@ namespace osu.Game.Overlays.Settings.Sections.UserInterface
                     HintText = UserInterfaceStrings.LegacySongSelectDescription,
                 })
                 {
-                    Keywords = new[] { @"footer", @"skin", @"song", @"select", @"legacy", @"bottom", @"buttons", @"torii", @"stable" },
+                    Keywords = new[] { @"footer", @"skin", @"song", @"select", @"legacy", @"bottom", @"buttons", @"legacy" },
+                },
+                new SettingsItemV2(new FormEnumDropdown<LegacySongSelectAspectRatio>
+                {
+                    Caption = UserInterfaceStrings.LegacySongSelectAspectRatio,
+                    Current = config.GetBindable<LegacySongSelectAspectRatio>(OsuSetting.LegacySongSelectAspectRatio),
+                    HintText = UserInterfaceStrings.LegacySongSelectAspectRatioDescription,
+                })
+                {
+                    Keywords = new[] { @"skin", @"aspect", @"ratio", @"16:9", @"16:10", @"letterbox", @"gameplay", @"loading", @"results" },
+                },
+                new SettingsItemV2(new FormCheckBox
+                {
+                    Caption = UserInterfaceStrings.LegacyModSelect,
+                    Current = modSelectDisplay,
+                    HintText = UserInterfaceStrings.LegacyModSelectDescription,
+                })
+                {
+                    Keywords = new[] { @"mod", @"mods", @"legacy", @"legacy", @"selection", @"dialog" },
                 },
                 new SettingsItemV2(new FormCheckBox
                 {
@@ -62,7 +79,7 @@ namespace osu.Game.Overlays.Settings.Sections.UserInterface
                     HintText = UserInterfaceStrings.UseInterFontDescription,
                 })
                 {
-                    Keywords = new[] { @"font", @"inter", @"typeface", @"stable", @"legacy", @"song", @"select", @"torii" },
+                    Keywords = new[] { @"font", @"inter", @"typeface", @"legacy", @"legacy", @"song", @"select" },
                 },
                 new SettingsItemV2(new FormCheckBox
                 {
@@ -71,15 +88,21 @@ namespace osu.Game.Overlays.Settings.Sections.UserInterface
                     HintText = UserInterfaceStrings.LegacySongSelectFooterDescription,
                 })
                 {
-                    Keywords = new[] { @"footer", @"legacy", @"stable", @"bottom", @"buttons", @"song", @"select", @"torii" },
+                    Keywords = new[] { @"footer", @"legacy", @"legacy", @"bottom", @"buttons", @"song", @"select" },
                 },
             };
 
             stableSongSelect.BindValueChanged(_ => syncDisplay(), true);
             footerPref.BindValueChanged(_ => syncDisplay());
+            modSelectPref.BindValueChanged(_ => syncDisplay());
+            modSelectDisplay.BindValueChanged(e =>
+            {
+                if (!syncingDisplay)
+                    modSelectPref.Value = e.NewValue;
+            });
 
-            // writeback: solo persistimos cuando el cambio vino de un click real del usuario
-            // (no durante syncDisplay, y solo posible cuando el checkbox no esta disabled).
+            // Writeback: only persist when the change came from a real click by the user
+            // (not during syncDisplay, which is only possible while the checkbox is not disabled).
             footerDisplay.BindValueChanged(e =>
             {
                 if (!syncingDisplay)
@@ -93,11 +116,14 @@ namespace osu.Game.Overlays.Settings.Sections.UserInterface
 
             bool stableOn = stableSongSelect.Value;
 
-            // limpiamos Disabled antes de tocar Value asi nunca escribimos sobre un bindable bloqueado.
+            // Clear Disabled before touching Value, so a locked bindable is never written.
             footerDisplay.Disabled = false;
             footerDisplay.Value = stableOn || footerPref.Value;
-            // con stable prendido el footer va si o si: checked y bloqueado.
             footerDisplay.Disabled = stableOn;
+
+            modSelectDisplay.Disabled = false;
+            modSelectDisplay.Value = stableOn || modSelectPref.Value;
+            modSelectDisplay.Disabled = stableOn;
 
             syncingDisplay = false;
         }

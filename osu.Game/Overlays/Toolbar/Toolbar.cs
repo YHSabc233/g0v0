@@ -20,7 +20,10 @@ using osuTK;
 using osu.Framework.Allocation;
 using osu.Framework.Bindables;
 using osu.Framework.Input.Events;
+using osu.Framework.Screens;
 using osu.Game.Rulesets;
+using osu.Game.Screens;
+using osu.Game.Screens.Select;
 using osu.Framework.Input.Bindings;
 using osu.Game.Graphics.Containers;
 using osu.Game.Input.Bindings;
@@ -38,6 +41,9 @@ namespace osu.Game.Overlays.Toolbar
         /// In this state, automatic toggles should not occur, respecting the user's preference to have no toolbar.
         /// </summary>
         private bool hiddenByUser;
+
+        private bool suppressedByScreen;
+        private readonly BindableBool legacySongSelectEnabled = new BindableBool();
 
         public Action OnHome;
 
@@ -622,9 +628,38 @@ namespace osu.Game.Overlays.Toolbar
             }
         }
 
+        internal void TrackScreenVisibility(OsuScreenStack stack, OsuConfigManager config)
+        {
+            config.BindWith(OsuSetting.LegacyFooterUseSkin, legacySongSelectEnabled);
+            legacySongSelectEnabled.BindValueChanged(_ =>
+            {
+                if (stack.CurrentScreen is SongSelect songSelect)
+                    updateScreenVisibility(songSelect);
+            });
+
+            stack.ScreenPushed += (_, screen) => updateScreenVisibility(screen);
+            stack.ScreenExited += (_, screen) => updateScreenVisibility(screen);
+            updateScreenVisibility(stack.CurrentScreen);
+        }
+
+        private void updateScreenVisibility(IScreen screen)
+        {
+            // ScreenPushed may precede dependency loading. Do not infer presentation from child drawables
+            // which do not exist yet: doing so briefly shows the toolbar while the loader is loading.
+            suppressedByScreen = screen is SongSelect && legacySongSelectEnabled.Value;
+
+            if (screen is not IOsuScreen osuScreen)
+                return;
+
+            if (suppressedByScreen || osuScreen.HideOverlaysOnEnter)
+                Hide();
+            else
+                Show();
+        }
+
         protected override void UpdateState(ValueChangedEvent<Visibility> state)
         {
-            bool blockShow = hiddenByUser || OverlayActivationMode.Value == OverlayActivation.Disabled;
+            bool blockShow = hiddenByUser || suppressedByScreen || OverlayActivationMode.Value == OverlayActivation.Disabled;
 
             if (state.NewValue == Visibility.Visible && blockShow)
             {
