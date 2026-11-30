@@ -451,6 +451,26 @@ namespace osu.Game.Localisation
         public static LocalisableString LegacyBeatmapOptionsClearLocalScores => new TranslatableString(getKey(@"legacy_beatmap_options_clear_local_scores"), @"Clear local scores");
 
         /// <summary>
+        /// "Please sign in to enable online facilities."
+        /// </summary>
+        public static LocalisableString LegacyOnlinePrompt => new TranslatableString(getKey(@"legacy_online_prompt"), @"Please sign in to enable online facilities.");
+
+        /// <summary>
+        /// "You have {0} beatmaps available!"
+        /// </summary>
+        public static LocalisableString LegacyBeatmapCount(int count) => new TranslatableString(getKey(@"legacy_beatmap_count"), @"You have {0} beatmaps available!", count);
+
+        /// <summary>
+        /// "Legacy main menu"
+        /// </summary>
+        public static LocalisableString LegacyMainMenu => new TranslatableString(getKey(@"legacy_main_menu"), @"Legacy main menu");
+
+        /// <summary>
+        /// "Use the legacy classic main menu with circular logo button, two-tier submenu, and top-right music controls."
+        /// </summary>
+        public static LocalisableString LegacyMainMenuDescription => new TranslatableString(getKey(@"legacy_main_menu_description"), @"Use the legacy classic main menu with circular logo button, two-tier submenu, and top-right music controls.");
+
+        /// <summary>
         /// "Legacy mod select"
         /// </summary>
         public static LocalisableString LegacyModSelect => new TranslatableString(getKey(@"legacy_mod_select"), @"Legacy mod select");

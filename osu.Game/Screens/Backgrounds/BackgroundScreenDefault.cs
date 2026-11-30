@@ -24,7 +24,11 @@ namespace osu.Game.Screens.Backgrounds
         private int currentDisplay;
         private const int background_count = 8;
         private Bindable<Skin> skin;
+        private ISkinSource skinSource;
         private Bindable<BackgroundSource> source;
+        private Bindable<bool> legacyMainMenu;
+
+        public bool UseLegacyMainMenuBackground { get; init; }
         private readonly SeasonalBackgroundLoader seasonalBackgroundLoader = new SeasonalBackgroundLoader();
 
         [Resolved]
@@ -37,11 +41,21 @@ namespace osu.Game.Screens.Backgrounds
 
         protected virtual string SkinBackgroundLookupName => @"menu-background";
 
+        public override bool Equals(BackgroundScreen other)
+        {
+            if (!base.Equals(other))
+                return false;
+
+            return UseLegacyMainMenuBackground == ((BackgroundScreenDefault)other).UseLegacyMainMenuBackground;
+        }
+
         [BackgroundDependencyLoader]
         private void load(SkinManager skinManager, OsuConfigManager config)
         {
             skin = skinManager.CurrentSkin.GetBoundCopy();
+            skinSource = skinManager;
             source = config.GetBindable<BackgroundSource>(OsuSetting.MenuBackgroundSource);
+            legacyMainMenu = config.GetBindable<bool>(OsuSetting.LegacyMainMenu);
 
             AddInternal(seasonalBackgroundLoader);
         }
@@ -51,7 +65,9 @@ namespace osu.Game.Screens.Backgrounds
             base.LoadComplete();
 
             skin.ValueChanged += _ => Scheduler.AddOnce(next);
+            skinSource.SourceChanged += onSkinSourceChanged;
             source.ValueChanged += _ => Scheduler.AddOnce(next);
+            legacyMainMenu.ValueChanged += _ => Scheduler.AddOnce(next);
             beatmap.ValueChanged += _ => Scheduler.AddOnce(next);
 
             seasonalBackgroundLoader.SeasonalBackgroundChanged += () => Scheduler.AddOnce(next);
@@ -62,6 +78,8 @@ namespace osu.Game.Screens.Backgrounds
             // helper function required for AddOnce usage.
             void next() => Next();
         }
+
+        private void onSkinSourceChanged() => Scheduler.AddOnce(() => Next());
 
         private ScheduledDelegate storyboardUnloadDelegate;
 
@@ -90,7 +108,6 @@ namespace osu.Game.Screens.Backgrounds
 
         private ScheduledDelegate nextTask;
         private CancellationTokenSource cancellationTokenSource;
-
         /// <summary>
         /// The background which has been queued for display but has not been displayed yet.
         /// </summary>
@@ -149,8 +166,13 @@ namespace osu.Game.Screens.Backgrounds
 
         private Background createBackground()
         {
-            // seasonal backgrounds take highest priority, with a pinned one replacing the rotation.
-            Background newBackground = seasonalBackgroundLoader.LoadNextBackground();
+            // Keep the legacy menu backdrop in the background stack, not in the sliding button foreground.
+            Background newBackground = null;
+            if (UseLegacyMainMenuBackground && legacyMainMenu.Value && skinProvidesMenuBackground(skin.Value))
+                newBackground = new SkinBackground(skin.Value, string.Empty, SkinBackgroundLookupName);
+
+            // seasonal backgrounds take priority over the rotation, with a pinned one replacing it.
+            newBackground ??= seasonalBackgroundLoader.LoadNextBackground();
 
             if (newBackground == null)
             {
@@ -160,8 +182,8 @@ namespace osu.Game.Screens.Backgrounds
                     case BackgroundSource.BeatmapWithStoryboard:
                     {
                         if (source.Value == BackgroundSource.BeatmapWithStoryboard && AllowStoryboardBackground)
-                            newBackground = new BeatmapBackgroundWithStoryboard(beatmap.Value, getBackgroundTextureName());
-                        newBackground ??= new BeatmapBackground(beatmap.Value, getBackgroundTextureName());
+                            newBackground = new BeatmapBackgroundWithStoryboard(beatmap.Value, string.Empty);
+                        newBackground ??= new BeatmapBackground(beatmap.Value, string.Empty);
 
                         break;
                     }
@@ -176,7 +198,7 @@ namespace osu.Game.Screens.Backgrounds
                                 break;
 
                             default:
-                                newBackground = new SkinBackground(skin.Value, getBackgroundTextureName(), SkinBackgroundLookupName);
+                                newBackground = new SkinBackground(skin.Value, string.Empty, SkinBackgroundLookupName);
                                 break;
                         }
 
@@ -189,17 +211,28 @@ namespace osu.Game.Screens.Backgrounds
             if (newBackground?.Equals(CurrentBackground) == true)
                 return CurrentBackground;
 
-            newBackground ??= new Background(getBackgroundTextureName());
+            newBackground ??= new Background(currentDisplay % background_count);
             newBackground.Depth = currentDisplay;
 
             return newBackground;
         }
 
-        private string getBackgroundTextureName() => $@"Menu/menu-background-{currentDisplay % background_count + 1}";
-
         /// <summary>
         /// The background currently being displayed, if any.
         /// </summary>
         public Background CurrentBackground { get; private set; }
+
+        private bool skinProvidesMenuBackground(Skin currentSkin)
+            => currentSkin is not (TrianglesSkin or ArgonSkin or DefaultLegacySkin)
+               && (currentSkin?.GetTexture(SkinBackgroundLookupName) != null
+                   || (SkinBackgroundLookupName != @"menu-background" && currentSkin?.GetTexture(@"menu-background") != null));
+
+        protected override void Dispose(bool isDisposing)
+        {
+            if (skinSource != null)
+                skinSource.SourceChanged -= onSkinSourceChanged;
+
+            base.Dispose(isDisposing);
+        }
     }
 }

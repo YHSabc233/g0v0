@@ -39,6 +39,15 @@ namespace osu.Game.Overlays.Settings.Sections.UserInterface
             {
                 new SettingsItemV2(new FormCheckBox
                 {
+                    Caption = UserInterfaceStrings.LegacyMainMenu,
+                    Current = config.GetBindable<bool>(OsuSetting.LegacyMainMenu),
+                    HintText = UserInterfaceStrings.LegacyMainMenuDescription,
+                })
+                {
+                    Keywords = new[] { @"main", @"menu", @"legacy", @"legacy", @"cookie", @"buttons" },
+                },
+                new SettingsItemV2(new FormCheckBox
+                {
                     Caption = UserInterfaceStrings.ShowMenuTips,
                     Current = config.GetBindable<bool>(OsuSetting.MenuTips)
                 }),

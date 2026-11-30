@@ -87,6 +87,7 @@ namespace osu.Game.Configuration
             SetDefault(OsuSetting.LegacyStableResults, false);
             SetDefault(OsuSetting.LegacyFont, false);
             SetDefault(OsuSetting.LegacyOptions, false);
+            SetDefault(OsuSetting.LegacyMainMenu, false);
             SetDefault(OsuSetting.LegacyModSelect, false);
             SetDefault(OsuSetting.LegacyGameplayScreens, false);
             SetDefault(OsuSetting.GameplayAspectRatio, LegacySongSelectAspectRatio.FollowWindow);
@@ -544,6 +545,7 @@ namespace osu.Game.Configuration
         /// Uses the full-width results layout for solo scores.
         /// </summary>
         UseV2ResultsScreen,
+        LegacyMainMenu,
         LegacyFooterUseSkin,
         LegacySongSelectFooter,
         LegacyStableResults,

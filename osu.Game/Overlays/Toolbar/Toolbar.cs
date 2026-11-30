@@ -23,6 +23,7 @@ using osu.Framework.Input.Events;
 using osu.Framework.Screens;
 using osu.Game.Rulesets;
 using osu.Game.Screens;
+using osu.Game.Screens.Menu;
 using osu.Game.Screens.Ranking;
 using osu.Game.Screens.RankingV2;
 using osu.Game.Screens.Select;
@@ -47,6 +48,7 @@ namespace osu.Game.Overlays.Toolbar
 
         private bool suppressedByScreen;
         private readonly BindableBool legacySongSelectEnabled = new BindableBool();
+        private readonly BindableBool legacyMainMenuEnabled = new BindableBool();
 
         public Action OnHome;
 
@@ -651,6 +653,13 @@ namespace osu.Game.Overlays.Toolbar
                     updateScreenVisibility(songSelect);
             });
 
+            config.BindWith(OsuSetting.LegacyMainMenu, legacyMainMenuEnabled);
+            legacyMainMenuEnabled.BindValueChanged(_ =>
+            {
+                if (stack.CurrentScreen is MainMenu)
+                    updateScreenVisibility(stack.CurrentScreen);
+            });
+
             stack.ScreenPushed += (_, screen) => updateScreenVisibility(screen);
             stack.ScreenExited += (_, screen) => updateScreenVisibility(screen);
             updateScreenVisibility(stack.CurrentScreen);
@@ -662,7 +671,8 @@ namespace osu.Game.Overlays.Toolbar
             // which do not exist yet: doing so briefly shows the toolbar while the loader is loading.
             bool legacyResults = screen is ResultsScreen { UsesSkinLayout: true }
                                  && skinManager?.GetResultsPresentation() == ResultsPresentation.Legacy;
-            suppressedByScreen = screen is SongSelect && legacySongSelectEnabled.Value || legacyResults;
+            bool legacyMenu = screen is MainMenu && legacyMainMenuEnabled.Value;
+            suppressedByScreen = screen is SongSelect && legacySongSelectEnabled.Value || legacyResults || legacyMenu;
 
             if (screen is not IOsuScreen osuScreen)
                 return;
@@ -672,7 +682,7 @@ namespace osu.Game.Overlays.Toolbar
             else
                 Show();
 
-            if (legacyResults)
+            if (legacyResults || legacyMenu)
             {
                 this.FinishTransforms(true);
                 Alpha = 0;
