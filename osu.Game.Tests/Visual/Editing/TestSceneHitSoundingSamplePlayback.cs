@@ -58,14 +58,24 @@ namespace osu.Game.Tests.Visual.Editing
                 Samples = [new HitSampleInfo(HitSampleInfo.HIT_NORMAL, volume: 20)],
             }));
             AddUntilStep("beatmap settled", () => !EditorBeatmap.UpdateInProgress.Value);
+            double loudVolume = 0;
+
             AddStep("preview loud hit", () => playback.PreviewSeek(900, 1100));
-            AddUntilStep("loud sample played", () => playedAtVolume(1));
+            AddUntilStep("loud sample played", () =>
+            {
+                // the audible level also carries the resolved sample's own volume, so take the reference from the hit itself.
+                loudVolume = playback.ChildrenOfType<PoolableSkinnableSample>()
+                                     .Where(s => s.Played)
+                                     .Select(s => s.AggregateVolume.Value)
+                                     .DefaultIfEmpty()
+                                     .Max();
+
+                return loudVolume > 0;
+            });
             AddUntilStep("first hit finished", () => !playback.ChildrenOfType<PoolableSkinnableSample>().Any(s => s.Playing));
             AddStep("preview quiet hit", () => playback.PreviewSeek(1900, 2100));
-            AddUntilStep("quiet sample played", () => playedAtVolume(0.2));
-
-            bool playedAtVolume(double volume) => playback.ChildrenOfType<PoolableSkinnableSample>()
-                                                          .Any(s => s.Played && System.Math.Abs(s.AggregateVolume.Value - volume) < 0.001);
+            AddUntilStep("quiet sample played", () => playback.ChildrenOfType<PoolableSkinnableSample>()
+                                                              .Any(s => s.Played && System.Math.Abs(s.AggregateVolume.Value - loudVolume * 0.2) < 0.001));
         }
 
         [TestCase(-2)]
