@@ -204,6 +204,7 @@ namespace osu.Game.Tests.Visual.Ranking
         }
 
         /// <summary>
+        /// Shows a full combo with mods on the legacy results screen, with the legacy skin folder named by <c>G0V0_PREVIEW_SKIN</c>
         /// (or the classic skin without it), once its entrance has played out.
         /// </summary>
         [Test]
@@ -251,7 +252,7 @@ namespace osu.Game.Tests.Visual.Ranking
                 score.BeatmapInfo.Status = BeatmapOnlineStatus.Ranked;
                 score.BeatmapInfo.OnlineID = Math.Max(1, score.BeatmapInfo.OnlineID);
 
-                dummyAPI.HandleRequest = request =>
+                dummyAPI.AddHandler(request =>
                 {
                     if (request is not GetScoresRequest getScores)
                         return false;
@@ -265,7 +266,7 @@ namespace osu.Game.Tests.Visual.Ranking
                         UserScore = new APIScoreWithPosition { Score = best, Position = 42 },
                     });
                     return true;
-                };
+                });
 
                 Child = resultsContainer = new TestResultsContainer(screen = createResultsScreen(score));
             });
@@ -380,6 +381,10 @@ namespace osu.Game.Tests.Visual.Ranking
 
                         case GetBeatmapSetRequest getBeatmapSetRequest:
                         {
+                            // a request left over from the previous test can arrive before this test's beatmap is known.
+                            if (beatmap == null)
+                                return false;
+
                             var beatmapSet = CreateAPIBeatmapSet(beatmap);
                             beatmapSet.Beatmaps.Single().TopTags =
                             [
