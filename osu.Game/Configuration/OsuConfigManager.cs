@@ -125,6 +125,9 @@ namespace osu.Game.Configuration
             SetDefault(OsuSetting.ThemeMusicStartFromPreview, false);
             SetDefault(OsuSetting.ThemeMusicBeatmapSetId, string.Empty);
 
+            SetDefault(OsuSetting.UseDefaultModPresets, false);
+            SetDefault(OsuSetting.DefaultModPresets, string.Empty);
+
             SetDefault(OsuSetting.AudioOffset, 0, -500.0, 500.0, 1);
 
             SetDefault(OsuSetting.AutomaticallyAdjustBeatmapOffset, false);
@@ -555,5 +558,15 @@ namespace osu.Game.Configuration
         /// The index of the seasonal background pinned via <see cref="PinnedSeasonalBackground"/>.
         /// </summary>
         PinnedSeasonalBackgroundIndex,
+
+        /// <summary>
+        /// Automatically applies the configured per-ruleset <see cref="osu.Game.Rulesets.Mods.ModPreset"/> on startup and ruleset change.
+        /// </summary>
+        UseDefaultModPresets,
+
+        /// <summary>
+        /// JSON map of ruleset short name to default <see cref="osu.Game.Rulesets.Mods.ModPreset"/> GUID.
+        /// </summary>
+        DefaultModPresets,
     }
 }
