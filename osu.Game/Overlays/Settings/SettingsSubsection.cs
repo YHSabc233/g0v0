@@ -1,14 +1,13 @@
-﻿// Copyright (c) ppy Pty Ltd <contact@ppy.sh>. Licensed under the MIT Licence.
-// See the LICENCE-OSU file in the repository root for full licence text.
+﻿// Copyright (c) ppy Pty Ltd <contact@ppy.sh> & GooGuTeam. Licensed under the MIT Licence.
+// See the LICENCE & LICENCE-OSU file in the repository root for full licence text.
 
 using osuTK;
 using osu.Framework.Graphics;
 using osu.Framework.Graphics.Containers;
-using osu.Game.Graphics.Sprites;
 using System.Collections.Generic;
 using osu.Framework.Allocation;
 using osu.Framework.Localisation;
-using osu.Game.Graphics;
+using osu.Game.Overlays.Settings.Templates;
 
 namespace osu.Game.Overlays.Settings
 {
@@ -31,6 +30,15 @@ namespace osu.Game.Overlays.Settings
 
         public bool FilteringActive { get; set; }
 
+        [Resolved(canBeNull: true)]
+        private ISettingsTemplate? template { get; set; }
+
+        /// <summary>
+        /// The template used for this subsection's controls and chrome, as chosen by the containing <see cref="SettingsPanel"/>.
+        /// Available from this subsection's <c>load</c> method onwards.
+        /// </summary>
+        protected ISettingsTemplate Template => template ?? LazerSettingsTemplate.DEFAULT;
+
         protected SettingsSubsection()
         {
             RelativeSizeAxes = Axes.X;
@@ -46,8 +54,8 @@ namespace osu.Game.Overlays.Settings
             };
         }
 
-        private const int header_height = 43;
-        private const int header_font_size = 20;
+        private const int header_height = LazerSettingsTemplate.SUBSECTION_HEADER_HEIGHT;
+        private const int header_font_size = LazerSettingsTemplate.SUBSECTION_HEADER_FONT_SIZE;
 
         [BackgroundDependencyLoader]
         private void load()
@@ -66,15 +74,6 @@ namespace osu.Game.Overlays.Settings
             });
         }
 
-        protected virtual Drawable CreateHeader()
-        {
-            return new OsuSpriteText
-            {
-                Text = Header,
-                Font = OsuFont.GetFont(size: header_font_size),
-                Margin = new MarginPadding { Vertical = VERTICAL_PADDING, Horizontal = 5 },
-                Padding = SettingsPanel.CONTENT_PADDING,
-            };
-        }
+        protected virtual Drawable CreateHeader() => Template.CreateSubsectionHeader(Header);
     }
 }

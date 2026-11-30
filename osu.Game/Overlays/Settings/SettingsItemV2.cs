@@ -1,14 +1,17 @@
-// Copyright (c) ppy Pty Ltd <contact@ppy.sh>. Licensed under the MIT Licence.
-// See the LICENCE-OSU file in the repository root for full licence text.
+// Copyright (c) ppy Pty Ltd <contact@ppy.sh> & GooGuTeam. Licensed under the MIT Licence.
+// See the LICENCE & LICENCE-OSU file in the repository root for full licence text.
 
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using osu.Framework.Allocation;
 using osu.Framework.Bindables;
 using osu.Framework.Graphics;
 using osu.Framework.Graphics.Containers;
 using osu.Framework.Localisation;
 using osu.Game.Graphics.UserInterfaceV2;
+using osu.Game.Overlays.Settings.Templates;
+using osu.Game.Overlays.Settings.Templates.Stable;
 
 namespace osu.Game.Overlays.Settings
 {
@@ -16,10 +19,7 @@ namespace osu.Game.Overlays.Settings
     {
         public readonly IFormControl Control;
 
-        private readonly SettingsRevertToDefaultButton revertButton;
-
-        private readonly BindableBool controlDefault = new BindableBool(true);
-        private readonly BindableBool controlEnabled = new BindableBool(true);
+        private Drawable? templateDrawable;
 
         /// <summary>
         /// Whether a revert button should be displayed when the control is modified away from default state.
@@ -37,74 +37,40 @@ namespace osu.Game.Overlays.Settings
 
             RelativeSizeAxes = Axes.X;
             AutoSizeAxes = Axes.Y;
+        }
 
-            InternalChild = new FillFlowContainer
+        [BackgroundDependencyLoader(true)]
+        private void load(ISettingsTemplate? template)
+        {
+            templateDrawable = template?.CreateItemTemplate(this);
+
+            if (templateDrawable != null && templateDrawable is not LazerSettingsTemplate.LazerSettingsItem)
             {
-                RelativeSizeAxes = Axes.X,
-                AutoSizeAxes = Axes.Y,
-                Padding = SettingsPanel.CONTENT_PADDING,
-                Direction = FillDirection.Vertical,
-                Children = new Drawable[]
+                if (Control is ISettingsControlTemplateTarget { RequiresControlLifecycle: true })
                 {
-                    new Container
+                    InternalChildren = new[]
                     {
-                        RelativeSizeAxes = Axes.X,
-                        AutoSizeAxes = Axes.Y,
-                        Children = new[]
+                        new Container
                         {
-                            revertButton = new SettingsRevertToDefaultButton
-                            {
-                                Anchor = Anchor.TopRight,
-                                Origin = Anchor.TopRight,
-                                Action = ApplyDefault,
-                            },
-                            new Container
-                            {
-                                RelativeSizeAxes = Axes.X,
-                                AutoSizeAxes = Axes.Y,
-                                Child = (Drawable)control,
-                            }
-                        }
-                    },
-                    new SettingsNote
-                    {
-                        RelativeSizeAxes = Axes.X,
-                        Current = { BindTarget = Note },
-                    },
-                },
-            };
+                            Alpha = 0,
+                            BypassAutoSizeAxes = Axes.Both,
+                            Child = (Drawable)Control,
+                        },
+                        templateDrawable,
+                    };
+                }
+                else
+                {
+                    InternalChild = templateDrawable;
+                }
+
+                return;
+            }
+
+            InternalChild = templateDrawable ??= LazerSettingsTemplate.DEFAULT.CreateItemTemplate(this)!;
         }
 
-        protected override void LoadComplete()
-        {
-            base.LoadComplete();
-
-            controlDefault.Value = Control.IsDefault;
-            controlEnabled.Value = !Control.IsDisabled;
-
-            controlDefault.BindValueChanged(_ => updateDefaultState());
-            controlEnabled.BindValueChanged(_ => updateDefaultState(), true);
-            FinishTransforms(true);
-        }
-
-        private void updateDefaultState()
-        {
-            bool showRevertButton = !controlDefault.Value && controlEnabled.Value && ShowRevertToDefaultButton;
-
-            if (showRevertButton)
-                revertButton.Show();
-            else
-                revertButton.Hide();
-        }
-
-        protected override void Update()
-        {
-            base.Update();
-            controlDefault.Value = Control.IsDefault;
-            controlEnabled.Value = !Control.IsDisabled;
-
-            revertButton.Height = Control.MainDrawHeight;
-        }
+        internal void NotifySettingChanged() => SettingChanged?.Invoke();
 
         #region ISettingsItem
 
@@ -124,11 +90,7 @@ namespace osu.Game.Overlays.Settings
                 Control.SetDefault();
         }
 
-        public event Action SettingChanged
-        {
-            add => Control.ValueChanged += value;
-            remove => Control.ValueChanged -= value;
-        }
+        public event Action? SettingChanged;
 
         #endregion
 
@@ -142,6 +104,9 @@ namespace osu.Game.Overlays.Settings
         {
             get
             {
+                if (templateDrawable is IHasFilterTerms templateFilterTerms)
+                    return templateFilterTerms.FilterTerms;
+
                 var filterTerms = new List<LocalisableString>(Keywords.Select(k => (LocalisableString)k));
                 filterTerms.AddRange(Control.FilterTerms);
 
@@ -162,6 +127,9 @@ namespace osu.Game.Overlays.Settings
                 bool wasPresent = IsPresent;
 
                 matchingFilter = value;
+
+                if (templateDrawable is StableSettingsItem stableItem)
+                    stableItem.OnMatchingFilterChanged(value);
 
                 if (IsPresent != wasPresent)
                     Invalidate(Invalidation.Presence);

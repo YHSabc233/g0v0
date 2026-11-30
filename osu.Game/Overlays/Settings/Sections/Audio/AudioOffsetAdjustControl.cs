@@ -1,7 +1,8 @@
-// Copyright (c) ppy Pty Ltd <contact@ppy.sh>. Licensed under the MIT Licence.
-// See the LICENCE-OSU file in the repository root for full licence text.
+// Copyright (c) ppy Pty Ltd <contact@ppy.sh> & GooGuTeam. Licensed under the MIT Licence.
+// See the LICENCE & LICENCE-OSU file in the repository root for full licence text.
 
 using System;
+using System.Collections.Generic;
 using System.Collections.Specialized;
 using System.Diagnostics;
 using System.Linq;
@@ -14,13 +15,15 @@ using osu.Framework.Graphics.Shapes;
 using osu.Game.Configuration;
 using osu.Game.Extensions;
 using osu.Game.Graphics.UserInterfaceV2;
+using osu.Framework.Localisation;
 using osu.Game.Localisation;
+using osu.Game.Overlays.Settings.Templates;
 using osu.Game.Screens.Play.PlayerSettings;
 using osuTK;
 
 namespace osu.Game.Overlays.Settings.Sections.Audio
 {
-    public partial class AudioOffsetAdjustControl : CompositeDrawable
+    public partial class AudioOffsetAdjustControl : CompositeDrawable, IFilterable
     {
         private const int notch_container_height = 10;
 
@@ -40,6 +43,41 @@ namespace osu.Game.Overlays.Settings.Sections.Audio
         private SettingsNote hintNote = null!;
         private RoundedButton applySuggestion = null!;
 
+        public IEnumerable<LocalisableString> FilterTerms
+        {
+            get
+            {
+                yield return AudioSettingsStrings.AudioOffset;
+                yield return AudioSettingsStrings.ApplySuggestedOffset;
+                yield return AudioSettingsStrings.SuggestedOffsetNote;
+
+                if (hintNote?.Current.Value is SettingsNote.Data lazerData && lazerData.Text != default)
+                    yield return lazerData.Text;
+            }
+        }
+
+        private bool matchingFilter = true;
+
+        public bool MatchingFilter
+        {
+            get => matchingFilter;
+            set
+            {
+                bool wasPresent = IsPresent;
+                matchingFilter = value;
+
+                if (IsPresent != wasPresent)
+                    Invalidate(Invalidation.Presence);
+            }
+        }
+
+        public override bool IsPresent => base.IsPresent && MatchingFilter;
+
+        public bool FilteringActive { get; set; }
+
+        [Resolved(canBeNull: true)]
+        private ISettingsTemplate? template { get; set; }
+
         [Resolved]
         private OverlayColourProvider colourProvider { get; set; } = null!;
 
@@ -50,6 +88,44 @@ namespace osu.Game.Overlays.Settings.Sections.Audio
 
             RelativeSizeAxes = Axes.X;
             AutoSizeAxes = Axes.Y;
+
+            notchContainer = new Container<Circle>();
+
+            if (template?.UseStableLayouts == true)
+            {
+                InternalChild = new FillFlowContainer
+                {
+                    RelativeSizeAxes = Axes.X,
+                    AutoSizeAxes = Axes.Y,
+                    Direction = FillDirection.Vertical,
+                    Spacing = new Vector2(SettingsSection.ITEM_SPACING_V2),
+                    Children = new Drawable[]
+                    {
+                        new SettingsItemV2(new FormSliderBar<double>
+                        {
+                            Caption = AudioSettingsStrings.AudioOffset,
+                            RelativeSizeAxes = Axes.X,
+                            Current = { BindTarget = Current },
+                            KeyboardStep = 1,
+                            LabelFormat = v => $"{v:N0} ms",
+                            TooltipFormat = BeatmapOffsetControl.GetOffsetExplanatoryText,
+                        }),
+                        hintNote = new SettingsNote { RelativeSizeAxes = Axes.X },
+                        applySuggestion = new SettingsButtonV2
+                        {
+                            Text = AudioSettingsStrings.ApplySuggestedOffset,
+                            Action = () =>
+                            {
+                                if (SuggestedOffset.Value.HasValue)
+                                    current.Value = SuggestedOffset.Value.Value;
+                                hitErrorTracker.ClearHistory();
+                            }
+                        }
+                    }
+                };
+                return;
+            }
+
             InternalChild = new FillFlowContainer
             {
                 RelativeSizeAxes = Axes.X,
@@ -103,6 +179,18 @@ namespace osu.Game.Overlays.Settings.Sections.Audio
                     }
                 }
             };
+        }
+
+        private void setHint(LocalisableString text, bool canApply, bool showNotches)
+        {
+            var note = new SettingsNote.Data(text, SettingsNote.Type.Informational);
+
+            applySuggestion.Enabled.Value = canApply;
+            notchContainer.FadeTo(showNotches ? 1 : 0);
+            hintNote.Current.Value = note;
+
+            if (template?.UseStableLayouts != true)
+                hintNote.MoveToY(showNotches ? notch_container_height : -SettingsSection.ITEM_SPACING_V2, 200, Easing.OutQuint);
         }
 
         protected override void LoadComplete()
@@ -159,27 +247,13 @@ namespace osu.Game.Overlays.Settings.Sections.Audio
         private void updateHintText()
         {
             if (SuggestedOffset.Value == null)
-            {
-                applySuggestion.Enabled.Value = false;
-                notchContainer.Hide();
-                hintNote.Current.Value = new SettingsNote.Data(AudioSettingsStrings.SuggestedOffsetNote, SettingsNote.Type.Informational);
-                hintNote.MoveToY(-SettingsSection.ITEM_SPACING_V2, 200, Easing.OutQuint);
-            }
+                setHint(AudioSettingsStrings.SuggestedOffsetNote, false, false);
             else if (Math.Abs(SuggestedOffset.Value.Value - current.Value) < 1)
-            {
-                applySuggestion.Enabled.Value = false;
-                notchContainer.Show();
-                hintNote.Current.Value = new SettingsNote.Data(AudioSettingsStrings.SuggestedOffsetCorrect(averageHitErrorHistory.Count), SettingsNote.Type.Informational);
-                hintNote.MoveToY(notch_container_height, 200, Easing.OutQuint);
-            }
+                setHint(AudioSettingsStrings.SuggestedOffsetCorrect(averageHitErrorHistory.Count), false, true);
             else
             {
-                applySuggestion.Enabled.Value = true;
-                notchContainer.Show();
-                hintNote.Current.Value =
-                    new SettingsNote.Data(AudioSettingsStrings.SuggestedOffsetValueReceived(averageHitErrorHistory.Count, SuggestedOffset.Value.Value.ToStandardFormattedString(0)),
-                        SettingsNote.Type.Informational);
-                hintNote.MoveToY(notch_container_height, 200, Easing.OutQuint);
+                setHint(AudioSettingsStrings.SuggestedOffsetValueReceived(averageHitErrorHistory.Count, SuggestedOffset.Value.Value.ToStandardFormattedString(0)),
+                    true, true);
             }
         }
     }

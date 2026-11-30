@@ -1,5 +1,5 @@
-// Copyright (c) ppy Pty Ltd <contact@ppy.sh>. Licensed under the MIT Licence.
-// See the LICENCE-OSU file in the repository root for full licence text.
+// Copyright (c) ppy Pty Ltd <contact@ppy.sh> & GooGuTeam. Licensed under the MIT Licence.
+// See the LICENCE & LICENCE-OSU file in the repository root for full licence text.
 
 using System;
 using System.Collections.Generic;
@@ -41,6 +41,9 @@ namespace osu.Game.Overlays.Settings.Sections.Input
         {
             var bindings = getAllBindings();
 
+            if (Template.UseStableLayouts)
+                FlowContent.Spacing = new Vector2(0, SettingsSection.ITEM_SPACING_V2);
+
             foreach (var defaultGroup in Defaults.GroupBy(d => d.Action))
             {
                 int intKey = (int)defaultGroup.Key;
@@ -61,22 +64,24 @@ namespace osu.Game.Overlays.Settings.Sections.Input
 
             Add(resetButton = new ResetButton
             {
-                Action = () =>
-                {
-                    realm.Write(r =>
-                    {
-                        // can't use `RestoreDefaults()` for each key binding row here as it might trigger binding conflicts along the way.
-                        foreach (var row in Children.OfType<KeyBindingRow>())
-                        {
-                            foreach (var (currentBinding, defaultBinding) in row.KeyBindings.Zip(row.Defaults))
-                                r.Find<RealmKeyBinding>(currentBinding.ID)!.KeyCombinationString = defaultBinding.ToString();
-                        }
-                    });
-                    reloadAllBindings();
-                }
+                Action = resetAllBindings,
             });
 
             updateDefaultButtonState();
+        }
+
+        private void resetAllBindings()
+        {
+            realm.Write(r =>
+            {
+                // can't use `RestoreDefaults()` for each key binding row here as it might trigger binding conflicts along the way.
+                foreach (var row in Children.OfType<KeyBindingRow>())
+                {
+                    foreach (var (currentBinding, defaultBinding) in row.KeyBindings.Zip(row.Defaults))
+                        r.Find<RealmKeyBinding>(currentBinding.ID)!.KeyCombinationString = defaultBinding.ToString();
+                }
+            });
+            reloadAllBindings();
         }
 
         private void updateDefaultButtonState()
@@ -130,13 +135,17 @@ namespace osu.Game.Overlays.Settings.Sections.Input
         private void load()
         {
             Text = InputSettingsStrings.ResetSectionButton;
-            RelativeSizeAxes = Axes.X;
-            Anchor = Anchor.TopCentre;
-            Origin = Anchor.TopCentre;
-            Margin = new MarginPadding { Top = 5 };
-            Height = 40;
 
-            Content.CornerRadius = 5;
+            if (!HasCustomTemplate)
+            {
+                RelativeSizeAxes = Axes.X;
+                Anchor = Anchor.TopCentre;
+                Origin = Anchor.TopCentre;
+                Margin = new MarginPadding { Top = 5 };
+                Height = 40;
+
+                Content.CornerRadius = 5;
+            }
         }
 
         // Empty FilterTerms so that the ResetButton is visible only when the whole subsection is visible.

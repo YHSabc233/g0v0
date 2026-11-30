@@ -48,12 +48,7 @@ namespace osu.Game.Graphics.UserInterfaceV2
             }
         }
 
-        // Legacy: when true, a small "+18" red pill is appended after
-        // the tooltip icon. Used for settings that toggle access to
-        // adult-rated content — currently the NSFW profile media
-        // toggle in Settings → Interface. The pill is a
-        // visual cue only; the enforcement is server-side via
-        // UserPreference.profile_media_show_nsfw + apply_nsfw_media_policy.
+        // for settings that toggle access to adult-rated content. It is a visual cue only.
         private readonly bool showExplicitContentBadge;
 
         public bool ShowExplicitContentBadge

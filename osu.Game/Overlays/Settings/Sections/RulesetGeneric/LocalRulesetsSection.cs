@@ -6,11 +6,13 @@ using System.Linq;
 using osu.Framework.Allocation;
 using osu.Framework.Graphics;
 using osu.Framework.Graphics.Containers;
+using osu.Framework.Graphics.Shapes;
 using osu.Framework.Graphics.Sprites;
 using osu.Framework.Localisation;
 using osu.Game.Graphics;
 using osu.Game.Graphics.UserInterfaceV2;
 using osu.Game.Localisation;
+using osu.Game.Overlays.Settings.Templates.Stable;
 using osu.Game.Rulesets;
 using osuTK;
 
@@ -43,27 +45,11 @@ namespace osu.Game.Overlays.Settings.Sections.RulesetGeneric
                     {
                         BindTarget = rulesets.BlockUnseenRulesets
                     },
-                }),
-                new Container
+                })
                 {
-                    RelativeSizeAxes = Axes.X,
-                    AutoSizeAxes = Axes.Y,
-                    Padding = SettingsPanel.CONTENT_PADDING,
-                    Children = new Drawable[]
+                    Note =
                     {
-                        new SettingsNote
-                        {
-                            RelativeSizeAxes = Axes.X,
-                            Margin = new MarginPadding
-                            {
-                                Top = -ITEM_SPACING_V2,
-                                Bottom = ITEM_SPACING_V2,
-                            },
-                            Current =
-                            {
-                                Value = new SettingsNote.Data(RulesetSettingsStrings.LocalRulesetRestartNote, SettingsNote.Type.Informational),
-                            },
-                        },
+                        Value = new SettingsNote.Data(RulesetSettingsStrings.LocalRulesetRestartNote, SettingsNote.Type.Informational),
                     },
                 },
                 new LoadedRulesetsSettings(),
@@ -88,7 +74,7 @@ namespace osu.Game.Overlays.Settings.Sections.RulesetGeneric
         [BackgroundDependencyLoader]
         private void load(RulesetStore rulesets)
         {
-            Child = new FillFlowContainer
+            var flow = new FillFlowContainer
             {
                 Anchor = Anchor.TopCentre,
                 Origin = Anchor.TopCentre,
@@ -96,9 +82,13 @@ namespace osu.Game.Overlays.Settings.Sections.RulesetGeneric
                 AutoSizeAxes = Axes.Y,
                 Direction = FillDirection.Vertical,
                 Spacing = new Vector2(5),
-                Padding = SettingsPanel.CONTENT_PADDING,
+                Padding = Template.UseStableLayouts
+                    ? new MarginPadding { Left = StableOptionsMetrics.ELEMENT_X, Right = StableSettingsItem.CONTENT_RIGHT }
+                    : SettingsPanel.CONTENT_PADDING,
                 ChildrenEnumerable = rulesets.AllRulesets.Select(r => new RulesetRow(r)),
             };
+
+            Child = Template.UseStableLayouts ? new StableRulesetListContainer { Child = flow } : flow;
         }
     }
 
@@ -111,6 +101,20 @@ namespace osu.Game.Overlays.Settings.Sections.RulesetGeneric
         [BackgroundDependencyLoader]
         private void load(RulesetStore rulesets)
         {
+            var flow = new FillFlowContainer
+            {
+                Anchor = Anchor.TopCentre,
+                Origin = Anchor.TopCentre,
+                RelativeSizeAxes = Axes.X,
+                AutoSizeAxes = Axes.Y,
+                Direction = FillDirection.Vertical,
+                Spacing = new Vector2(5),
+                Padding = Template.UseStableLayouts
+                    ? new MarginPadding { Left = StableOptionsMetrics.ELEMENT_X, Right = StableSettingsItem.CONTENT_RIGHT }
+                    : SettingsPanel.CONTENT_PADDING,
+                ChildrenEnumerable = rulesets.BrokenRulesetFilenames.Select(name => new BrokenRulesetRow(name)),
+            };
+
             Children = new Drawable[]
             {
                 new Container
@@ -118,30 +122,43 @@ namespace osu.Game.Overlays.Settings.Sections.RulesetGeneric
                     RelativeSizeAxes = Axes.X,
                     AutoSizeAxes = Axes.Y,
                     Padding = SettingsPanel.CONTENT_PADDING,
-                    Children = new Drawable[]
+                    Child = new SettingsNote
                     {
-                        new SettingsNote
+                        RelativeSizeAxes = Axes.X,
+                        Current =
                         {
-                            RelativeSizeAxes = Axes.X,
-                            Current =
-                            {
-                                Value = new SettingsNote.Data(RulesetSettingsStrings.BrokenRulesetsNote, SettingsNote.Type.Warning),
-                            },
+                            Value = new SettingsNote.Data(RulesetSettingsStrings.BrokenRulesetsNote, SettingsNote.Type.Warning),
                         },
                     },
                 },
-                new FillFlowContainer
-                {
-                    Anchor = Anchor.TopCentre,
-                    Origin = Anchor.TopCentre,
-                    RelativeSizeAxes = Axes.X,
-                    AutoSizeAxes = Axes.Y,
-                    Direction = FillDirection.Vertical,
-                    Spacing = new Vector2(5),
-                    Padding = SettingsPanel.CONTENT_PADDING,
-                    ChildrenEnumerable = rulesets.BrokenRulesetFilenames.Select(name => new BrokenRulesetRow(name)),
-                }
+                Template.UseStableLayouts ? new StableRulesetListContainer { Child = flow } : flow,
             };
+        }
+    }
+
+    internal partial class StableRulesetListContainer : Container
+    {
+        private readonly Box line;
+
+        public StableRulesetListContainer()
+        {
+            RelativeSizeAxes = Axes.X;
+            AutoSizeAxes = Axes.Y;
+
+            AddInternal(line = new Box
+            {
+                X = StableOptionsMetrics.SECTION_LINE_X,
+                Width = StableOptionsMetrics.SECTION_LINE_WIDTH,
+                Colour = StableOptionsMetrics.SECTION_LINE_COLOUR,
+                Blending = BlendingParameters.Additive,
+                BypassAutoSizeAxes = Axes.Both,
+            });
+        }
+
+        protected override void Update()
+        {
+            base.Update();
+            line.Height = DrawHeight > 0 ? DrawHeight + SettingsSection.ITEM_SPACING_V2 : 0;
         }
     }
 }

@@ -19,6 +19,7 @@ using osu.Game.Localisation;
 using osu.Game.Online.API;
 using osu.Game.Online.API.Requests.Private;
 using osu.Game.Online.API.Requests.Private.Responses;
+using osu.Game.Overlays.Settings.Templates.Stable;
 using osu.Game.Rulesets;
 using osuTK;
 
@@ -71,76 +72,80 @@ namespace osu.Game.Overlays.Settings.Sections.RulesetGeneric
         [BackgroundDependencyLoader]
         private void load()
         {
-            AddRange(new Drawable[]
+            MarginPadding rowPadding = Template.UseStableLayouts
+                ? new MarginPadding { Left = StableOptionsMetrics.ELEMENT_X, Right = StableSettingsItem.CONTENT_RIGHT }
+                : SettingsPanel.CONTENT_PADDING;
+
+            Drawable headerRow = new Container
             {
-                new Container
+                RelativeSizeAxes = Axes.X,
+                AutoSizeAxes = Axes.Y,
+                Padding = rowPadding,
+                Child = new GridContainer
                 {
                     RelativeSizeAxes = Axes.X,
                     AutoSizeAxes = Axes.Y,
-                    Padding = SettingsPanel.CONTENT_PADDING,
-                    Child = new GridContainer
+                    ColumnDimensions = new[]
                     {
-                        RelativeSizeAxes = Axes.X,
-                        AutoSizeAxes = Axes.Y,
-                        ColumnDimensions = new[]
-                        {
-                            new Dimension(),
-                            new Dimension(GridSizeMode.AutoSize),
-                        },
-                        RowDimensions = new[]
-                        {
-                            new Dimension(GridSizeMode.AutoSize),
-                        },
-                        Content = new[]
-                        {
-                            new Drawable?[]
-                            {
-                                sourceFlow = new OsuTextFlowContainer(t => t.Font = OsuFont.Style.Caption1)
-                                {
-                                    Anchor = Anchor.CentreLeft,
-                                    Origin = Anchor.CentreLeft,
-                                    RelativeSizeAxes = Axes.X,
-                                    AutoSizeAxes = Axes.Y,
-                                },
-                                refreshButton = new IconButton
-                                {
-                                    Anchor = Anchor.CentreRight,
-                                    Origin = Anchor.CentreRight,
-                                    Icon = FontAwesome.Solid.Sync,
-                                    TooltipText = RulesetSettingsStrings.RefreshOnlineRulesets,
-                                    Action = fetch,
-                                },
-                            },
-                        },
+                        new Dimension(),
+                        new Dimension(GridSizeMode.AutoSize),
                     },
-                },
-                new Container
-                {
-                    RelativeSizeAxes = Axes.X,
-                    AutoSizeAxes = Axes.Y,
-                    Padding = SettingsPanel.CONTENT_PADDING,
-                    Child = new FillFlowContainer
+                    RowDimensions = new[]
                     {
-                        RelativeSizeAxes = Axes.X,
-                        AutoSizeAxes = Axes.Y,
-                        Direction = FillDirection.Vertical,
-                        Spacing = new Vector2(5),
-                        Children = new Drawable[]
+                        new Dimension(GridSizeMode.AutoSize),
+                    },
+                    Content = new[]
+                    {
+                        new Drawable?[]
                         {
-                            statusNote = new SettingsNote
+                            sourceFlow = new OsuTextFlowContainer(t => t.Font = Template.UseStableLayouts ? StableOptionsMetrics.Font(StableOptionsMetrics.LABEL_FONT_SIZE) : OsuFont.Style.Caption1)
                             {
-                                RelativeSizeAxes = Axes.X,
-                            },
-                            rulesetFlow = new FillFlowContainer
-                            {
+                                Anchor = Anchor.CentreLeft,
+                                Origin = Anchor.CentreLeft,
                                 RelativeSizeAxes = Axes.X,
                                 AutoSizeAxes = Axes.Y,
-                                Direction = FillDirection.Vertical,
-                                Spacing = new Vector2(5),
+                            },
+                            refreshButton = new IconButton
+                            {
+                                Anchor = Anchor.CentreRight,
+                                Origin = Anchor.CentreRight,
+                                Icon = FontAwesome.Solid.Sync,
+                                TooltipText = RulesetSettingsStrings.RefreshOnlineRulesets,
+                                Action = fetch,
                             },
                         },
                     },
                 },
+            };
+
+            Drawable listRow = new Container
+            {
+                RelativeSizeAxes = Axes.X,
+                AutoSizeAxes = Axes.Y,
+                Padding = rowPadding,
+                Child = rulesetFlow = new FillFlowContainer
+                {
+                    RelativeSizeAxes = Axes.X,
+                    AutoSizeAxes = Axes.Y,
+                    Direction = FillDirection.Vertical,
+                    Spacing = new Vector2(5),
+                },
+            };
+
+            AddRange(new Drawable[]
+            {
+                Template.UseStableLayouts ? new StableRulesetListContainer { Child = headerRow } : headerRow,
+                new Container
+                {
+                    RelativeSizeAxes = Axes.X,
+                    AutoSizeAxes = Axes.Y,
+                    Padding = SettingsPanel.CONTENT_PADDING,
+                    Child = statusNote = new SettingsNote
+                    {
+                        RelativeSizeAxes = Axes.X,
+                    },
+                },
+                Template.UseStableLayouts ? new StableRulesetListContainer { Child = listRow } : listRow,
             });
 
             string apiUrl = api.Endpoints.APIUrl;

@@ -18,12 +18,17 @@ namespace osu.Game.Skinning.Select
         // return unhandled, so the click bubbles up here to fire the action.
         public Action? Action { get; init; }
 
+        /// <summary>
+        /// Whether to use the active skin's <c>menu-back</c> sprite/animation when available.
+        /// </summary>
+        public bool AllowSkinning { get; init; } = true;
+
         [BackgroundDependencyLoader]
         private void load(ISkinSource skin)
         {
             AutoSizeAxes = Axes.Both;
 
-            bool old = skin.GetAnimation("menu-back", true, false) != null;
+            bool old = AllowSkinning && skin.GetAnimation("menu-back", true, false) != null;
 
             if (old)
             {

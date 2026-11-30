@@ -1,5 +1,5 @@
-﻿// Copyright (c) ppy Pty Ltd <contact@ppy.sh>. Licensed under the MIT Licence.
-// See the LICENCE-OSU file in the repository root for full licence text.
+﻿// Copyright (c) ppy Pty Ltd <contact@ppy.sh> & GooGuTeam. Licensed under the MIT Licence.
+// See the LICENCE & LICENCE-OSU file in the repository root for full licence text.
 
 using osu.Framework.Allocation;
 using osu.Framework.Extensions.Color4Extensions;
@@ -21,7 +21,7 @@ namespace osu.Game.Graphics.UserInterface
     /// </summary>
     public abstract partial class OsuButton : Button
     {
-        public LocalisableString Text
+        public virtual LocalisableString Text
         {
             get => SpriteText.Text;
             set => SpriteText.Text = value;
@@ -72,6 +72,7 @@ namespace osu.Game.Graphics.UserInterface
         protected SpriteText SpriteText;
 
         private readonly Box flashLayer;
+        private HoverClickSounds? hoverClickSounds;
 
         protected OsuButton(HoverSampleSet? hoverSounds = HoverSampleSet.Button)
         {
@@ -116,8 +117,19 @@ namespace osu.Game.Graphics.UserInterface
             });
 
             if (hoverSounds.HasValue)
-                AddInternal(new HoverClickSounds(hoverSounds.Value) { Enabled = { BindTarget = Enabled } });
+                AddInternal(hoverClickSounds = new HoverClickSounds(hoverSounds.Value) { Enabled = { BindTarget = Enabled } });
         }
+
+        protected void DisableDefaultHoverClickSounds()
+        {
+            if (hoverClickSounds == null)
+                return;
+
+            RemoveInternal(hoverClickSounds, true);
+            hoverClickSounds = null;
+        }
+
+        protected virtual bool FadeColourOnDisabled => true;
 
         [BackgroundDependencyLoader]
         private void load(OsuColour colours)
@@ -129,8 +141,11 @@ namespace osu.Game.Graphics.UserInterface
         {
             base.LoadComplete();
 
-            Colour = dimColour;
-            Enabled.BindValueChanged(_ => this.FadeColour(dimColour, 200, Easing.OutQuint));
+            if (FadeColourOnDisabled)
+            {
+                Colour = dimColour;
+                Enabled.BindValueChanged(_ => this.FadeColour(dimColour, 200, Easing.OutQuint));
+            }
         }
 
         private Color4 dimColour => Enabled.Value ? Color4.White : Color4.Gray;

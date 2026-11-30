@@ -61,6 +61,7 @@ namespace osu.Game.Overlays.Settings.Sections.UserInterface
                 new SettingsButtonV2
                 {
                     Text = ThemeMusicStrings.ResetThemeMusic,
+                    Keywords = [@"theme", @"music", @"reset", @"clear"],
                     Action = () => dialogOverlay?.Push(new ConfirmDialog(ThemeMusicStrings.ResetThemeMusic, () => ThemeMusic.Clear(config))
                     {
                         BodyText = ThemeMusicStrings.ResetThemeMusicConfirmation,
