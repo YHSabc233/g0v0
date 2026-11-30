@@ -400,6 +400,16 @@ namespace osu.Game.Localisation
         /// </summary>
         public static LocalisableString LegacySkip => new TranslatableString(getKey(@"legacy_skip"), @"Skip");
 
+        /// <summary>
+        /// "Legacy FPS counter"
+        /// </summary>
+        public static LocalisableString LegacyFpsCounter => new TranslatableString(getKey(@"legacy_fps_counter"), @"Legacy FPS counter");
+
+        /// <summary>
+        /// "Show the frame rate counter as legacy draws it."
+        /// </summary>
+        public static LocalisableString LegacyFpsCounterDescription => new TranslatableString(getKey(@"legacy_fps_counter_description"), @"Show the frame rate counter as legacy draws it.");
+
         private static string getKey(string key) => $@"{prefix}:{key}";
     }
 }

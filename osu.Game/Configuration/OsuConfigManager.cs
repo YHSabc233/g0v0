@@ -78,6 +78,7 @@ namespace osu.Game.Configuration
             SetDefault(OsuSetting.LegacyFont, false);
             SetDefault(OsuSetting.LegacyOptions, false);
             SetDefault(OsuSetting.LegacyGameplayScreens, false);
+            SetDefault(OsuSetting.LegacyFpsCounter, false);
 
             // Online settings
             SetDefault(OsuSetting.Username, string.Empty);
@@ -535,6 +536,7 @@ namespace osu.Game.Configuration
         LegacyFont,
         LegacyOptions,
         LegacyGameplayScreens,
+        LegacyFpsCounter,
 
         /// <summary>
         /// Uses the mod-specific difficulty and performance algorithms of rulesets which provide them (for example Relax in osu!).

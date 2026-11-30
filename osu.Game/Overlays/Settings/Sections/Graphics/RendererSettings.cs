@@ -72,6 +72,15 @@ namespace osu.Game.Overlays.Settings.Sections.Graphics
                 {
                     Keywords = new[] { @"framerate", @"counter" },
                 },
+                new SettingsItemV2(new FormCheckBox
+                {
+                    Caption = UserInterfaceStrings.LegacyFpsCounter,
+                    Current = osuConfig.GetBindable<bool>(OsuSetting.LegacyFpsCounter),
+                    HintText = UserInterfaceStrings.LegacyFpsCounterDescription,
+                })
+                {
+                    Keywords = new[] { @"fps", @"frame", @"rate", @"counter", @"legacy", @"legacy" },
+                },
             };
 
             renderer.BindValueChanged(r =>
