@@ -10,10 +10,10 @@ using NUnit.Framework;
 using osu.Framework.Allocation;
 using osu.Framework.Graphics;
 using osu.Framework.Graphics.Containers;
+using osu.Framework.Graphics.Cursor;
 using osu.Framework.Graphics.Sprites;
 using osu.Framework.Testing;
 using osu.Game.Beatmaps;
-using osu.Game.Graphics.Containers;
 using osu.Game.Rulesets;
 using osu.Game.Rulesets.Difficulty;
 using osu.Game.Rulesets.Mods;
@@ -32,14 +32,13 @@ namespace osu.Game.Tests.Visual.Ranking
         [Cached(typeof(BeatmapDifficultyCache))]
         private readonly TestDifficultyCache difficultyCache = new TestDifficultyCache();
 
-        [TestCase(false, false, "FC", "SS")]
-        [TestCase(false, true, "FC", "SSH")]
-        [TestCase(true, false, "SS", "SS")]
-        [TestCase(true, true, "SSH", "SSH")]
-        public void TestFullComboEstimate(bool perfect, bool hidden, string defaultLabel, string perfectLabel)
+        [TestCase(false, false)]
+        [TestCase(true, false)]
+        [TestCase(true, true)]
+        public void TestFullComboEstimateAndMaximum(bool perfect, bool hidden)
         {
             PerformanceStatistic statistic = null!;
-            OsuHoverContainer estimateArea = null!;
+            Container estimateArea = null!;
             ScoreInfo score = null!;
             double fullComboExpected = 0;
             double perfectExpected = 0;
@@ -62,6 +61,7 @@ namespace osu.Game.Tests.Visual.Ranking
                 var calculator = ModSpecificCalculation.CreatePerformanceCalculator(new OsuRuleset())!;
                 fullComboExpected = calculator.Calculate(FullComboScoreInfo.Create(score)!, attributes).Total;
                 perfectExpected = calculator.Calculate(PerfectScoreInfo.Create(score)!, attributes).Total;
+                // A cache maximum that differs from the score's own calculator, which the display should not prefer.
                 difficultyCache.Difficulty = new StarDifficulty(attributes, new PerformanceAttributes { Total = 123 });
                 Child = new Container
                 {
@@ -71,34 +71,22 @@ namespace osu.Game.Tests.Visual.Ranking
                     Child = statistic = new PerformanceStatistic(score) { UseV2Style = true },
                 };
             });
-            AddUntilStep("estimate calculated", () => statistic.ChildrenOfType<SpriteText>().Any(t => t.Text.ToString() == $"if {defaultLabel} {Math.Round(perfect ? perfectExpected : fullComboExpected, MidpointRounding.AwayFromZero)}pp"));
+            AddUntilStep("maximum is this play's perfect PP", () => statistic.ChildrenOfType<SpriteText>().Any(t => t.Text.ToString() == $"/{Math.Round(perfectExpected, MidpointRounding.AwayFromZero)}"));
             AddStep("show values", () => statistic.Appear());
             AddUntilStep("server PP preserved", () => statistic.ChildrenOfType<StatisticCounter>().Single().DisplayedCount, () => Is.EqualTo(12));
-            AddAssert("maximum PP retained", () => statistic.ChildrenOfType<SpriteText>().Any(t => t.Text.ToString() == "/123"));
-            AddStep("grab estimate area", () => estimateArea = statistic.ChildrenOfType<OsuHoverContainer>().Single(t => t.Name == "If FC performance"));
-            AddAssert("FC sits above PP", () => estimateArea.ScreenSpaceDrawQuad.AABBFloat.Bottom <= statistic.ScreenSpaceDrawQuad.AABBFloat.Top);
+            AddAssert("no SS estimate", () => statistic.ChildrenOfType<SpriteText>().Any(t => t.Text.ToString().StartsWith("if SS", StringComparison.Ordinal)), () => Is.False);
+            AddStep("grab estimate area", () => estimateArea = statistic.ChildrenOfType<Container>().Single(t => t.Name == "If FC performance"));
             AddAssert("original miss count unchanged", () => score.Statistics[HitResult.Miss], () => Is.EqualTo(perfect ? 0 : 5));
 
             if (perfect)
             {
-                AddAssert("perfect case is not switchable", () => estimateArea.Enabled.Value, () => Is.False);
-                AddAssert("click does not change the case", () =>
-                {
-                    estimateArea.TriggerClick();
-                    return estimateArea.ChildrenOfType<SpriteText>().Single().Text.ToString();
-                }, () => Is.EqualTo($"if {perfectLabel} {Math.Round(perfectExpected, MidpointRounding.AwayFromZero)}pp"));
-                AddAssert("perfect tooltip explains gain only", () => estimateArea.TooltipText.ToString(), () => Is.EqualTo($"PP you can gain if you achieve {perfectLabel}."));
+                AddAssert("no FC estimate for a full combo", () => estimateArea.ChildrenOfType<SpriteText>().Single().Text.ToString(), () => Is.Empty);
             }
             else
             {
-                AddAssert("FC case is switchable", () => estimateArea.Enabled.Value, () => Is.True);
-                AddAssert("FC tooltip explains gain and switch", () => estimateArea.TooltipText.ToString(), () => Is.EqualTo("PP you can gain if you achieve FC. Click to switch SS case."));
-                AddStep("switch to perfect case", () => estimateArea.TriggerClick());
-                AddUntilStep("perfect estimate shown", () => estimateArea.ChildrenOfType<SpriteText>().Single().Text.ToString(), () => Is.EqualTo($"if {perfectLabel} {Math.Round(perfectExpected, MidpointRounding.AwayFromZero)}pp"));
-                AddAssert("perfect tooltip explains gain and switch back", () => estimateArea.TooltipText.ToString(), () => Is.EqualTo($"PP you can gain if you achieve {perfectLabel}. Click to switch to FC case."));
-                AddStep("switch back to FC case", () => estimateArea.TriggerClick());
-                AddUntilStep("FC estimate restored", () => estimateArea.ChildrenOfType<SpriteText>().Single().Text.ToString(), () => Is.EqualTo($"if FC {Math.Round(fullComboExpected, MidpointRounding.AwayFromZero)}pp"));
-                AddAssert("FC tooltip restored", () => estimateArea.TooltipText.ToString(), () => Is.EqualTo("PP you can gain if you achieve FC. Click to switch SS case."));
+                AddAssert("FC estimate shown", () => estimateArea.ChildrenOfType<SpriteText>().Single().Text.ToString(), () => Is.EqualTo($"if FC {Math.Round(fullComboExpected, MidpointRounding.AwayFromZero)}pp"));
+                AddAssert("FC sits above PP", () => estimateArea.ScreenSpaceDrawQuad.AABBFloat.Bottom <= statistic.ScreenSpaceDrawQuad.AABBFloat.Top);
+                AddAssert("FC tooltip explains gain", () => ((IHasTooltip)estimateArea).TooltipText.ToString(), () => Is.EqualTo("PP you can gain if you achieve FC."));
             }
         }
 
@@ -141,7 +129,7 @@ namespace osu.Game.Tests.Visual.Ranking
             AddUntilStep("loaded", () => statistic.IsLoaded);
             AddStep("show values", () => statistic.Appear());
             AddUntilStep("server PP displayed", () => statistic.ChildrenOfType<StatisticCounter>().Single().DisplayedCount, () => Is.EqualTo(42));
-            AddAssert("no fabricated FC estimate", () => statistic.ChildrenOfType<OsuHoverContainer>().Single(t => t.Name == "If FC performance").ChildrenOfType<SpriteText>().Single().Text.ToString(), () => Is.Empty);
+            AddAssert("no fabricated FC estimate", () => statistic.ChildrenOfType<Container>().Single(t => t.Name == "If FC performance").ChildrenOfType<SpriteText>().Single().Text.ToString(), () => Is.Empty);
         }
 
         private partial class TestDifficultyCache : BeatmapDifficultyCache

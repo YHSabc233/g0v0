@@ -16,7 +16,6 @@ using osu.Framework.Localisation;
 using osu.Framework.Logging;
 using osu.Game.Beatmaps;
 using osu.Game.Graphics;
-using osu.Game.Graphics.Containers;
 using osu.Game.Graphics.Sprites;
 using osu.Game.Graphics.UserInterface;
 using osu.Game.Resources.Localisation.Web;
@@ -41,13 +40,9 @@ namespace osu.Game.Screens.Ranking.Expanded.Statistics
         private RollingCounter<int> counter = null!;
         private FillFlowContainer v2Content = null!;
         private OsuSpriteText maximumText = null!;
-        private OsuHoverContainer fullComboArea = null!;
+        private EstimateArea fullComboArea = null!;
         private TruncatingSpriteText fullComboText = null!;
         private V2StatisticChange personalBestChange = null!;
-
-        private double? fullComboPP;
-        private double? perfectPP;
-        private bool showPerfectEstimate;
 
         public void SetComparisonDebugPreview(bool enabled)
         {
@@ -66,15 +61,12 @@ namespace osu.Game.Screens.Ranking.Expanded.Statistics
         {
             if (UseV2Style)
             {
-                AddInternal(fullComboArea = new OsuHoverContainer
+                AddInternal(fullComboArea = new EstimateArea
                 {
                     Name = "If FC performance",
                     Y = -18,
                     AutoSizeAxes = Axes.Both,
                     BypassAutoSizeAxes = Axes.Both,
-                    IdleColour = Colour4.FromHex("#BDEFFF"),
-                    HoverColour = Colour4.White,
-                    Action = toggleEstimateCase,
                     Child = fullComboText = new TruncatingSpriteText
                     {
                         Font = OsuFont.Default.With(size: 12),
@@ -113,14 +105,21 @@ namespace osu.Game.Screens.Ranking.Expanded.Statistics
 
                 double pp = score.PP ?? (await calculator.CalculateAsync(score, attributes.Value.DifficultyAttributes, token).ConfigureAwait(false)).Total;
 
-                // Both estimates are needed once the FC/SS estimate line can switch between the two cases.
+                double? fullComboPP = null;
+                double? maximumPP = null;
+
                 if (UseV2Style)
                 {
-                    if (FullComboScoreInfo.Create(score) is { } fullComboScore)
+                    // A play that is already a full combo has nothing to gain from one.
+                    if (!score.IsPerfect() && FullComboScoreInfo.Create(score) is { } fullComboScore)
                         fullComboPP = (await calculator.CalculateAsync(fullComboScore, attributes.Value.DifficultyAttributes, token).ConfigureAwait(false)).Total;
 
+                    // The maximum is this play's setup (ruleset, mods, calculator) played perfectly, from the same calculator as the score's own value.
+                    // The difficulty cache's maximum is only the fallback, as it is missing whenever the cache could not compute performance itself.
                     if (PerfectScoreInfo.Create(score) is { } perfectScore)
-                        perfectPP = (await calculator.CalculateAsync(perfectScore, attributes.Value.DifficultyAttributes, token).ConfigureAwait(false)).Total;
+                        maximumPP = (await calculator.CalculateAsync(perfectScore, attributes.Value.DifficultyAttributes, token).ConfigureAwait(false)).Total;
+
+                    maximumPP ??= attributes.Value.PerformanceAttributes?.Total;
                 }
 
                 token.ThrowIfCancellationRequested();
@@ -130,10 +129,10 @@ namespace osu.Game.Screens.Ranking.Expanded.Statistics
                     if (!UseV2Style)
                         return;
 
-                    if (attributes.Value.PerformanceAttributes?.Total is > 0 and var maxPP && double.IsFinite(maxPP))
+                    if (maximumPP is > 0 and var maxPP && double.IsFinite(maxPP))
                         maximumText.Text = $"/{Math.Round(maxPP, MidpointRounding.AwayFromZero):0}";
 
-                    updateEstimateDisplay();
+                    updateFullComboEstimate(fullComboPP);
                 });
             }
             catch (OperationCanceledException)
@@ -192,78 +191,18 @@ namespace osu.Game.Screens.Ranking.Expanded.Statistics
             return modsToCheck.Any(m => !m.Ranked);
         }
 
-        /// <summary>
-        /// Whether the score's mod setup would grant an "H" rank suffix (e.g. SSH) for a perfect play,
-        /// mirroring how the rank is derived during gameplay.
-        /// </summary>
-        private static bool rankWouldCarryHidden(ScoreInfo scoreInfo)
+        private void updateFullComboEstimate(double? fullComboPP)
         {
-            var rank = ScoreRank.X;
-
-            foreach (var mod in scoreInfo.Mods.OfType<IApplicableToScoreProcessor>())
-                rank = mod.AdjustRank(rank, 1);
-
-            return rank is ScoreRank.XH or ScoreRank.SH;
-        }
-
-        /// <summary>
-        /// Whether the FC/SS estimate line can switch between the two cases. A play that is already a full
-        /// combo has no meaningful FC case to switch away from, so only the perfect (SS) case is shown.
-        /// </summary>
-        private bool canSwitchEstimateCase
-            => !score.IsPerfect() && fullComboPP is { } fc && perfectPP is { } perfect
-               && double.IsFinite(fc) && double.IsFinite(perfect);
-
-        private void toggleEstimateCase()
-        {
-            showPerfectEstimate = !showPerfectEstimate;
-            updateEstimateText();
-        }
-
-        private void updateEstimateDisplay()
-        {
-            if (!canSwitchEstimateCase)
-                showPerfectEstimate = true;
-
-            fullComboArea.Enabled.Value = canSwitchEstimateCase;
-            updateEstimateText();
-        }
-
-        private void updateEstimateText()
-        {
-            double? estimate = showPerfectEstimate ? perfectPP : fullComboPP;
-
-            if (estimate is not { } pp || !double.IsFinite(pp))
+            if (fullComboPP is not { } pp || !double.IsFinite(pp))
             {
                 fullComboText.Text = string.Empty;
                 fullComboArea.TooltipText = string.Empty;
                 return;
             }
 
-            double rounded = Math.Round(pp, MidpointRounding.AwayFromZero);
-
-            if (showPerfectEstimate)
-            {
-                // When the perfect case was switched to from FC, keep the switch hint visible.
-                LocalisableString tooltip = canSwitchEstimateCase
-                    ? LocalisableString.Format(@"{0} {1}", perfectTooltip(score), ResultsScreenStrings.ClickToFullComboTooltip)
-                    : perfectTooltip(score);
-
-                fullComboText.Text = rankWouldCarryHidden(score)
-                    ? ResultsScreenStrings.IfPerfectHidden(rounded)
-                    : ResultsScreenStrings.IfPerfect(rounded);
-                fullComboArea.TooltipText = tooltip;
-            }
-            else
-            {
-                fullComboText.Text = ResultsScreenStrings.IfFullCombo(rounded);
-                fullComboArea.TooltipText = ResultsScreenStrings.IfFullComboTooltip;
-            }
+            fullComboText.Text = ResultsScreenStrings.IfFullCombo(Math.Round(pp, MidpointRounding.AwayFromZero));
+            fullComboArea.TooltipText = ResultsScreenStrings.IfFullComboTooltip;
         }
-
-        private static LocalisableString perfectTooltip(ScoreInfo scoreInfo) => rankWouldCarryHidden(scoreInfo)
-            ? ResultsScreenStrings.IfPerfectHiddenTooltip
-            : ResultsScreenStrings.IfPerfectTooltip;
 
         public override void Appear()
         {
@@ -313,6 +252,11 @@ namespace osu.Game.Screens.Ranking.Expanded.Statistics
                     },
                 },
             };
+        }
+
+        private partial class EstimateArea : Container, IHasTooltip
+        {
+            public LocalisableString TooltipText { get; set; }
         }
     }
 }
