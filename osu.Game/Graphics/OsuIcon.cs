@@ -766,10 +766,12 @@ namespace osu.Game.Graphics
 
             public ITexturedCharacterGlyph? Get(string? fontName, char character)
             {
-                if (fontName == FONT_NAME)
-                    return new Glyph(textures.Get($@"{fontName}/{((OsuIconMapping)character).GetDescription()}"));
+                if (fontName != FONT_NAME)
+                    return null;
 
-                return null;
+                // An icon whose texture is missing yields no glyph instead of a glyph without a texture.
+                var texture = textures.Get($@"{fontName}/{((OsuIconMapping)character).GetDescription()}");
+                return texture == null ? null : new Glyph(texture);
             }
 
             public Task<ITexturedCharacterGlyph?> GetAsync(string fontName, char character) => Task.Run(() => Get(fontName, character));
