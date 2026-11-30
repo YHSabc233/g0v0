@@ -1,6 +1,7 @@
 // Copyright (c) ppy Pty Ltd <contact@ppy.sh>. Licensed under the MIT Licence.
 // See the LICENCE file in the repository root for full licence text.
 
+using System.Linq;
 using NUnit.Framework;
 using osu.Framework.Allocation;
 using osu.Framework.Bindables;
@@ -122,6 +123,52 @@ namespace osu.Game.Tests.Visual.RankingV2
             {
                 isPersonalBest = b;
                 refreshScore();
+            });
+        }
+
+        [Test]
+        public void TestZeroAndEightDigitScores()
+        {
+            AddStep("zero score and zero max combo", () =>
+            {
+                standardisedTotalScore = 0;
+                maxCombo = 0;
+                perfect = false;
+                refreshScore();
+            });
+
+            AddAssert("digits text scales cleanly with finite scale", () =>
+            {
+                var counter = panel.ChildrenOfType<ArgonTotalScorePanel.TotalScoreCounter>().Single();
+                return float.IsFinite(counter.Scale.X) && counter.Scale.X > 0 && counter.Scale.X <= 1;
+            });
+
+            AddStep("10,000,000 standardised score", () =>
+            {
+                scoringMode.Value = ScoringMode.Standardised;
+                maxCombo = 1000;
+                standardisedTotalScore = 10_000_000;
+                refreshScore();
+            });
+
+            AddAssert("8 digit score scales down proportionally", () =>
+            {
+                var counter = panel.ChildrenOfType<ArgonTotalScorePanel.TotalScoreCounter>().Single();
+                return float.IsFinite(counter.Scale.X) && counter.Scale.X < 1;
+            });
+
+            AddStep("8 digit classic score", () =>
+            {
+                scoringMode.Value = ScoringMode.Classic;
+                maxCombo = 1000;
+                standardisedTotalScore = 1_000_000;
+                refreshScore();
+            });
+
+            AddAssert("8 digit classic score scales down proportionally", () =>
+            {
+                var counter = panel.ChildrenOfType<ArgonTotalScorePanel.TotalScoreCounter>().Single();
+                return float.IsFinite(counter.Scale.X) && counter.Scale.X < 1;
             });
         }
 

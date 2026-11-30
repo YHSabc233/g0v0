@@ -37,6 +37,7 @@ using osu.Game.Screens.Ranking.Expanded;
 using osu.Game.Screens.Ranking.Expanded.Accuracy;
 using osu.Game.Screens.Ranking.Expanded.Statistics;
 using osu.Game.Screens.Ranking.Statistics;
+using osu.Game.Screens.RankingV2;
 using osu.Game.Users;
 using osu.Game.Users.Drawables;
 using osuTK;
@@ -187,16 +188,16 @@ namespace osu.Game.Screens.Ranking
         }
 
         [BackgroundDependencyLoader]
-        private void load(ResultsScreen? resultsScreen, OsuColour colours, AudioManager audio, RealmAccess realmAccess, BeatmapDifficultyCache beatmapDifficultyCache)
+        private void load(IResultsScreenV2? resultsScreen, OsuColour colours, AudioManager audio, RealmAccess realmAccess, BeatmapDifficultyCache beatmapDifficultyCache)
         {
             appearanceSample = audio.Samples.Get(@"Results/score-panel-top-appear");
 
-            if (resultsScreen != null)
+            bool isAchievedScore = resultsScreen?.PlayedScore != null && score.Equals(resultsScreen.PlayedScore);
+
+            if (resultsScreen != null && isAchievedScore)
             {
-                isPersonalBest.BindTo(resultsScreen.IsPersonalBest);
-                ComparisonScore.BindTo(resultsScreen.ComparisonScore);
-                DetailsVisible.BindTo(resultsScreen.V2DetailsVisible);
-                LeaderboardVisible.BindTo(resultsScreen.V2LeaderboardVisible);
+                ((IBindable<bool>)isPersonalBest).BindTo(resultsScreen.IsPersonalBest);
+                ((IBindable<ScoreInfo?>)ComparisonScore).BindTo(resultsScreen.ComparisonScore);
             }
 
             DetailsVisible.BindValueChanged(v => setDetailsVisible(v.NewValue));
@@ -319,7 +320,7 @@ namespace osu.Game.Screens.Ranking
                             RelativeSizeAxes = Axes.X,
                             AutoSizeAxes = Axes.Y,
                             Score = { Value = score },
-                            AchievedScore = resultsScreen?.Score,
+                            AchievedScore = isAchievedScore && resultsScreen?.IsLocalPlay == true ? resultsScreen.PlayedScore : null,
                             State = { Value = Visibility.Visible },
                         },
                     },
@@ -401,8 +402,8 @@ namespace osu.Game.Screens.Ranking
                         },
                     },
                     scoreButton = new V2ResultsScoreButton(
-                        () => ScoresOverride?.Invoke() ?? resultsScreen?.GetOverviewScores() ?? new[] { score },
-                        selected => resultsScreen?.SelectOverviewScore(selected),
+                        () => ScoresOverride?.Invoke() ?? (resultsScreen != null && resultsScreen.Scores.Count > 0 ? resultsScreen.Scores.OrderByTotalScore() : new[] { score }),
+                        selected => resultsScreen?.SelectScore(selected),
                         () => score)
                     {
                         Name = "Score selection button",

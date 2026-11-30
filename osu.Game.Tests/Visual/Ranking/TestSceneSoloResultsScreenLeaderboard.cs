@@ -21,6 +21,7 @@ using osu.Game.Rulesets;
 using osu.Game.Scoring;
 using osu.Game.Screens.Play.Leaderboards;
 using osu.Game.Screens.Ranking;
+using osu.Game.Skinning;
 using osu.Game.Tests.Resources;
 
 namespace osu.Game.Tests.Visual.Ranking
@@ -35,6 +36,9 @@ namespace osu.Game.Tests.Visual.Ranking
         private BeatmapInfo importedBeatmap = null!;
 
         private DummyAPIAccess dummyAPI => (DummyAPIAccess)API;
+
+        [Resolved]
+        private SkinManager skins { get; set; } = null!;
 
         protected override IReadOnlyDependencyContainer CreateChildDependencies(IReadOnlyDependencyContainer parent)
         {
@@ -55,6 +59,8 @@ namespace osu.Game.Tests.Visual.Ranking
         {
             base.SetUpSteps();
 
+            // the triangles skin lays the results out in the default layout, with its score panels.
+            AddStep("use default results layout", () => skins.CurrentSkinInfo.Value = TrianglesSkin.CreateInfo().ToLiveUnmanaged());
             AddStep("load leaderboard manager", () => LoadComponent(leaderboardManager));
 
             AddStep(@"set beatmap", () =>
@@ -97,7 +103,7 @@ namespace osu.Game.Tests.Visual.Ranking
             });
 
             AddStep("show results", () => LoadScreen(new SoloResultsScreen(localScore)));
-            AddUntilStep("wait for loaded", () => ((Drawable)Stack.CurrentScreen).IsLoaded);
+            AddUntilStep("wait for loaded", () => ((Drawable)Stack.CurrentScreen).IsLoaded && this.ChildrenOfType<ScorePanelList>().SingleOrDefault()?.GetScorePanels().Any() == true);
             AddUntilStep("local score is #16", () => this.ChildrenOfType<ScorePanelList>().Single().GetPanelForScore(localScore).ScorePosition.Value, () => Is.EqualTo(16));
         }
 
@@ -127,7 +133,7 @@ namespace osu.Game.Tests.Visual.Ranking
             });
 
             AddStep("show results", () => LoadScreen(new SoloResultsScreen(localScore)));
-            AddUntilStep("wait for loaded", () => ((Drawable)Stack.CurrentScreen).IsLoaded);
+            AddUntilStep("wait for loaded", () => ((Drawable)Stack.CurrentScreen).IsLoaded && this.ChildrenOfType<ScorePanelList>().SingleOrDefault()?.GetScorePanels().Any() == true);
             AddUntilStep("local score is #16", () => this.ChildrenOfType<ScorePanelList>().Single().GetPanelForScore(localScore).ScorePosition.Value, () => Is.EqualTo(16));
         }
 
@@ -168,7 +174,7 @@ namespace osu.Game.Tests.Visual.Ranking
                 localScore.User = API.LocalUser.Value;
                 LoadScreen(new SoloResultsScreen(localScore));
             });
-            AddUntilStep("wait for loaded", () => ((Drawable)Stack.CurrentScreen).IsLoaded);
+            AddUntilStep("wait for loaded", () => ((Drawable)Stack.CurrentScreen).IsLoaded && this.ChildrenOfType<ScorePanelList>().SingleOrDefault()?.GetScorePanels().Any() == true);
             AddUntilStep("local score is #16", () => this.ChildrenOfType<ScorePanelList>().Single().GetPanelForScore(localScore).ScorePosition.Value, () => Is.EqualTo(16));
         }
 
@@ -219,7 +225,7 @@ namespace osu.Game.Tests.Visual.Ranking
                 localScore.User = API.LocalUser.Value;
                 LoadScreen(new SoloResultsScreen(localScore));
             });
-            AddUntilStep("wait for loaded", () => ((Drawable)Stack.CurrentScreen).IsLoaded);
+            AddUntilStep("wait for loaded", () => ((Drawable)Stack.CurrentScreen).IsLoaded && this.ChildrenOfType<ScorePanelList>().SingleOrDefault()?.GetScorePanels().Any() == true);
             AddUntilStep("local score is #16", () => this.ChildrenOfType<ScorePanelList>().Single().GetPanelForScore(localScore).ScorePosition.Value, () => Is.EqualTo(16));
             AddAssert("previous user best not shown", () => this.ChildrenOfType<ScorePanel>().All(p => p.Score.OnlineID != 123456));
         }
@@ -277,7 +283,7 @@ namespace osu.Game.Tests.Visual.Ranking
             });
 
             AddStep("show results", () => LoadScreen(new SoloResultsScreen(scores[0])));
-            AddUntilStep("wait for loaded", () => ((Drawable)Stack.CurrentScreen).IsLoaded);
+            AddUntilStep("wait for loaded", () => ((Drawable)Stack.CurrentScreen).IsLoaded && this.ChildrenOfType<ScorePanelList>().SingleOrDefault()?.GetScorePanels().Any() == true);
             AddAssert("local user best shown", () => this.ChildrenOfType<ScorePanel>().Any(p => p.Score.UserID == API.LocalUser.Value.Id));
         }
 
@@ -317,7 +323,7 @@ namespace osu.Game.Tests.Visual.Ranking
                 localScore.User = API.LocalUser.Value;
                 LoadScreen(new SoloResultsScreen(localScore));
             });
-            AddUntilStep("wait for loaded", () => ((Drawable)Stack.CurrentScreen).IsLoaded);
+            AddUntilStep("wait for loaded", () => ((Drawable)Stack.CurrentScreen).IsLoaded && this.ChildrenOfType<ScorePanelList>().SingleOrDefault()?.GetScorePanels().Any() == true);
             AddUntilStep("local score is #31", () => this.ChildrenOfType<ScorePanelList>().Single().GetPanelForScore(localScore).ScorePosition.Value, () => Is.EqualTo(31));
         }
 
@@ -370,7 +376,7 @@ namespace osu.Game.Tests.Visual.Ranking
                 localScore.User = API.LocalUser.Value;
                 LoadScreen(new SoloResultsScreen(localScore));
             });
-            AddUntilStep("wait for loaded", () => ((Drawable)Stack.CurrentScreen).IsLoaded);
+            AddUntilStep("wait for loaded", () => ((Drawable)Stack.CurrentScreen).IsLoaded && this.ChildrenOfType<ScorePanelList>().SingleOrDefault()?.GetScorePanels().Any() == true);
             AddAssert("local score has no position", () => this.ChildrenOfType<ScorePanelList>().Single().GetPanelForScore(localScore).ScorePosition.Value, () => Is.Null);
             AddUntilStep("previous user best shown at same position", () => this.ChildrenOfType<ScorePanel>().Any(p => p.Score.OnlineID == 123456 && p.ScorePosition.Value == 133_337));
         }
@@ -425,7 +431,7 @@ namespace osu.Game.Tests.Visual.Ranking
                 localScore.User = API.LocalUser.Value;
                 LoadScreen(new SoloResultsScreen(localScore));
             });
-            AddUntilStep("wait for loaded", () => ((Drawable)Stack.CurrentScreen).IsLoaded);
+            AddUntilStep("wait for loaded", () => ((Drawable)Stack.CurrentScreen).IsLoaded && this.ChildrenOfType<ScorePanelList>().SingleOrDefault()?.GetScorePanels().Any() == true);
             AddAssert("local score has no position", () => this.ChildrenOfType<ScorePanelList>().Single().GetPanelForScore(localScore).ScorePosition.Value, () => Is.Null);
             AddAssert("previous user best not shown", () => this.ChildrenOfType<ScorePanel>().All(p => p.Score.OnlineID != 123456));
         }
@@ -479,7 +485,7 @@ namespace osu.Game.Tests.Visual.Ranking
                 localScore.User = API.LocalUser.Value;
                 LoadScreen(new SoloResultsScreen(localScore));
             });
-            AddUntilStep("wait for loaded", () => ((Drawable)Stack.CurrentScreen).IsLoaded);
+            AddUntilStep("wait for loaded", () => ((Drawable)Stack.CurrentScreen).IsLoaded && this.ChildrenOfType<ScorePanelList>().SingleOrDefault()?.GetScorePanels().Any() == true);
             AddUntilStep("local score is #36", () => this.ChildrenOfType<ScorePanelList>().Single().GetPanelForScore(localScore).ScorePosition.Value, () => Is.EqualTo(36));
             AddAssert("previous user best not shown", () => this.ChildrenOfType<ScorePanel>().All(p => p.Score.OnlineID != 123456));
         }
@@ -532,7 +538,7 @@ namespace osu.Game.Tests.Visual.Ranking
                 localScore.User = API.LocalUser.Value;
                 LoadScreen(new SoloResultsScreen(localScore));
             });
-            AddUntilStep("wait for loaded", () => ((Drawable)Stack.CurrentScreen).IsLoaded);
+            AddUntilStep("wait for loaded", () => ((Drawable)Stack.CurrentScreen).IsLoaded && this.ChildrenOfType<ScorePanelList>().SingleOrDefault()?.GetScorePanels().Any() == true);
             AddAssert("only one score with ID 12345", () => this.ChildrenOfType<ScorePanel>().Count(s => s.Score.OnlineID == 12345), () => Is.EqualTo(1));
             AddUntilStep("user best position preserved", () => this.ChildrenOfType<ScorePanel>().Any(p => p.ScorePosition.Value == 133_337));
         }

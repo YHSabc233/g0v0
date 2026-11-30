@@ -1,5 +1,5 @@
-// Copyright (c) ppy Pty Ltd <contact@ppy.sh>. Licensed under the MIT Licence.
-// See the LICENCE file in the repository root for full licence text.
+// Copyright (c) ppy Pty Ltd <contact@ppy.sh> & GooGuTeam. Licensed under the MIT Licence.
+// See the LICENCE & LICENCE-OSU file in the repository root for full licence text.
 
 using System;
 using System.Collections.Generic;
@@ -12,11 +12,11 @@ using osu.Framework.Graphics;
 using osu.Framework.Graphics.Colour;
 using osu.Framework.Graphics.Containers;
 using osu.Framework.Graphics.Shapes;
-using osu.Framework.Graphics.Sprites;
 using osu.Framework.Utils;
 using osu.Game.Audio;
 using osu.Game.Configuration;
 using osu.Game.Graphics;
+using osu.Game.Graphics.Sprites;
 using osu.Game.Localisation.SkinComponents;
 using osu.Game.Online.Leaderboards;
 using osu.Game.Overlays;
@@ -48,8 +48,15 @@ namespace osu.Game.Screens.RankingV2.Argon
 
         private Container gradedCirclesContainer = null!;
         private GradedCirclesV2 gradedCircles = null!;
-        private Sprite rankSprite = null!;
-        private Sprite rankSpriteAdditive = null!;
+        /// <summary>
+        /// The grade letter is laid out at this size and scaled to fit, so its glyphs are rasterised at the store's highest resolution tier.
+        /// </summary>
+        private const float rank_font_size = 256;
+
+        private Container rankArea = null!;
+        private Container rankLetters = null!;
+        private OsuSpriteText rankSprite = null!;
+        private OsuSpriteText rankSpriteAdditive = null!;
 
         private Drawable glowLayer = null!;
 
@@ -64,9 +71,6 @@ namespace osu.Game.Screens.RankingV2.Argon
 
         [Resolved]
         private IBindable<IScoreInfo> score { get; set; } = null!;
-
-        [Resolved]
-        private SkinManager skinManager { get; set; } = null!;
 
         [BackgroundDependencyLoader]
         private void load(OverlayColourProvider colourProvider)
@@ -106,23 +110,28 @@ namespace osu.Game.Screens.RankingV2.Argon
                             Masking = true,
                             EdgeEffect = ArgonBeatmapInfoPanel.CreateShadowEdgeEffect()
                         },
-                        rankSprite = new Sprite
+                        // The grade used to be the default classic skin's ranking-* texture, since text this large used to come out blurry.
+                        // Glyphs are now rasterised for the size they are drawn at, so the letter is drawn directly.
+                        rankArea = new Container
                         {
                             RelativeSizeAxes = Axes.Both,
-                            Size = new Vector2(0.7f),
+                            Size = new Vector2(0.5f),
                             Anchor = Anchor.Centre,
                             Origin = Anchor.Centre,
-                            FillMode = FillMode.Fit,
-                        },
-                        rankSpriteAdditive = new Sprite
-                        {
-                            RelativeSizeAxes = Axes.Both,
-                            Size = new Vector2(0.7f),
-                            Anchor = Anchor.Centre,
-                            Origin = Anchor.Centre,
-                            FillMode = FillMode.Fit,
-                            Alpha = 0,
-                            Blending = BlendingParameters.Additive,
+                            Child = rankLetters = new Container
+                            {
+                                Anchor = Anchor.Centre,
+                                Origin = Anchor.Centre,
+                                Children =
+                                [
+                                    rankSprite = createRankLetter(),
+                                    rankSpriteAdditive = createRankLetter().With(t =>
+                                    {
+                                        t.Alpha = 0;
+                                        t.Blending = BlendingParameters.Additive;
+                                    }),
+                                ],
+                            },
                         },
                     ]
                 },
@@ -172,7 +181,47 @@ namespace osu.Game.Screens.RankingV2.Argon
                 OsuColour.ForRank(score.Value.Rank).Opacity(0.3f)
             );
 
-            rankSprite.Texture = rankSpriteAdditive.Texture = skinManager.DefaultClassicSkin.GetTexture(DrawableRank.GetLegacyRankTextureName(score.Value.Rank));
+            rankSprite.Text = rankSpriteAdditive.Text = DrawableRank.GetRankLetter(score.Value.Rank);
+            rankSprite.Colour = rankSpriteAdditive.Colour = getRankColour(score.Value.Rank);
+        }
+
+        /// <summary>
+        /// S and SS keep the gold / silver gradient of the grade badges. The badge letter colours for A to D are dark, meant to sit on a
+        /// bright badge, so those use the rank colour the ring and glow already use; F keeps its badge red, since its rank colour is a dark grey.
+        /// </summary>
+        private static ColourInfo getRankColour(ScoreRank rank)
+        {
+            switch (rank)
+            {
+                case ScoreRank.A:
+                case ScoreRank.B:
+                case ScoreRank.C:
+                case ScoreRank.D:
+                    return OsuColour.ForRank(rank);
+
+                default:
+                    return DrawableRank.GetRankLetterColour(rank);
+            }
+        }
+
+        private static OsuSpriteText createRankLetter() => new OsuSpriteText
+        {
+            Anchor = Anchor.Centre,
+            Origin = Anchor.Centre,
+            Font = OsuFont.Numeric.With(size: rank_font_size, weight: FontWeight.Black),
+            UseFullGlyphHeight = false,
+            Shadow = false,
+        };
+
+        protected override void UpdateAfterChildren()
+        {
+            base.UpdateAfterChildren();
+
+            // Fit the letters into the rank area, keeping their aspect ratio ("SS" is wider than it is tall).
+            Vector2 letters = rankSprite.DrawSize;
+
+            if (letters.X > 0 && letters.Y > 0)
+                rankLetters.Scale = new Vector2(Math.Min(rankArea.DrawWidth / letters.X, rankArea.DrawHeight / letters.Y));
         }
 
         private double getTargetAccuracy(ScoreProcessor scoreProcessor, bool animated)
@@ -268,14 +317,15 @@ namespace osu.Game.Screens.RankingV2.Argon
                 });
             }
 
-            if (score.Value.Rank != ScoreRank.F)
+            if (score.Value.Rank != ScoreRank.F && initialAccuracy > 0)
             {
                 int index = 0;
 
                 foreach (var scoreRank in Enum.GetValues<ScoreRank>().Where(r => r <= score.Value.Rank && r != ScoreRank.F && r != ScoreRank.XH && r != ScoreRank.SH))
                 {
-                    using (BeginAbsoluteSequence(
-                               startTime + ACCURACY_TRANSFORM_DELAY + inverseEasing(accuracy_transform_easing, Math.Min(1 - VIRTUAL_SS_PERCENTAGE, scoreProcessor.AccuracyCutoffFromRank(scoreRank)) / initialAccuracy) * accuracy_transform_duration))
+                    double targetProgress = Math.Clamp(Math.Min(1 - VIRTUAL_SS_PERCENTAGE, scoreProcessor.AccuracyCutoffFromRank(scoreRank)) / initialAccuracy, 0, 1);
+
+                    using (BeginAbsoluteSequence(startTime + ACCURACY_TRANSFORM_DELAY + inverseEasing(accuracy_transform_easing, targetProgress) * accuracy_transform_duration))
                     {
                         Schedule(() =>
                         {
@@ -354,21 +404,21 @@ namespace osu.Game.Screens.RankingV2.Argon
 
         private double inverseEasing(Easing easing, double targetValue)
         {
-            double test = 0;
-            double result = 0;
-            int count = 2;
+            targetValue = Math.Clamp(targetValue, 0, 1);
 
-            while (Math.Abs(result - targetValue) > 0.005)
+            double lo = 0;
+            double hi = 1;
+
+            for (int i = 0; i < 24; i++)
             {
-                int dir = Math.Sign(targetValue - result);
-
-                test += dir * 1.0 / count;
-                result = Interpolation.ApplyEasing(easing, test);
-
-                count++;
+                double mid = (lo + hi) * 0.5;
+                if (Interpolation.ApplyEasing(easing, mid) < targetValue)
+                    lo = mid;
+                else
+                    hi = mid;
             }
 
-            return test;
+            return (lo + hi) * 0.5;
         }
 
         public void FinishAnimating()

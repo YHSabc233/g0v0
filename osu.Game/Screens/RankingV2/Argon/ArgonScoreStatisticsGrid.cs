@@ -4,6 +4,8 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
 using osu.Framework.Allocation;
 using osu.Framework.Bindables;
 using osu.Framework.Extensions.LocalisationExtensions;
@@ -24,6 +26,8 @@ using osu.Game.Localisation;
 using osu.Game.Localisation.SkinComponents;
 using osu.Game.Overlays;
 using osu.Game.Resources.Localisation.Web;
+using osu.Game.Rulesets;
+using osu.Game.Rulesets.Difficulty;
 using osu.Game.Rulesets.Mods;
 using osu.Game.Rulesets.Scoring;
 using osu.Game.Scoring;
@@ -52,6 +56,11 @@ namespace osu.Game.Screens.RankingV2.Argon
 
         [Resolved]
         private OsuColour colours { get; set; } = null!;
+
+        [Resolved]
+        private BeatmapDifficultyCache? difficultyCache { get; set; }
+
+        private CancellationTokenSource? ppCancellation;
 
         [BackgroundDependencyLoader]
         private void load()
@@ -147,8 +156,7 @@ namespace osu.Game.Screens.RankingV2.Argon
             comboCell.Value = LocalisableString.Interpolate($"{newScore.MaxCombo}x");
             comboCell.AccentColour = newScore.IsPerfect() ? ArgonTotalScorePanel.PERFECT_GRADIENT : null;
 
-            // TODO: local scores do not have PP actually populated in the database, it will need to be recalculated on the spot
-            setPerformanceValue(newScore, mods);
+            setPerformanceValue(newScore, ruleset, mods);
 
             var hitStatistics = newScore.GetStatisticsForDisplay().ToArray();
             var basicHitStatistics = hitStatistics.Where(s => s.Result.IsBasic()).ToArray();
@@ -189,38 +197,91 @@ namespace osu.Game.Screens.RankingV2.Argon
             modCell.ModDisplay.Current.Value = mods;
         }
 
-        private void setPerformanceValue(IScoreInfo newScore, IEnumerable<Mod> mods)
+        private void setPerformanceValue(IScoreInfo newScore, Ruleset ruleset, Mod[] mods)
         {
+            ppCancellation?.Cancel();
+            ppCancellation = null;
+
             if (newScore.PP.HasValue)
             {
-                ppCell.Value = LocalisableString.Interpolate($@"{(int)Math.Round(newScore.PP.Value, MidpointRounding.AwayFromZero):N0}pp");
+                applyPerformanceDisplay(newScore, newScore.PP.Value, mods);
+                return;
+            }
 
-                if (newScore.Beatmap?.Status.GrantsPerformancePoints() != true)
+            ppCell.Value = "-";
+            ppCell.Alpha = 0.5f;
+            ppCell.TooltipText = default;
+
+            if (difficultyCache == null || newScore.Beatmap == null || newScore is not ScoreInfo scoreInfo)
+                return;
+
+            var calculator = ModSpecificCalculation.CreatePerformanceCalculator(ruleset);
+            if (calculator == null)
+                return;
+
+            var token = (ppCancellation = new CancellationTokenSource()).Token;
+            var detachedRuleset = ruleset.RulesetInfo;
+
+            Task.Run(async () =>
+            {
+                try
                 {
-                    ppCell.Alpha = 0.5f;
-                    ppCell.TooltipText = ResultsScreenStrings.NoPPForUnrankedBeatmaps;
+                    var difficulty = await difficultyCache.GetDifficultyAsync(newScore.Beatmap, detachedRuleset, mods, token).ConfigureAwait(false);
+
+                    if (difficulty?.DifficultyAttributes == null)
+                        return;
+
+                    var result = await calculator.CalculateAsync(scoreInfo, difficulty.Value.DifficultyAttributes, token).ConfigureAwait(false);
+                    double total = result.Total;
+
+                    if (!double.IsFinite(total) || token.IsCancellationRequested)
+                        return;
+
+                    Schedule(() =>
+                    {
+                        if (!token.IsCancellationRequested && score.Value == newScore)
+                            applyPerformanceDisplay(newScore, total, mods);
+                    });
                 }
-                else if (hasUnrankedMods(mods, newScore.IsLegacyScore))
+                catch (OperationCanceledException)
                 {
-                    ppCell.Alpha = 0.5f;
-                    ppCell.TooltipText = ResultsScreenStrings.NoPPForUnrankedMods;
                 }
-                else if (newScore.Rank == ScoreRank.F)
+                catch
                 {
-                    ppCell.Alpha = 0.5f;
-                    ppCell.TooltipText = ResultsScreenStrings.NoPPForFailedScores;
                 }
-                else
-                {
-                    ppCell.Alpha = 1f;
-                    ppCell.TooltipText = default;
-                }
+            }, token);
+        }
+
+        private void applyPerformanceDisplay(IScoreInfo newScore, double pp, IEnumerable<Mod> mods)
+        {
+            ppCell.Value = LocalisableString.Interpolate($@"{(int)Math.Round(pp, MidpointRounding.AwayFromZero):N0}pp");
+
+            if (newScore.Beatmap?.Status.GrantsPerformancePoints() != true)
+            {
+                ppCell.Alpha = 0.5f;
+                ppCell.TooltipText = ResultsScreenStrings.NoPPForUnrankedBeatmaps;
+            }
+            else if (hasUnrankedMods(mods, newScore.IsLegacyScore))
+            {
+                ppCell.Alpha = 0.5f;
+                ppCell.TooltipText = ResultsScreenStrings.NoPPForUnrankedMods;
+            }
+            else if (newScore.Rank == ScoreRank.F)
+            {
+                ppCell.Alpha = 0.5f;
+                ppCell.TooltipText = ResultsScreenStrings.NoPPForFailedScores;
             }
             else
             {
-                ppCell.Value = "-";
-                ppCell.Alpha = 0.5f;
+                ppCell.Alpha = 1f;
+                ppCell.TooltipText = default;
             }
+        }
+
+        protected override void Dispose(bool isDisposing)
+        {
+            ppCancellation?.Cancel();
+            base.Dispose(isDisposing);
         }
 
         private static bool hasUnrankedMods(IEnumerable<Mod> modsToCheck, bool isLegacyScore)
@@ -295,7 +356,7 @@ namespace osu.Game.Screens.RankingV2.Argon
 
             public LocalisableString? MaxValue
             {
-                get => value;
+                get => maxValue;
                 set
                 {
                     maxValue = value;

@@ -1,22 +1,27 @@
-// Copyright (c) ppy Pty Ltd <contact@ppy.sh> & GooGuTeam. Licensed under the MIT Licence.
+﻿// Copyright (c) ppy Pty Ltd <contact@ppy.sh> & GooGuTeam. Licensed under the MIT Licence.
 // See the LICENCE & LICENCE-OSU file in the repository root for full licence text.
 
 #nullable disable
 
 using System;
 using System.Linq;
+using System.Reflection;
 using System.Threading.Tasks;
 using NUnit.Framework;
 using osu.Framework.Allocation;
 using osu.Framework.Bindables;
+using osu.Framework.Extensions;
 using osu.Framework.Graphics;
 using osu.Framework.Graphics.Containers;
+using osu.Framework.Graphics.Sprites;
 using osu.Framework.Screens;
 using osu.Framework.Testing;
 using osu.Framework.Utils;
 using osu.Game.Beatmaps;
 using osu.Game.Database;
 using osu.Game.Configuration;
+using osu.Game.Graphics.Containers;
+using osu.Game.Graphics.Sprites;
 using osu.Game.Graphics.UserInterface;
 using osu.Game.Online;
 using osu.Game.Online.API;
@@ -24,7 +29,9 @@ using osu.Game.Online.API.Requests;
 using osu.Game.Online.API.Requests.Responses;
 using osu.Game.Rulesets;
 using osu.Game.Rulesets.Difficulty;
+using osu.Game.Rulesets.Mods;
 using osu.Game.Rulesets.Osu;
+using osu.Game.Rulesets.Osu.Mods;
 using osu.Game.Rulesets.Scoring;
 using osu.Game.Scoring;
 using osu.Game.Screens;
@@ -33,7 +40,13 @@ using osu.Game.Screens.Ranking;
 using osu.Game.Screens.Ranking.Expanded.Accuracy;
 using osu.Game.Screens.Ranking.Expanded.Statistics;
 using osu.Game.Screens.Ranking.Statistics;
+using osu.Game.Screens.RankingV2;
+using osu.Game.Screens.RankingV2.Argon;
+using osu.Game.Screens.RankingV2.Legacy;
+using osu.Game.Screens.Select;
 using osu.Game.Skinning;
+using osu.Game.Skinning.Components;
+using osu.Game.Skinning.Select;
 using osu.Game.Tests.Resources;
 using osu.Game.Users;
 using osuTK;
@@ -88,264 +101,236 @@ namespace osu.Game.Tests.Visual.Ranking
         [SetUpSteps]
         public void SetUpSteps()
         {
-            AddStep("use original results layout", () => config.SetValue(OsuSetting.UseV2ResultsScreen, false));
-            AddToggleStep("toggle legacy classic skin", v =>
-            {
-                skins?.CurrentSkinInfo.Value = v ? skins.DefaultClassicSkin.SkinInfo : skins.CurrentSkinInfo.Default;
-            });
+            // the triangles skin lays the results out in the default layout (argon: the large score and rank ring, legacy skins: ).
+            AddStep("use default results layout", () => skins.CurrentSkinInfo.Value = TrianglesSkin.CreateInfo().ToLiveUnmanaged());
+        }
+
+        [TearDownSteps]
+        public void TearDownSteps()
+        {
+            AddStep("restore skin", () => skins.CurrentSkinInfo.SetDefault());
+        }
+
+        [Test]
+        public void TestPresentationFollowsSkin()
+        {
+            AddAssert("triangles: default", () => skins.GetResultsPresentation(), () => Is.EqualTo(ResultsPresentation.Default));
+            AddStep("use argon skin", () => skins.CurrentSkinInfo.Value = ArgonSkin.CreateInfo().ToLiveUnmanaged());
+            AddAssert("argon: v2", () => skins.GetResultsPresentation(), () => Is.EqualTo(ResultsPresentation.V2));
+            AddStep("use classic skin", () => skins.CurrentSkinInfo.Value = skins.DefaultClassicSkin.SkinInfo);
+            AddAssert("legacy skin: legacy", () => skins.GetResultsPresentation(), () => Is.EqualTo(ResultsPresentation.Legacy));
+            AddAssert("argon components alone: custom", () => ResultsPresentationExtensions.Classify([typeof(ArgonBeatmapInfoPanel), typeof(ArgonResultsFooter)]),
+                () => Is.EqualTo(ResultsPresentation.Custom));
         }
 
         [Test]
         public void TestLegacyResults()
         {
             TestResultsScreen screen = null;
-            AddStep("enable legacy results", () => config.SetValue(OsuSetting.LegacyStableResults, true));
+            AddStep("use classic skin", () => skins.CurrentSkinInfo.Value = skins.DefaultClassicSkin.SkinInfo);
             AddStep("load legacy results", () => Child = resultsContainer = new TestResultsContainer(screen = createResultsScreen()));
             AddUntilStep("legacy panel loaded", () => this.ChildrenOfType<LegacyRankingPanel>().Any(p => p.IsLoaded));
-            AddAssert("modern overview disabled", () => !screen.IsV2Overview);
+            AddAssert("legacy presentation", () => screen.Presentation.Value, () => Is.EqualTo(ResultsPresentation.Legacy));
+            AddAssert("no default layout", () => !screen.ChildrenOfType<ScorePanelList>().Any());
+            AddAssert("header does not scroll", () => view(screen).Layers.Last().Components.OfType<ScoreAttributeText>().Any());
+            AddAssert("rays do not scroll", () => view(screen).Layers.First().Components.OfType<LegacyRankingBackgroundOverlay>().Any());
+            AddStep("finish entrance", () => view(screen).FinishAnimating());
+            AddAssert("select opens nothing", () =>
+            {
+                view(screen).Select();
+                return ((IResultsScreenV2)screen).ActiveOverlay.Value == ResultsV2OverlayMode.None;
+            });
             AddAssert("legacy back exits at top", () => !screen.OnBackButton());
-            AddStep("reset legacy setting", () => config.SetValue(OsuSetting.LegacyStableResults, false));
         }
 
         [Test]
-        public void TestLegacyResultsFavouriteButton()
-        {
-            AddStep("enable legacy results", () => config.SetValue(OsuSetting.LegacyStableResults, true));
-
-            AddStep("set up network requests", () =>
-            {
-                dummyAPI.AddHandler(request =>
-                {
-                    switch (request)
-                    {
-                        case GetBeatmapSetRequest getBeatmapSetRequest:
-                        {
-                            Scheduler.AddDelayed(() => getBeatmapSetRequest.TriggerSuccess(CreateAPIBeatmapSet(beatmap)), 100);
-                            return true;
-                        }
-
-                        case PostBeatmapFavouriteRequest:
-                        {
-                            Scheduler.AddDelayed(request.TriggerSuccess, 100);
-                            return true;
-                        }
-
-                        case GetMyFavouriteBeatmapSetsRequest favouriteSetsRequest:
-                        {
-                            Scheduler.AddDelayed(() => favouriteSetsRequest.TriggerSuccess(new GetMyFavouriteBeatmapSetsResponse
-                            {
-                                BeatmapSetIds = [1],
-                            }), 100);
-                            return true;
-                        }
-                    }
-
-                    return false;
-                });
-            });
-
-            AddStep("load legacy results", () =>
-            {
-                var score = TestResources.CreateTestScoreInfo();
-                score.OnlineID = onlineScoreID++;
-                beatmap = score.BeatmapInfo;
-
-                Child = resultsContainer = new TestResultsContainer(createResultsScreen(score));
-            });
-
-            AddUntilStep("legacy panel loaded", () => this.ChildrenOfType<LegacyRankingPanel>().Any(p => p.IsLoaded));
-
-            FavouriteButton favouriteButton = null!;
-
-            AddStep("grab legacy favourite button", () =>
-            {
-                favouriteButton = this.ChildrenOfType<LegacyRankingOverlay>().Single().ChildrenOfType<FavouriteButton>().Single();
-            });
-
-            AddUntilStep("favourite button enabled", () => favouriteButton.Enabled.Value);
-
-            AddStep("click favourite button", () => favouriteButton.TriggerClick());
-            AddStep("click favourite button again", () => favouriteButton.TriggerClick());
-            AddStep("reset legacy setting", () => config.SetValue(OsuSetting.LegacyStableResults, false));
-        }
-
-        [Test]
-        public void TestLegacyResultsCollectionButton()
-        {
-            AddStep("enable legacy results", () => config.SetValue(OsuSetting.LegacyStableResults, true));
-
-            AddStep("load legacy results", () =>
-            {
-                var score = TestResources.CreateTestScoreInfo();
-                score.OnlineID = onlineScoreID++;
-                Child = resultsContainer = new TestResultsContainer(createResultsScreen(score));
-            });
-
-            AddUntilStep("legacy panel loaded", () => this.ChildrenOfType<LegacyRankingPanel>().Any(p => p.IsLoaded));
-
-            CollectionButton collectionButton = null!;
-
-            AddStep("grab legacy collection button", () =>
-            {
-                collectionButton = this.ChildrenOfType<LegacyRankingOverlay>().Single().ChildrenOfType<CollectionButton>().Single();
-            });
-
-            AddStep("click collection button", () => collectionButton.TriggerClick());
-            AddUntilStep("collection popover shown", () =>
-                this.ChildrenOfType<CollectionPopover>().Any(p => p.State.Value == Visibility.Visible));
-
-            AddStep("click elsewhere to dismiss", () => InputManager.Click(MouseButton.Left));
-            AddUntilStep("collection popover hidden", () =>
-                this.ChildrenOfType<CollectionPopover>().All(p => p.State.Value != Visibility.Visible));
-
-            AddStep("reset legacy setting", () => config.SetValue(OsuSetting.LegacyStableResults, false));
-        }
-
-        [Test]
-        public void TestLegacyResultsFavouriteButtonBeatmapSetFetchFailure()
-        {
-            AddStep("enable legacy results", () => config.SetValue(OsuSetting.LegacyStableResults, true));
-
-            AddStep("set up failing beatmap set request", () =>
-            {
-                dummyAPI.AddHandler(request =>
-                {
-                    switch (request)
-                    {
-                        case GetBeatmapSetRequest getBeatmapSetRequest:
-                            Scheduler.AddDelayed(() => getBeatmapSetRequest.Fail(new InvalidOperationException("failed")), 100);
-                            return true;
-                    }
-
-                    return false;
-                });
-            });
-
-            AddStep("load legacy results", () =>
-            {
-                var score = TestResources.CreateTestScoreInfo();
-                score.OnlineID = onlineScoreID++;
-                Child = resultsContainer = new TestResultsContainer(createResultsScreen(score));
-            });
-
-            AddUntilStep("legacy panel loaded", () => this.ChildrenOfType<LegacyRankingPanel>().Any(p => p.IsLoaded));
-
-            FavouriteButton favouriteButton = null!;
-
-            AddStep("grab legacy favourite button", () =>
-            {
-                favouriteButton = this.ChildrenOfType<LegacyRankingOverlay>().Single().ChildrenOfType<FavouriteButton>().Single();
-            });
-
-            AddUntilStep("favourite button disabled", () => !favouriteButton.Enabled.Value);
-
-            AddStep("click disabled favourite button", () => favouriteButton.TriggerClick());
-            AddStep("reset legacy setting", () => config.SetValue(OsuSetting.LegacyStableResults, false));
-        }
-
-        [Test]
-        public void TestLegacyResultsFavouriteButtonPostFailure()
-        {
-            ScoreInfo testScore = TestResources.CreateTestScoreInfo();
-            testScore.OnlineID = onlineScoreID++;
-
-            AddStep("enable legacy results", () => config.SetValue(OsuSetting.LegacyStableResults, true));
-
-            AddStep("set up failing favourite request", () =>
-            {
-                dummyAPI.AddHandler(request =>
-                {
-                    switch (request)
-                    {
-                        case GetBeatmapSetRequest getBeatmapSetRequest:
-                        {
-                            Scheduler.AddDelayed(() => getBeatmapSetRequest.TriggerSuccess(CreateAPIBeatmapSet(testScore.BeatmapInfo)), 100);
-                            return true;
-                        }
-
-                        case PostBeatmapFavouriteRequest postFavouriteRequest:
-                            Scheduler.AddDelayed(() => postFavouriteRequest.Fail(new InvalidOperationException("failed")), 100);
-                            return true;
-                    }
-
-                    return false;
-                });
-            });
-
-            AddStep("load legacy results", () =>
-            {
-                Child = resultsContainer = new TestResultsContainer(createResultsScreen(testScore));
-            });
-
-            AddUntilStep("legacy panel loaded", () => this.ChildrenOfType<LegacyRankingPanel>().Any(p => p.IsLoaded));
-
-            FavouriteButton favouriteButton = null!;
-
-            AddStep("grab legacy favourite button", () =>
-            {
-                favouriteButton = this.ChildrenOfType<LegacyRankingOverlay>().Single().ChildrenOfType<FavouriteButton>().Single();
-            });
-
-            AddUntilStep("favourite button enabled", () => favouriteButton.Enabled.Value);
-
-            AddStep("click favourite button (post fails)", () => favouriteButton.TriggerClick());
-            AddStep("click favourite button again (post fails)", () => favouriteButton.TriggerClick());
-            AddStep("reset legacy setting", () => config.SetValue(OsuSetting.LegacyStableResults, false));
-        }
-
-        [Test]
-        public void TestLegacyResultsFavouriteButtonExitWithRequestInFlight()
+        public void TestLegacyReplaySlotAndHeader()
         {
             TestResultsScreen screen = null;
-            ScoreInfo testScore = TestResources.CreateTestScoreInfo();
-            testScore.OnlineID = onlineScoreID++;
-
-            AddStep("enable legacy results", () => config.SetValue(OsuSetting.LegacyStableResults, true));
-
-            AddStep("set up slow requests", () =>
+            AddStep("use classic skin", () => skins.CurrentSkinInfo.Value = skins.DefaultClassicSkin.SkinInfo);
+            AddStep("load results without a player", () =>
             {
-                dummyAPI.AddHandler(request =>
-                {
-                    switch (request)
-                    {
-                        case GetBeatmapSetRequest getBeatmapSetRequest:
-                        {
-                            Scheduler.AddDelayed(() => getBeatmapSetRequest.TriggerSuccess(CreateAPIBeatmapSet(testScore.BeatmapInfo)), 2000);
-                            return true;
-                        }
+                var score = TestResources.CreateTestScoreInfo();
+                score.HasOnlineReplay = true;
 
-                        case PostBeatmapFavouriteRequest postFavouriteRequest:
-                        {
-                            Scheduler.AddDelayed(postFavouriteRequest.TriggerSuccess, 2000);
-                            return true;
-                        }
-                    }
-
-                    return false;
-                });
+                var stack = new OsuScreenStack { RelativeSizeAxes = Axes.Both };
+                Child = stack;
+                stack.Push(screen = createResultsScreen(score));
             });
+            AddUntilStep("legacy panel loaded", () => this.ChildrenOfType<LegacyRankingPanel>().Any(p => p.IsLoaded));
+            AddAssert("retry hidden", () => !this.ChildrenOfType<LegacyRankingRetryButton>().Single().IsShown);
+            AddUntilStep("replay in retry's slot", () =>
+            {
+                var retry = this.ChildrenOfType<LegacyRankingRetryButton>().Single();
+                var replay = this.ChildrenOfType<LegacyRankingWatchReplayButton>().Single();
+                return Precision.AlmostEquals(replay.ChildrenOfType<Sprite>().First().ScreenSpaceDrawQuad.Centre.Y, retry.ScreenSpaceDrawQuad.Centre.Y, 1);
+            });
+            // Header pTexts have no shadow.
+            AddAssert("header text without shadow", () => this.ChildrenOfType<ScoreAttributeText>().All(t => !t.TextShadow.Value));
+        }
 
+        [Test]
+        public void TestLegacyProgress()
+        {
+            TestResultsScreen screen = null;
+            AddStep("use classic skin", () => skins.CurrentSkinInfo.Value = skins.DefaultClassicSkin.SkinInfo);
+            AddStep("load legacy results", () => Child = resultsContainer = new TestResultsContainer(screen = createResultsScreen()));
+            AddUntilStep("legacy panel loaded", () => this.ChildrenOfType<LegacyRankingPanel>().Any(p => p.IsLoaded));
+            AddStep("restart entrance", () => view(screen).StartAnimating());
+            AddAssert("animating", () => view(screen).IsAnimating);
+            // Ranking.Progress: in the first five seconds the first click only shows everything; the next one goes through.
+            AddAssert("first progress only finishes the entrance", () => !view(screen).ProgressAnimation() && !view(screen).IsAnimating);
+            AddAssert("second progress goes through", () => view(screen).ProgressAnimation());
+        }
+
+        [Test]
+        public void TestLiveSkinChange()
+        {
+            TestResultsScreen screen = null;
+            loadResultsScreen(() => screen = createResultsScreen());
+
+            AddStep("switch to a legacy skin", () => skins.CurrentSkinInfo.Value = skins.DefaultClassicSkin.SkinInfo);
+            AddUntilStep("legacy panel loaded", () => screen.ChildrenOfType<LegacyRankingPanel>().Any(p => p.IsLoaded && p.IsPresent));
+            AddUntilStep("legacy presentation", () => screen.Presentation.Value == ResultsPresentation.Legacy);
+            AddAssert("default layout gone", () => !screen.ChildrenOfType<ScorePanelList>().Any());
+
+            AddStep("switch to argon", () => skins.CurrentSkinInfo.Value = ArgonSkin.CreateInfo().ToLiveUnmanaged());
+            AddUntilStep("v2 panel shown", () => screen.ChildrenOfType<V2ResultsPanel>().Any(p => p.IsLoaded && p.IsPresent));
+            AddUntilStep("v2 presentation", () => screen.Presentation.Value == ResultsPresentation.V2);
+
+            AddStep("switch to triangles", () => skins.CurrentSkinInfo.Value = TrianglesSkin.CreateInfo().ToLiveUnmanaged());
+            AddUntilStep("default layout restored", () => screen.ChildrenOfType<ScorePanelList>().Any(l => l.IsLoaded && l.IsPresent));
+            AddUntilStep("default presentation", () => screen.Presentation.Value == ResultsPresentation.Default);
+        }
+
+        /// <summary>
+        /// (or the classic skin without it), once its entrance has played out.
+        /// </summary>
+        [Test]
+        public void TestLegacyResultsWithSkin()
+        {
+            string directory = Environment.GetEnvironmentVariable(@"G0V0_PREVIEW_SKIN");
+
+            AddStep("switch skin", () => skins.CurrentSkinInfo.Value = string.IsNullOrEmpty(directory)
+                ? skins.DefaultClassicSkin.SkinInfo
+                : skins.Import(new ImportTask(directory)).GetResultSafely());
             AddStep("load legacy results", () =>
             {
-                Child = resultsContainer = new TestResultsContainer(screen = createResultsScreen(testScore));
+                var score = TestResources.CreateTestScoreInfo();
+                score.Statistics[HitResult.Miss] = 0;
+                score.Statistics.Remove(HitResult.LargeTickMiss);
+                score.Rank = ScoreRank.S;
+                score.Mods = new Mod[] { new OsuModHidden(), new OsuModHardRock() };
+                Child = resultsContainer = new TestResultsContainer(createResultsScreen(score));
             });
-
+            double loadedTime = 0;
             AddUntilStep("legacy panel loaded", () => this.ChildrenOfType<LegacyRankingPanel>().Any(p => p.IsLoaded));
+            AddStep("note time", () => loadedTime = Time.Current);
+            AddUntilStep("let the entrance play out", () => Time.Current - loadedTime > 7500);
+        }
 
-            FavouriteButton favouriteButton = null!;
+        /// <summary>
+        /// Shows online ranking page below the legacy results for the local user's play, once its submission has updated their
+        /// statistics.
+        /// </summary>
+        [Test]
+        public void TestLegacyOnlineRankingPage()
+        {
+            TestResultsScreen screen = null;
+            ScoreInfo score = null;
+            string directory = Environment.GetEnvironmentVariable(@"G0V0_PREVIEW_SKIN");
 
-            AddStep("grab legacy favourite button", () =>
+            AddStep("switch skin", () => skins.CurrentSkinInfo.Value = string.IsNullOrEmpty(directory)
+                ? skins.DefaultClassicSkin.SkinInfo
+                : skins.Import(new ImportTask(directory)).GetResultSafely());
+            AddStep("load legacy results", () =>
             {
-                favouriteButton = this.ChildrenOfType<LegacyRankingOverlay>().Single().ChildrenOfType<FavouriteButton>().Single();
+                score = TestResources.CreateTestScoreInfo();
+                score.User = API.LocalUser.Value;
+                score.OnlineID = 1234;
+                score.BeatmapInfo.Status = BeatmapOnlineStatus.Ranked;
+                score.BeatmapInfo.OnlineID = Math.Max(1, score.BeatmapInfo.OnlineID);
+
+                dummyAPI.HandleRequest = request =>
+                {
+                    if (request is not GetScoresRequest getScores)
+                        return false;
+
+                    var best = SoloScoreInfo.ForSubmission(score);
+                    best.ID = (ulong)score.OnlineID;
+
+                    getScores.TriggerSuccess(new APIScoresCollection
+                    {
+                        Scores = [],
+                        UserScore = new APIScoreWithPosition { Score = best, Position = 42 },
+                    });
+                    return true;
+                };
+
+                Child = resultsContainer = new TestResultsContainer(screen = createResultsScreen(score));
             });
+            AddStep("user statistics before the play", () => resultsContainer.StatisticsProvider.Set(statistics_before, score.Ruleset));
+            AddUntilStep("online ranking loaded", () => this.ChildrenOfType<LegacyOnlineRanking>().Any(p => p.IsLoaded && p.Height > 0));
+            AddStep("finish entrance", () => view(screen).FinishAnimating());
+            Vector2 raysPosition = default;
+            AddStep("note background rays position", () => raysPosition = backgroundRays().ScreenSpaceDrawQuad.Centre);
+            AddStep("press the online ranking button", () => this.ChildrenOfType<LegacyOnlineRankingButton>().Single().ChildrenOfType<LegacyDialogButton>().Single().TriggerClick());
+            AddAssert("no overlay opened", () => ((IResultsScreenV2)screen).ActiveOverlay.Value == ResultsV2OverlayMode.None);
+            AddUntilStep("scrolled to it", () => view(screen).IsScrolledDown.Value);
+            AddUntilStep("its top meets the header", () =>
+            {
+                var ranking = this.ChildrenOfType<LegacyOnlineRanking>().Single();
+                var scroll = view(screen).Scroll;
+                float top = scroll.ToLocalSpace(ranking.ScreenSpaceDrawQuad.TopLeft).Y;
+                return Precision.AlmostEquals(top, scroll.DrawHeight * (1 - LegacyRankingOnlineRanking.PAGE_FRACTION), 1);
+            });
+            AddUntilStep("online ranking button hidden", () => !this.ChildrenOfType<LegacyOnlineRankingButton>().Single().IsPresent);
+            AddAssert("background rays did not scroll", () => Vector2.Distance(backgroundRays().ScreenSpaceDrawQuad.Centre, raysPosition) < 0.5f);
+            AddAssert("background rays still drawn", () => backgroundRays().IsPresent && backgroundRays().Parent!.IsPresent);
+            // down, the page it hangs from is mostly off screen, but must not be culled along with what hangs below it. (the panel itself is
+            // culled by its own bounds.)
+            Action<Drawable> holdOverscroll = null;
+            AddStep("try pulling past the end", () =>
+            {
+                var scroll = view(screen).Scroll;
+                scroll.OnUpdate += holdOverscroll = _ => scroll.ScrollTo(scroll.ScrollableExtent + 400, false);
+            });
+            AddWaitStep("let culling settle", 2);
+            AddAssert("page holding the ranking panel not culled", () =>
+            {
+                var maskedAway = typeof(Drawable).GetProperty(@"IsMaskedAway", BindingFlags.Instance | BindingFlags.NonPublic)!;
+                var scroll = view(screen).Scroll;
 
-            AddUntilStep("favourite button enabled", () => favouriteButton.Enabled.Value);
+                for (Drawable d = this.ChildrenOfType<LegacyRankingPanel>().Single().Parent!; d != scroll; d = d.Parent!)
+                {
+                    if ((bool)maskedAway.GetValue(d)!)
+                        return false;
+                }
 
-            AddStep("click favourite button", () => favouriteButton.TriggerClick());
-
-            AddStep("exit screen with request in flight", () => screen.Exit());
-
-            AddStep("reset legacy setting", () => config.SetValue(OsuSetting.LegacyStableResults, false));
+                return true;
+            });
+            AddStep("scroll back to the end", () =>
+            {
+                var scroll = view(screen).Scroll;
+                scroll.OnUpdate -= holdOverscroll;
+                scroll.ScrollToEnd(false);
+            });
+            AddWaitStep("show loading", 3);
+            AddStep("submission updates statistics", () =>
+            {
+                this.ChildrenOfType<LegacyOnlineRanking>().Single().ShowStatisticsUpdate(new ScoreBasedUserStatisticsUpdate(score, statistics_before, statistics_after));
+                // the profile card shows change animation (rank, ranked score and accuracy).
+                resultsContainer.StatisticsProvider.Set(statistics_after, score.Ruleset);
+            });
+            AddUntilStep("rank change rises on the profile card", () => this.ChildrenOfType<LegacyFooterUser>().Single().ChildrenOfType<OsuSpriteText>().Any(t => t.Text.ToString() == "+44"));
+            double shownTime = 0;
+            AddStep("note time", () => shownTime = Time.Current);
+            AddUntilStep("let the chart sweep in", () => Time.Current - shownTime > 2500);
+            AddStep("scroll back to the top", () => view(screen).Scroll.ScrollToStart(false));
+            AddUntilStep("online ranking button back", () => this.ChildrenOfType<LegacyOnlineRankingButton>().Single().IsPresent);
+            AddStep("scroll down again", () => view(screen).Scroll.ScrollToEnd(false));
+            // Esc and back button leave straight away, wherever the page is scrolled.
+            AddAssert("back exits from the online ranking", () => !screen.OnBackButton());
         }
 
         [Test]
@@ -467,49 +452,48 @@ namespace osu.Game.Tests.Visual.Ranking
         }
 
         [Test]
-        public void TestV2LayoutToggle()
+        public void TestV2Layout()
         {
             TestResultsScreen screen = null;
             ScoreInfo score = null;
 
-            loadResultsScreen(() =>
+            AddStep("use argon skin", () => skins.CurrentSkinInfo.Value = ArgonSkin.CreateInfo().ToLiveUnmanaged());
+            AddStep("load results", () =>
             {
                 score = TestResources.CreateTestScoreInfo();
-                return screen = createResultsScreen(score);
+                Child = resultsContainer = new TestResultsContainer(screen = createResultsScreen(score));
             });
-
-            AddStep("enable v2 results", () => config.SetValue(OsuSetting.UseV2ResultsScreen, true));
             AddUntilStep("v2 panel loaded", () => screen.ChildrenOfType<V2ResultsPanel>().Any(p => p.IsLoaded));
+            AddStep("finish entrance", () => view(screen).FinishAnimating());
+            AddAssert("v2 presentation", () => screen.Presentation.Value, () => Is.EqualTo(ResultsPresentation.V2));
             AddAssert("v2 panel present", () => screen.ChildrenOfType<V2ResultsPanel>().Single().IsPresent);
-            AddAssert("original panels hidden", () => !screen.ChildrenOfType<ScorePanelList>().Single().IsPresent);
-            AddAssert("original input disabled", () => !screen.ChildrenOfType<ScorePanelList>().Single().HandleInput);
+            AddAssert("no default layout", () => !screen.ChildrenOfType<ScorePanelList>().Any());
 
             AddStep("show leaderboard", () => screen.ChildrenOfType<V2ResultsFooter>().Single().RankingButton.TriggerClick());
             AddUntilStep("leaderboard popover visible", () => screen.ChildrenOfType<V2ResultsScoreButton.ScoresPopover>().Any(p => p.IsPresent));
             AddAssert("v2 panel still visible", () => screen.ChildrenOfType<V2ResultsPanel>().Single().IsPresent);
             AddAssert("v2 footer still visible", () => screen.ChildrenOfType<V2ResultsFooter>().Single().IsPresent);
-            AddAssert("original panels stay hidden", () => !screen.ChildrenOfType<ScorePanelList>().Single().IsPresent);
-            AddStep("return to overview", () => screen.OnBackButton());
+            AddAssert("back closes leaderboard", () => screen.OnBackButton());
             AddUntilStep("leaderboard popover hidden", () => !screen.ChildrenOfType<V2ResultsScoreButton.ScoresPopover>().Any(p => p.IsPresent));
             AddAssert("v2 panel visible", () => screen.ChildrenOfType<V2ResultsPanel>().Single().IsPresent);
             AddAssert("overview score selected", () => ReferenceEquals(screen.SelectedScore.Value, score));
 
             AddStep("show statistics from circle", () => screen.ChildrenOfType<V2ResultsPanel>().Single().ChildrenOfType<V2ResultsButton>().Single(b => b.Name == "Show score details").TriggerClick());
             AddUntilStep("statistics visible", () => screen.ChildrenOfType<StatisticsPanel>().Any(p => p.IsPresent && p.State.Value == Visibility.Visible));
-            AddStep("close statistics", () => screen.OnBackButton());
-            AddStep("return from statistics to overview", () => screen.OnBackButton());
-            AddAssert("overview restored", () => screen.ChildrenOfType<V2ResultsFooter>().Single().IsPresent);
+            AddAssert("back closes statistics", () => screen.OnBackButton());
+            AddAssert("footer still shown", () => screen.ChildrenOfType<V2ResultsFooter>().Single().IsPresent);
             AddAssert("retry enabled for local play", () => screen.ChildrenOfType<V2ResultsFooter>().Single().RetryButton.Enabled.Value);
 
             AddStep("show statistics from footer", () => screen.ChildrenOfType<V2ResultsFooter>().Single().DetailsButton.TriggerClick());
             AddUntilStep("footer opens statistics", () => screen.ChildrenOfType<StatisticsPanel>().Any(p => p.IsPresent && p.State.Value == Visibility.Visible));
-            AddStep("close footer statistics", () => screen.OnBackButton());
-            AddStep("return to overview again", () => screen.OnBackButton());
+            AddStep("select closes statistics", () => view(screen).Select());
+            AddAssert("statistics hidden", () => !screen.ChildrenOfType<V2ResultsPanel>().Single().DetailsVisible.Value);
 
-            AddStep("disable v2 results", () => config.SetValue(OsuSetting.UseV2ResultsScreen, false));
-            AddAssert("original panels restored", () => screen.ChildrenOfType<ScorePanelList>().Single().IsPresent);
-            AddAssert("original input restored", () => screen.ChildrenOfType<ScorePanelList>().Single().HandleInput);
-            AddAssert("v2 panel hidden", () => screen.ChildrenOfType<V2ResultsPanel>().Single().Parent?.IsPresent != true);
+            AddUntilStep("scores fetched", () => ((IResultsScreenV2)screen).Scores.Count > 1);
+            AddStep("select another score", () => ((IResultsScreenV2)screen).SelectScore(((IResultsScreenV2)screen).Scores.Last()));
+            AddUntilStep("panel follows the selection", () => screen.ChildrenOfType<V2ResultsPanel>().SingleOrDefault()?.IsLoaded == true
+                                                                && !ReferenceEquals(screen.SelectedScore.Value, score));
+            AddAssert("back exits", () => !screen.OnBackButton());
         }
 
         private int onlineScoreID = 1;
@@ -600,16 +584,17 @@ namespace osu.Game.Tests.Visual.Ranking
 
             AddStep("set legacy skin", () => skins.CurrentSkinInfo.Value = skins.DefaultClassicSkin.SkinInfo);
 
-            loadResultsScreen(() =>
+            AddStep("load results", () =>
             {
                 var score = TestResources.CreateTestScoreInfo();
 
                 score.OnlineID = onlineScoreID++;
                 score.HitEvents = TestSceneStatisticsPanel.CreatePositionDistributedHitEvents();
                 score.Rank = ScoreRank.F;
-                return screen = createResultsScreen(score);
+                Child = resultsContainer = new TestResultsContainer(screen = createResultsScreen(score));
             });
             AddUntilStep("wait for loaded", () => screen.IsLoaded);
+            AddUntilStep("legacy grade shown", () => screen.ChildrenOfType<LegacyRankingGrade>().Any(g => g.IsLoaded));
             AddAssert("retry overlay present", () => screen.RetryOverlay != null);
             AddAssert("no badges displayed", () => this.ChildrenOfType<RankBadge>().All(b => !b.IsPresent));
         }
@@ -648,8 +633,9 @@ namespace osu.Game.Tests.Visual.Ranking
 
             AddUntilStep("expanded panel in centre of screen", () =>
             {
-                var expandedPanel = this.ChildrenOfType<ScorePanel>().Single(p => p.State == PanelState.Expanded);
-                return Precision.AlmostEquals(expandedPanel.ScreenSpaceDrawQuad.Centre.X, screen.ScreenSpaceDrawQuad.Centre.X, 1);
+                // the default layout is a skin component, so its panels may not have loaded yet.
+                var expandedPanel = this.ChildrenOfType<ScorePanel>().SingleOrDefault(p => p.State == PanelState.Expanded);
+                return expandedPanel != null && Precision.AlmostEquals(expandedPanel.ScreenSpaceDrawQuad.Centre.X, screen.ScreenSpaceDrawQuad.Centre.X, 1);
             });
         }
 
@@ -687,8 +673,9 @@ namespace osu.Game.Tests.Visual.Ranking
 
             AddUntilStep("expanded panel in centre of screen", () =>
             {
-                var expandedPanel = this.ChildrenOfType<ScorePanel>().Single(p => p.State == PanelState.Expanded);
-                return Precision.AlmostEquals(expandedPanel.ScreenSpaceDrawQuad.Centre.X, screen.ScreenSpaceDrawQuad.Centre.X, 1);
+                // the default layout is a skin component, so its panels may not have loaded yet.
+                var expandedPanel = this.ChildrenOfType<ScorePanel>().SingleOrDefault(p => p.State == PanelState.Expanded);
+                return expandedPanel != null && Precision.AlmostEquals(expandedPanel.ScreenSpaceDrawQuad.Centre.X, screen.ScreenSpaceDrawQuad.Centre.X, 1);
             });
         }
 
@@ -757,7 +744,8 @@ namespace osu.Game.Tests.Visual.Ranking
             TestResultsScreen screen = null;
 
             loadResultsScreen(() => screen = createResultsScreen());
-            AddUntilStep("wait for load", () => this.ChildrenOfType<ScorePanelList>().Single().AllPanelsVisible);
+            // the default layout is a skin component, which may load after the scores have arrived.
+            AddUntilStep("wait for load", () => this.ChildrenOfType<ScorePanelList>().Single() is var list && list.GetScorePanels().Count() > 1 && list.AllPanelsVisible);
 
             AddAssert("download button is disabled", () => !screen.ChildrenOfType<DownloadButton>().Last().Enabled.Value);
 
@@ -788,6 +776,46 @@ namespace osu.Game.Tests.Visual.Ranking
             });
         }
 
+        [Test]
+        public void TestSkinnableResultsOverlays()
+        {
+            TestResultsScreen screen = null;
+            Mod[] initialGlobalMods = null;
+
+            // The previous test's results screen still holds the mods lease until it is disposed.
+            AddStep("clear previous results", () => Clear());
+            AddUntilStep("mods lease returned", () => !SelectedMods.Disabled);
+            AddStep("set global mods", () =>
+            {
+                SelectedMods.Value = [new OsuModEasy()];
+                initialGlobalMods = SelectedMods.Value.ToArray();
+            });
+            AddStep("load results", () => Child = resultsContainer = new TestResultsContainer(screen = createResultsScreen()));
+            AddUntilStep("default layout loaded", () => screen.ChildrenOfType<ScorePanelList>().Any(p => p.IsLoaded && p.IsPresent));
+            AddAssert("global mods preserved", () => SelectedMods.Value.SequenceEqual(initialGlobalMods!));
+
+            AddStep("toggle ranking overlay", () => ((IResultsScreenV2)screen).ToggleOverlay(ResultsV2OverlayMode.Ranking));
+            AddUntilStep("ranking overlay shown", () => ((IResultsScreenV2)screen).ActiveOverlay.Value == ResultsV2OverlayMode.Ranking);
+            AddAssert("back closes overlay", () => screen.OnBackButton() && ((IResultsScreenV2)screen).ActiveOverlay.Value == ResultsV2OverlayMode.None);
+
+            AddStep("toggle more statistics overlay", () => ((IResultsScreenV2)screen).ToggleOverlay(ResultsV2OverlayMode.MoreStatistics));
+            AddUntilStep("more statistics shown", () => screen.ChildrenOfType<StatisticsPanel>().Any(p => p.IsPresent));
+            AddStep("close overlay", () => screen.OnBackButton());
+
+            AddStep("toggle catalogue overlay", () => ((IResultsScreenV2)screen).ToggleOverlay(ResultsV2OverlayMode.Catalogue));
+            AddUntilStep("catalogue controls shown", () => screen.ChildrenOfType<UserTagControl>().Any(t => t.IsPresent));
+            AddStep("close catalogue", () => screen.OnBackButton());
+
+            // a layout without an online ranking of its own opens as an overlay.
+            AddStep("open online ranking overlay", () => ((IResultsScreenV2)screen).ToggleOverlay(ResultsV2OverlayMode.OnlineRanking));
+            AddAssert("online ranking overlay active", () => ((IResultsScreenV2)screen).ActiveOverlay.Value == ResultsV2OverlayMode.OnlineRanking);
+            AddStep("close online ranking", () => screen.OnBackButton());
+
+            AddStep("clear results", () => Clear());
+            AddUntilStep("mods lease returned", () => !SelectedMods.Disabled);
+            AddStep("reset mods", () => SelectedMods.SetDefault());
+        }
+
         private void loadResultsScreen(Func<ResultsScreen> createResults)
         {
             ResultsScreen results = null;
@@ -799,14 +827,36 @@ namespace osu.Game.Tests.Visual.Ranking
             // see: https://github.com/ppy/osu/issues/18226
             AddUntilStep("expanded panel in centre of screen", () =>
             {
-                var expandedPanel = this.ChildrenOfType<ScorePanel>().Single(p => p.State == PanelState.Expanded);
-                return Precision.AlmostEquals(expandedPanel.ScreenSpaceDrawQuad.Centre.X, results.ScreenSpaceDrawQuad.Centre.X, 1);
+                // the default layout is a skin component, so its panels may not have loaded yet.
+                var expandedPanel = this.ChildrenOfType<ScorePanel>().SingleOrDefault(p => p.State == PanelState.Expanded);
+                return expandedPanel != null && Precision.AlmostEquals(expandedPanel.ScreenSpaceDrawQuad.Centre.X, results.ScreenSpaceDrawQuad.Centre.X, 1);
             });
         }
 
-        private TestResultsScreen createResultsScreen(ScoreInfo score = null) => new TestResultsScreen(score ?? TestResources.CreateTestScoreInfo());
+        private static readonly UserStatistics statistics_before = new UserStatistics
+        {
+            GlobalRank = 12345, Accuracy = 97.12, MaxCombo = 1500, RankedScore = 1_234_567_890, TotalScore = 4_567_890_123, PP = 4321,
+            Level = new UserStatistics.LevelInfo { Current = 100, Progress = 40 },
+        };
+
+        private static readonly UserStatistics statistics_after = new UserStatistics
+        {
+            GlobalRank = 12301, Accuracy = 97.15, MaxCombo = 1500, RankedScore = 1_235_001_234, TotalScore = 4_568_174_660, PP = 4330,
+            Level = new UserStatistics.LevelInfo { Current = 100, Progress = 42 },
+        };
+
+        private Drawable backgroundRays() => this.ChildrenOfType<LegacyRankingBackgroundOverlay>().Single().ChildrenOfType<Sprite>().Single();
+
+        private static SkinnableResultsView view(ResultsScreen screen) => screen.ChildrenOfType<SkinnableResultsView>().Single();
+
+        private TestResultsScreen createResultsScreen(ScoreInfo score = null) =>new TestResultsScreen(score ?? TestResources.CreateTestScoreInfo());
 
         private UnrankedSoloResultsScreen createUnrankedSoloResultsScreen() => new UnrankedSoloResultsScreen(TestResources.CreateTestScoreInfo());
+
+        public partial class TestLocalUserStatisticsProvider : LocalUserStatisticsProvider
+        {
+            public void Set(UserStatistics statistics, RulesetInfo ruleset) => UpdateStatistics(statistics, ruleset);
+        }
 
         private partial class TestResultsContainer : Container
         {
@@ -816,6 +866,9 @@ namespace osu.Game.Tests.Visual.Ranking
             [Cached(typeof(UserStatisticsWatcher))]
             public readonly UserStatisticsWatcher UserStatisticsWatcher;
 
+            [Cached(typeof(LocalUserStatisticsProvider))]
+            public readonly TestLocalUserStatisticsProvider StatisticsProvider = new TestLocalUserStatisticsProvider();
+
             public TestResultsContainer(IScreen screen)
             {
                 RelativeSizeAxes = Axes.Both;
@@ -823,7 +876,8 @@ namespace osu.Game.Tests.Visual.Ranking
 
                 InternalChildren = new Drawable[]
                 {
-                    UserStatisticsWatcher = new UserStatisticsWatcher(new LocalUserStatisticsProvider()),
+                    StatisticsProvider,
+                    UserStatisticsWatcher = new UserStatisticsWatcher(StatisticsProvider),
                     stack = new OsuScreenStack
                     {
                         RelativeSizeAxes = Axes.Both,

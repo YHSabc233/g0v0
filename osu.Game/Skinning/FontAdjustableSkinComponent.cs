@@ -1,5 +1,5 @@
-// Copyright (c) ppy Pty Ltd <contact@ppy.sh>. Licensed under the MIT Licence.
-// See the LICENCE-OSU file in the repository root for full licence text.
+// Copyright (c) ppy Pty Ltd <contact@ppy.sh> & GooGuTeam. Licensed under the MIT Licence.
+// See the LICENCE & LICENCE-OSU file in the repository root for full licence text.
 
 using System.Linq;
 using osu.Framework.Bindables;
@@ -31,11 +31,24 @@ namespace osu.Game.Skinning
         public BindableColour4 TextColour { get; } = new BindableColour4(Colour4.White);
 
         /// <summary>
+        /// Whether the text draws its shadow. texts (such as the ranking screen's header) have none.
+        /// </summary>
+        [SettingSource(typeof(LegacySkinnableComponentStrings), nameof(LegacySkinnableComponentStrings.TextShadow), nameof(LegacySkinnableComponentStrings.TextShadowDescription))]
+        public BindableBool TextShadow { get; } = new BindableBool(true);
+
+        /// <summary>
         /// Implement to apply the user font selection to one or more components.
         /// </summary>
         protected abstract void SetFont(FontUsage font);
 
         protected abstract void SetTextColour(Colour4 textColour);
+
+        /// <summary>
+        /// Implement to apply the <see cref="TextShadow"/> setting.
+        /// </summary>
+        protected virtual void SetTextShadow(bool shadow)
+        {
+        }
 
         protected override void LoadComplete()
         {
@@ -45,6 +58,7 @@ namespace osu.Game.Skinning
             TextWeight.BindValueChanged(_ => updateFont(), true);
 
             TextColour.BindValueChanged(e => SetTextColour(e.NewValue), true);
+            TextShadow.BindValueChanged(e => SetTextShadow(e.NewValue), true);
         }
 
         private void updateFont() => SetFont(OsuFont.GetFont(Font.Value, weight: TextWeight.Value));

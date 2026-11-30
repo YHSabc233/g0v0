@@ -56,10 +56,15 @@ namespace osu.Game.Screens.RankingV2.Argon
         private IBindable<IScoreInfo> score { get; set; } = null!;
 
         [Resolved]
+        private IResultsScreenV2? resultsScreen { get; set; }
+
+        [Resolved]
         private RealmAccess realm { get; set; } = null!;
 
         [Resolved]
         private IAPIProvider api { get; set; } = null!;
+
+        private readonly IBindable<bool> isPersonalBestBindable = new BindableBool();
 
         private Bindable<ScoringMode> scoringMode { get; } = new Bindable<ScoringMode>();
 
@@ -167,6 +172,12 @@ namespace osu.Game.Screens.RankingV2.Argon
         {
             base.LoadComplete();
 
+            if (resultsScreen != null)
+            {
+                isPersonalBestBindable.BindTo(resultsScreen.IsPersonalBest);
+                isPersonalBestBindable.BindValueChanged(v => personalBestIndicator.Alpha = v.NewValue ? 1 : 0);
+            }
+
             score.BindValueChanged(_ => updateState());
             scoringMode.BindValueChanged(_ => updateState(), true);
         }
@@ -176,7 +187,7 @@ namespace osu.Game.Screens.RankingV2.Argon
             // keep the size of the total score text manageable when classic scoring mode is enabled
             // 7 digits is the assumed maximum for standardised - scale any longer score totals proportionally
             long displayScore = score.Value.GetDisplayScore(scoringMode.Value);
-            int scoreDigits = (int)Math.Ceiling(Math.Log10(displayScore));
+            int scoreDigits = displayScore <= 0 ? 1 : (int)Math.Floor(Math.Log10(displayScore)) + 1;
             totalScoreText.SetCountWithoutRolling(displayScore);
             totalScoreText.Scale = new Vector2(7f / Math.Max(7, scoreDigits));
 
@@ -186,19 +197,41 @@ namespace osu.Game.Screens.RankingV2.Argon
 
         private bool isScorePersonalBest(IScoreInfo newScore)
         {
+            if (resultsScreen != null)
+                return resultsScreen.IsPersonalBest.Value;
+
             if (newScore.Beatmap == null)
                 return false;
 
             if (api.LocalUser.Value.OnlineID > 0 && !newScore.User.MatchesOnlineID(api.LocalUser.Value))
                 return false;
 
-            var personalBest = realm.Run(r =>
-                r.GetAllLocalScoresForUser(api.LocalUser.Value.Id)
-                 .Filter($@"{nameof(ScoreInfo.BeatmapInfo)}.{nameof(BeatmapInfo.OnlineID)} == $0", newScore.Beatmap.OnlineID)
-                 .AsEnumerable()
-                 .OrderByDescending(score => score.TotalScore)
-                 .ThenBy(score => score.Date)
-                 .FirstOrDefault());
+            ScoreInfo? personalBest = null;
+
+            if (newScore.Beatmap.OnlineID > 0)
+            {
+                personalBest = realm.Run(r =>
+                    r.GetAllLocalScoresForUser(api.LocalUser.Value.Id)
+                     .Filter($@"{nameof(ScoreInfo.BeatmapInfo)}.{nameof(BeatmapInfo.OnlineID)} == $0", newScore.Beatmap.OnlineID)
+                     .AsEnumerable()
+                     .OrderByDescending(s => s.TotalScore)
+                     .ThenBy(s => s.Date)
+                     .FirstOrDefault());
+            }
+            else if (newScore is ScoreInfo { BeatmapInfo: { } beatmapInfo } && !string.IsNullOrEmpty(beatmapInfo.Hash))
+            {
+                string hash = beatmapInfo.Hash;
+                personalBest = realm.Run(r =>
+                    r.GetAllLocalScoresForUser(api.LocalUser.Value.Id)
+                     .Filter($@"{nameof(ScoreInfo.BeatmapInfo)}.{nameof(BeatmapInfo.Hash)} == $0", hash)
+                     .AsEnumerable()
+                     .OrderByDescending(s => s.TotalScore)
+                     .ThenBy(s => s.Date)
+                     .FirstOrDefault());
+            }
+
+            if (personalBest == null)
+                return false;
 
             return newScore.MatchesOnlineID(personalBest) || (newScore is ScoreInfo localScore && localScore.Equals(personalBest));
         }
@@ -244,7 +277,7 @@ namespace osu.Game.Screens.RankingV2.Argon
                 }
             }
 
-            if (score.Value.MaxCombo == score.Value.GetMaximumAchievableCombo())
+            if (score.Value.IsPerfect())
             {
                 perfectIndicator.FadeOut()
                                 .ScaleTo(new Vector2(0.7f));

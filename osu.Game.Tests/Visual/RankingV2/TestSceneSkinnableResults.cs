@@ -1,10 +1,12 @@
-// Copyright (c) ppy Pty Ltd <contact@ppy.sh>. Licensed under the MIT Licence.
-// See the LICENCE-OSU file in the repository root for full licence text.
+// Copyright (c) ppy Pty Ltd <contact@ppy.sh> & GooGuTeam. Licensed under the MIT Licence.
+// See the LICENCE & LICENCE-OSU file in the repository root for full licence text.
 
 using System.Linq;
+using System.Threading.Tasks;
 using NUnit.Framework;
 using osu.Framework.Allocation;
 using osu.Framework.Graphics.Containers;
+using osu.Framework.Testing;
 using osu.Framework.Utils;
 using osu.Game.Beatmaps;
 using osu.Game.Database;
@@ -12,6 +14,7 @@ using osu.Game.Overlays.SkinEditor;
 using osu.Game.Rulesets;
 using osu.Game.Rulesets.Scoring;
 using osu.Game.Scoring;
+using osu.Game.Screens.Ranking;
 using osu.Game.Screens.RankingV2;
 using osu.Game.Skinning;
 using osu.Game.Tests.Resources;
@@ -20,7 +23,7 @@ using Realms;
 
 namespace osu.Game.Tests.Visual.RankingV2
 {
-    public partial class TestSceneSoloResultsScreenV2 : ScreenTestScene
+    public partial class TestSceneSkinnableResults : ScreenTestScene
     {
         [Resolved]
         private RealmAccess realm { get; set; } = null!;
@@ -51,31 +54,47 @@ namespace osu.Game.Tests.Visual.RankingV2
             });
         }
 
-        [Test]
-        public void TestDisplay()
+        [TestCase(@"argon")]
+        [TestCase(@"triangles")]
+        [TestCase(@"classic")]
+        public void TestDisplay(string skin)
         {
-            SoloResultsScreenV2 soloResults = null!;
+            TestResultsScreen results = null!;
             SkinEditorOverlay skinEditor = null!;
 
+            AddStep($"set {skin} skin", () => skins.CurrentSkinInfo.Value = skin switch
+            {
+                @"triangles" => TrianglesSkin.CreateInfo().ToLiveUnmanaged(),
+                @"classic" => skins.DefaultClassicSkin.SkinInfo,
+                _ => ArgonSkin.CreateInfo().ToLiveUnmanaged(),
+            });
             AddStep("create screen", () =>
             {
-                var score = createTestScore();
-                LoadScreen(soloResults = new SoloResultsScreenV2(score));
+                LoadScreen(results = new TestResultsScreen(createTestScore()));
                 // dodgy as hell but it's annoying to set this up otherwise.
                 // TL;DR: the intention is to add the skin editor *outside* of the scaling container
                 // but tricks like `base.Content.Add()` don't work here because that is *inside* the scaling container already
                 // which makes the skin editor look broken
                 ((Container)ScalingContainer.Parent!).Add(skinEditor = new SkinEditorOverlay(ScalingContainer));
-                skinEditor.SetTarget(soloResults);
+                skinEditor.SetTarget(results);
             });
-            AddStep("set argon skin", () => skins.CurrentSkinInfo.SetDefault());
-            AddStep("set legacy skin", () => skins.CurrentSkinInfo.Value = skins.DefaultClassicSkin.SkinInfo);
-            AddStep("start animating", () => soloResults.StartAnimating());
-            AddStep("finish animating", () => soloResults.FinishAnimating());
+            AddUntilStep("layers loaded", () => results.ChildrenOfType<SkinnableResultsView>().SingleOrDefault()?.Layers.All(l => l.ComponentsLoaded) == true);
+            AddStep("start animating", () => results.ChildrenOfType<SkinnableResultsView>().Single().StartAnimating());
+            AddStep("finish animating", () => results.ChildrenOfType<SkinnableResultsView>().Single().FinishAnimating());
             AddToggleStep("toggle skin editor", b => skinEditor.State.Value = b ? Visibility.Visible : Visibility.Hidden);
         }
 
-        private IScoreInfo createTestScore()
+        private partial class TestResultsScreen : SoloResultsScreen
+        {
+            public TestResultsScreen(ScoreInfo score)
+                : base(score)
+            {
+            }
+
+            protected override Task<ScoreInfo[]> FetchScores() => Task.FromResult<ScoreInfo[]>([]);
+        }
+
+        private ScoreInfo createTestScore()
         {
             var rulesetInfo = rulesets.GetRuleset(RNG.Next(0, 4));
             var rulesetInstance = rulesetInfo!.CreateInstance();
