@@ -37,7 +37,6 @@ using osu.Game.Screens.RankingV2;
 using osu.Game.Screens.Select;
 using osu.Game.Skinning;
 using osu.Game.Skinning.Select;
-using osu.Game.Users;
 using osuTK;
 using osuTK.Graphics;
 using Realms;
@@ -469,19 +468,26 @@ namespace osu.Game.Screens.Ranking
             if (!hasBefore && hasAfter)
             {
                 yield return new Cell(width - 1, delta == 0 ? rowColour : colour_new, string.Format(format, after), 11, shadow: delta != 0,
-                    secondLine: LegacyRankingDialogStrings.NewMark) { Position = position * unit };
+                    secondLine: LegacyRankingDialogStrings.NewMark)
+                {
+                    Position = position * unit
+                };
             }
             else if (improved || !beatmapChart)
             {
                 string change = delta != 0 ? $"({(improved ? "+" : "-")}{string.Format(format, Math.Abs(delta))})" : @"-";
                 yield return new Cell(width - 1, delta == 0 ? rowColour : improved ? colour_increase : colour_decrease, $"{string.Format(format, after)}\n{change}", 11)
-                    { Position = position * unit };
+                {
+                    Position = position * unit
+                };
             }
             else
             {
                 yield return new Cell(width - 1, rowColour, $"{(hasAfter ? string.Format(format, after) : "-")}\n\t", 11, colour: Color4.Gray) { Position = position * unit };
                 yield return new Cell(width - 5, null, LegacyRankingDialogStrings.YourBest(hasBefore ? string.Format(format, before) : "-"), 8)
-                    { Position = (position + new Vector2(2, 12)) * unit };
+                {
+                    Position = (position + new Vector2(2, 12)) * unit
+                };
             }
         }
 
