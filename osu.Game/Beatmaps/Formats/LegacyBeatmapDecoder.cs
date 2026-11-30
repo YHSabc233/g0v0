@@ -1,5 +1,5 @@
-﻿// Copyright (c) ppy Pty Ltd <contact@ppy.sh>. Licensed under the MIT Licence.
-// See the LICENCE-OSU file in the repository root for full licence text.
+// Copyright (c) ppy Pty Ltd <contact@ppy.sh> & GooGuTeam. Licensed under the MIT Licence.
+// See the LICENCE & LICENCE-OSU file in the repository root for full licence text.
 
 using System;
 using System.Collections.Generic;
@@ -173,9 +173,19 @@ namespace osu.Game.Beatmaps.Formats
                                                         ?? SampleControlPoint.DEFAULT;
                 hitObject.Samples = hitObject.Samples.Select(sampleControlPoint.ApplyTo).ToList();
 
+                double duration = hasRepeats.Duration;
+
+                // Node samples are resolved at import, before conversion to a playable slider. Standard
+                // playback uses raw timing, whereas ConvertSlider retains bounded timing for other conversions.
+                if (beatmap.BeatmapInfo.Ruleset.OnlineID == 0 && hitObject is ConvertSlider slider)
+                    duration = getStandardSliderDuration(slider);
+
                 for (int i = 0; i < hasRepeats.NodeSamples.Count; i++)
                 {
-                    double time = hitObject.StartTime + i * hasRepeats.Duration / hasRepeats.SpanCount() + CONTROL_POINT_LENIENCY;
+                    double nodeOffset = beatmap.BeatmapInfo.Ruleset.OnlineID == 0
+                        ? i * (duration / hasRepeats.SpanCount())
+                        : i * duration / hasRepeats.SpanCount();
+                    double time = hitObject.StartTime + nodeOffset + CONTROL_POINT_LENIENCY;
                     var nodeSamplePoint = (beatmap.ControlPointInfo as LegacyControlPointInfo)?.SamplePointAt(time) ?? SampleControlPoint.DEFAULT;
 
                     hasRepeats.NodeSamples[i] = hasRepeats.NodeSamples[i].Select(nodeSamplePoint.ApplyTo).ToList();
@@ -183,10 +193,34 @@ namespace osu.Game.Beatmaps.Formats
             }
             else
             {
-                SampleControlPoint sampleControlPoint = (beatmap.ControlPointInfo as LegacyControlPointInfo)?.SamplePointAt(hitObject.GetEndTime() + CONTROL_POINT_LENIENCY)
+                double sampleTime = beatmap.BeatmapInfo.Ruleset.OnlineID == 0 && hitObject is ConvertHold
+                    ? hitObject.StartTime
+                    : hitObject.GetEndTime();
+                SampleControlPoint sampleControlPoint = (beatmap.ControlPointInfo as LegacyControlPointInfo)?.SamplePointAt(sampleTime + CONTROL_POINT_LENIENCY)
                                                         ?? SampleControlPoint.DEFAULT;
                 hitObject.Samples = hitObject.Samples.Select(sampleControlPoint.ApplyTo).ToList();
             }
+        }
+
+        private double getStandardSliderDuration(ConvertSlider slider)
+        {
+            TimingControlPoint timingPoint = beatmap.ControlPointInfo.TimingPointAt(slider.StartTime);
+            double velocity = 100 * beatmap.Difficulty.SliderMultiplier / LegacyRulesetExtensions.GetPrecisionAdjustedBeatLength(slider, timingPoint, "osu");
+            SliderPath path = slider.Path;
+
+            // Only Catmull paths differ from the source geometry in standard. Do not mutate the source
+            // path (other rulesets still consume it), or expand ordinary paths a second time.
+            if (!path.OptimiseCatmull && path.ControlPoints.Any(p => p.Type?.Type == SplineType.Catmull))
+            {
+                path = new SliderPath(path.ControlPoints.Select(p => new PathControlPoint(p.Position, p.Type)).ToArray(), path.ExpectedDistance.Value)
+                {
+                    OptimiseCatmull = true
+                };
+            }
+
+            // Match Slider.EndTime and Duration, including cancellation when added to a nonzero start time.
+            double endTime = slider.StartTime + slider.SpanCount() * path.Distance / velocity;
+            return endTime - slider.StartTime;
         }
 
         /// <summary>
@@ -271,7 +305,7 @@ namespace osu.Game.Beatmaps.Formats
                     break;
 
                 case @"StackLeniency":
-                    beatmap.StackLeniency = Parsing.ParseFloat(pair.Value);
+                    beatmap.StackLeniency = Math.Clamp(Parsing.ParseFloat(pair.Value, allowNaN: true), 0, 1);
                     break;
 
                 case @"Mode":
@@ -487,15 +521,19 @@ namespace osu.Game.Beatmaps.Formats
 
             double time = getOffsetTime(Parsing.ParseDouble(split[0].Trim()));
 
-            // beatLength is allowed to be NaN to handle an edge case in which some beatmaps use NaN slider velocity to disable slider tick generation (see LegacyDifficultyControlPoint).
-            double beatLength = Parsing.ParseDouble(split[1].Trim(), allowNaN: true);
+            string beatLengthText = split[1].Trim();
+            if (beatLengthText is "∞" or "+∞" or "-∞")
+                return;
 
-            // If beatLength is NaN, speedMultiplier should still be 1 because all comparisons against NaN are false.
-            double speedMultiplier = beatLength < 0 ? 100.0 / -beatLength : 1;
+            // Both inherited and uninherited NaN points disable slider tick generation.
+            double beatLength = Parsing.ParseDouble(beatLengthText, double.MaxValue, allowNaN: true);
 
-            TimeSignature timeSignature = TimeSignature.SimpleQuadruple;
+            int timeSignature = 4;
             if (split.Length >= 3)
-                timeSignature = split[2][0] == '0' ? TimeSignature.SimpleQuadruple : new TimeSignature(Parsing.ParseInt(split[2]));
+            {
+                int rawTimeSignature = Parsing.ParseInt(split[2]);
+                timeSignature = rawTimeSignature == 0 ? 4 : rawTimeSignature;
+            }
 
             LegacySampleBank sampleSet = defaultSampleBank;
             if (split.Length >= 4)
@@ -513,6 +551,11 @@ namespace osu.Game.Beatmaps.Formats
             if (split.Length >= 7)
                 timingChange = split[6][0] == '1';
 
+            int onlineRulesetID = beatmap.BeatmapInfo.Ruleset.OnlineID;
+
+            // non-standard interpretation, including taiko/mania scroll speed. NaN still disables ticks.
+            double speedMultiplier = (!timingChange || onlineRulesetID != 0) && beatLength < 0 ? 100.0 / -beatLength : 1;
+
             bool kiaiMode = false;
             bool omitFirstBarSignature = false;
 
@@ -529,19 +572,21 @@ namespace osu.Game.Beatmaps.Formats
 
             if (timingChange)
             {
-                if (double.IsNaN(beatLength))
-                    throw new InvalidDataException("Beat length cannot be NaN in a timing control point");
-
                 var controlPoint = CreateTimingControlPoint();
 
-                controlPoint.BeatLength = beatLength;
-                controlPoint.TimeSignature = timeSignature;
+                // Keep shared timing consumers finite. SliderVelocityAt uses its default
+                // velocity when the redline beat length is NaN; retain the raw value separately.
+                controlPoint.BeatLength = double.IsNaN(beatLength) ? TimingControlPoint.DEFAULT_BEAT_LENGTH : beatLength;
+                controlPoint.LegacyBeatLength = beatLength;
+                // positive native/editor signature rather than dropping the entire timing line.
+                if (timeSignature > 0)
+                    controlPoint.TimeSignature = new TimeSignature(timeSignature);
+                else if (timeSignature < 0)
+                    controlPoint.LegacyTimeSignature = timeSignature;
                 controlPoint.OmitFirstBarLine = omitFirstBarSignature;
 
                 addControlPoint(time, controlPoint, true);
             }
-
-            int onlineRulesetID = beatmap.BeatmapInfo.Ruleset.OnlineID;
 
             addControlPoint(time, new DifficultyControlPoint
             {

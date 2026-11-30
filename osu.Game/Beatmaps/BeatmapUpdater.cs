@@ -1,5 +1,5 @@
-// Copyright (c) ppy Pty Ltd <contact@ppy.sh>. Licensed under the MIT Licence.
-// See the LICENCE-OSU file in the repository root for full licence text.
+// Copyright (c) ppy Pty Ltd <contact@ppy.sh> & GooGuTeam. Licensed under the MIT Licence.
+// See the LICENCE & LICENCE-OSU file in the repository root for full licence text.
 
 using System.Linq;
 using System.Threading;
@@ -63,6 +63,7 @@ namespace osu.Game.Beatmaps
 
                     beatmap.StarRating = calculator.Calculate().StarRating;
                     beatmap.UpdateStatisticsFromBeatmap(working.Beatmap);
+                    beatmap.Length = working.CalculatePlayableLength();
                 }
 
                 // And invalidate again afterwards as re-fetching the most up-to-date database metadata will be required.

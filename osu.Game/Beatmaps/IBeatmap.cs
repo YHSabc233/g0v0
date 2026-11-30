@@ -1,5 +1,5 @@
-﻿// Copyright (c) ppy Pty Ltd <contact@ppy.sh>. Licensed under the MIT Licence.
-// See the LICENCE-OSU file in the repository root for full licence text.
+﻿// Copyright (c) ppy Pty Ltd <contact@ppy.sh> & GooGuTeam. Licensed under the MIT Licence.
+// See the LICENCE & LICENCE-OSU file in the repository root for full licence text.
 
 using System;
 using System.Collections.Generic;
@@ -154,17 +154,95 @@ namespace osu.Game.Beatmaps
         /// <remarks>
         /// This is cached to <see cref="BeatmapInfo.Length"/>, so using that is preferable when available.
         /// </remarks>
-        public static double CalculatePlayableLength(this IBeatmap beatmap) => CalculatePlayableLength(beatmap.HitObjects);
+        public static double CalculatePlayableLength(this IBeatmap beatmap)
+        {
+            var (start, end) = beatmap.CalculatePlayableBounds();
+            return end - start;
+        }
 
         /// <summary>
         /// Find the total milliseconds between the first and last hittable objects, excluding any break time.
         /// </summary>
-        public static double CalculateDrainLength(this IBeatmap beatmap) => Math.Max(CalculatePlayableLength(beatmap.HitObjects) - beatmap.TotalBreakTime, 0);
+        public static double CalculateDrainLength(this IBeatmap beatmap) => Math.Max(beatmap.CalculatePlayableLength() - beatmap.TotalBreakTime, 0);
 
         /// <summary>
         /// Find the timestamps in milliseconds of the start and end of the playable region.
         /// </summary>
-        public static (double start, double end) CalculatePlayableBounds(this IBeatmap beatmap) => CalculatePlayableBounds(beatmap.HitObjects);
+        public static (double start, double end) CalculatePlayableBounds(this IBeatmap beatmap)
+        {
+            double minimumStart = double.NegativeInfinity;
+            if (beatmap.HitObjects.FirstOrDefault() is { } first && 1800 - Math.Floor(first.StartTime) > int.MaxValue)
+                minimumStart = -Math.Max(0, beatmap.AudioLeadIn);
+
+            double maximumEnd = GetLegacyCompletionTime(beatmap.HitObjects) ?? double.PositiveInfinity;
+
+            return CalculatePlayableBounds(beatmap.HitObjects.Where(h => h.StartTime >= minimumStart && h.StartTime <= maximumEnd && h.GetEndTime() < int.MaxValue));
+        }
+
+        /// <summary>
+        /// Finds the playable bounds, including audio completion when legacy decorative objects outlive the track.
+        /// </summary>
+        public static (double start, double end) CalculatePlayableBounds(this WorkingBeatmap working)
+        {
+            var beatmap = working.Beatmap;
+            bool hasUnboundedObjects = beatmap.HitObjects.Any(h => h.GetEndTime() >= int.MaxValue || h.GetLegacyEndTime() >= int.MaxValue);
+
+            // Legacy slider durations in the decoded map are not yet the ruleset's clamped durations.
+            var timeline = hasUnboundedObjects ? working.GetPlayableBeatmap(working.BeatmapInfo.Ruleset) : beatmap;
+            var bounds = timeline.CalculatePlayableBounds();
+
+            if (GetLegacyCompletionTime(timeline.HitObjects) is double legacyCompletionTime)
+            {
+                bounds.end = Math.Max(bounds.end, legacyCompletionTime);
+                return bounds;
+            }
+
+            if (hasUnboundedObjects)
+            {
+                if (!working.TrackLoaded)
+                    working.LoadTrack();
+
+                bounds.end = Math.Max(bounds.end, working.Track.Length);
+            }
+
+            return bounds;
+        }
+
+        public static double? GetLegacyCompletionTime(IReadOnlyList<HitObject> objects)
+        {
+            if (objects.Count == 0)
+                return null;
+
+            int lastObjectEnd = HitObjectExtensions.ToLegacyIntTime(objects[^1].GetLegacyEndTime());
+            if (lastObjectEnd >= 0)
+                return null;
+
+            int maxEnd = int.MinValue;
+
+            for (int i = 0; i < objects.Count; i++)
+            {
+                int end = HitObjectExtensions.ToLegacyIntTime(objects[i].GetLegacyEndTime());
+                if (end > maxEnd)
+                    maxEnd = end;
+            }
+
+            int passThreshold = unchecked(maxEnd + 200);
+            int outroThreshold = unchecked(lastObjectEnd + 3000);
+
+            if (passThreshold < 0 && outroThreshold <= 0)
+                return 0;
+
+            return null;
+        }
+
+        /// <summary>
+        /// Finds the playable duration using the audio end where gameplay requires forced completion.
+        /// </summary>
+        public static double CalculatePlayableLength(this WorkingBeatmap working)
+        {
+            var (start, end) = working.CalculatePlayableBounds();
+            return end - start;
+        }
 
         /// <summary>
         /// Find the absolute end time of the latest <see cref="HitObject"/> in a beatmap. Will throw if beatmap contains no objects.

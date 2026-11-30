@@ -1,5 +1,5 @@
-﻿// Copyright (c) ppy Pty Ltd <contact@ppy.sh>. Licensed under the MIT Licence.
-// See the LICENCE-OSU file in the repository root for full licence text.
+﻿// Copyright (c) ppy Pty Ltd <contact@ppy.sh> & GooGuTeam. Licensed under the MIT Licence.
+// See the LICENCE & LICENCE-OSU file in the repository root for full licence text.
 
 #nullable disable
 
@@ -23,8 +23,6 @@ namespace osu.Game.Beatmaps
 {
     public class DummyWorkingBeatmap : WorkingBeatmap
     {
-        private readonly TextureStore textures;
-
         public DummyWorkingBeatmap([NotNull] AudioManager audio, TextureStore textures)
             : base(new BeatmapInfo
             {
@@ -44,8 +42,6 @@ namespace osu.Game.Beatmaps
                 Ruleset = new DummyRuleset().RulesetInfo
             }, audio)
         {
-            this.textures = textures;
-
             // We are guaranteed to have a virtual track.
             // To ease usability, ensure the track is available from point of construction.
             LoadTrack();
@@ -53,7 +49,7 @@ namespace osu.Game.Beatmaps
 
         protected override IBeatmap GetBeatmap() => new Beatmap();
 
-        public override Texture GetBackground() => textures?.Get(@"Backgrounds/bg2");
+        public override Texture GetBackground() => null;
 
         protected override Track GetBeatmapTrack() => GetVirtualTrack();
 

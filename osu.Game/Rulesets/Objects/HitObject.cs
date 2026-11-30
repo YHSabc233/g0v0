@@ -1,5 +1,5 @@
-// Copyright (c) ppy Pty Ltd <contact@ppy.sh>. Licensed under the MIT Licence.
-// See the LICENCE-OSU file in the repository root for full licence text.
+// Copyright (c) ppy Pty Ltd <contact@ppy.sh> & GooGuTeam. Licensed under the MIT Licence.
+// See the LICENCE & LICENCE-OSU file in the repository root for full licence text.
 
 #nullable disable
 
@@ -18,6 +18,7 @@ using osu.Game.Audio;
 using osu.Game.Beatmaps;
 using osu.Game.Beatmaps.ControlPoints;
 using osu.Game.Rulesets.Judgements;
+using osu.Game.Rulesets.Objects.Legacy;
 using osu.Game.Rulesets.Objects.Types;
 using osu.Game.Rulesets.Scoring;
 
@@ -269,5 +270,29 @@ namespace osu.Game.Rulesets.Objects
         /// <param name="hitObject">The object.</param>
         /// <returns>The end time of this object.</returns>
         public static double GetEndTime(this HitObject hitObject) => (hitObject as IHasDuration)?.EndTime ?? hitObject.StartTime;
+
+        /// <summary>
+        /// Returns the legacy end time of this object before ruleset duration clamping or slider path length clamping.
+        /// </summary>
+        public static double GetLegacyEndTime(this HitObject hitObject)
+        {
+            if (hitObject is IHasLegacyHoldEndTime { LegacyEndTime: double holdEnd } && !double.IsNaN(holdEnd))
+                return holdEnd;
+
+            if (hitObject is IHasLegacySpinnerEndTime { LegacyEndTime: double spinnerEnd } && !double.IsNaN(spinnerEnd))
+                return spinnerEnd;
+
+            if (hitObject is IHasPathWithRepeats slider && slider.Path.LegacyPath is { RawExpectedDistance: double rawLength } && rawLength > slider.Path.Distance && slider.Path.Distance > 0)
+            {
+                double duration = hitObject.GetEndTime() - hitObject.StartTime;
+                if (duration > 0)
+                    return hitObject.StartTime + duration * (rawLength / slider.Path.Distance);
+            }
+
+            return hitObject.GetEndTime();
+        }
+
+        public static int ToLegacyIntTime(double time)
+            => !double.IsFinite(time) || time < int.MinValue || time > int.MaxValue ? int.MinValue : (int)time;
     }
 }
