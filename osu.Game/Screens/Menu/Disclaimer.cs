@@ -78,11 +78,11 @@ namespace osu.Game.Screens.Menu
                 },
             };
 
-            textFlow.AddText(DisclaimerStrings.TitlePart, t => t.Font = t.Font.With(Typeface.MapleMono, 30, FontWeight.Regular));
+            textFlow.AddText(DisclaimerStrings.TitlePart, t => t.Font = t.Font.With(Typeface.Figtree, 30, FontWeight.Regular));
 
             textFlow.AddText(@"g0v0!", t =>
             {
-                t.Font = t.Font.With(Typeface.MapleMono, 30, FontWeight.Regular);
+                t.Font = t.Font.With(Typeface.Figtree, 30, FontWeight.Regular);
                 t.Colour = colours.G0V0ThemeColour;
             });
 
@@ -94,7 +94,7 @@ namespace osu.Game.Screens.Menu
             textFlow.AddText(DisclaimerStrings.BasedOnParagraph, formatRegular);
             textFlow.AddText(@"osu!lazer", t =>
             {
-                t.Font = t.Font.With(Typeface.MapleMono, 20, FontWeight.Bold);
+                t.Font = t.Font.With(Typeface.Figtree, 20, FontWeight.Bold);
                 t.Colour = colours.Pink;
             });
             textFlow.AddText(DisclaimerStrings.OriginalCodeParagraph, formatRegular);
@@ -112,7 +112,7 @@ namespace osu.Game.Screens.Menu
             textFlow.NewLine();
             textFlow.AddText(@"https://github.com/g0v0-team/g0v0", t =>
             {
-                t.Font = t.Font.With(Typeface.MapleMono, 20, FontWeight.Bold);
+                t.Font = t.Font.With(Typeface.Figtree, 20, FontWeight.Bold);
                 t.Colour = colours.Blue;
             });
             iconColour = colours.Yellow;

@@ -163,7 +163,7 @@ namespace osu.Game.Screens.Select
                             {
                                 titleText = new OsuSpriteText
                                 {
-                                    Font = OsuFont.Style.Heading2.With(typeface: Typeface.Inter, weight: FontWeight.Bold),
+                                    Font = OsuFont.Style.Heading2.With(typeface: Typeface.Figtree, weight: FontWeight.Bold),
                                 },
                                 artistText = new OsuSpriteText
                                 {

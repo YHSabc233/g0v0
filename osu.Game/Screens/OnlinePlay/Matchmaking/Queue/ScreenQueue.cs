@@ -655,7 +655,7 @@ namespace osu.Game.Screens.OnlinePlay.Matchmaking.Queue
                                 Anchor = Anchor.Centre,
                                 Origin = Anchor.Centre,
                                 Text = "Waiting for opponents...",
-                                Font = OsuFont.GetFont(size: 32, weight: FontWeight.Light, typeface: Typeface.MapleMono),
+                                Font = OsuFont.GetFont(size: 32, weight: FontWeight.Light, typeface: Typeface.Figtree),
                             },
                             new LoadingSpinner
                             {
@@ -683,7 +683,7 @@ namespace osu.Game.Screens.OnlinePlay.Matchmaking.Queue
                                 Anchor = Anchor.Centre,
                                 Origin = Anchor.Centre,
                                 Text = "Good luck!",
-                                Font = OsuFont.GetFont(size: 32, weight: FontWeight.Light, typeface: Typeface.MapleMono),
+                                Font = OsuFont.GetFont(size: 32, weight: FontWeight.Light, typeface: Typeface.Figtree),
                             },
                         }
                     };

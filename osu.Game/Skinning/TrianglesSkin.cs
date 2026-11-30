@@ -98,7 +98,7 @@ namespace osu.Game.Skinning
 
                                     if (spectatorList != null)
                                     {
-                                        spectatorList.HeaderFont.Value = Typeface.MapleMono;
+                                        spectatorList.HeaderFont.Value = Typeface.Figtree;
                                         spectatorList.HeaderColour.Value = new OsuColour().BlueLighter;
                                         spectatorList.Anchor = Anchor.BottomLeft;
                                         spectatorList.Origin = Anchor.BottomLeft;

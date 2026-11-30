@@ -46,7 +46,7 @@ namespace osu.Game.Rulesets.Catch.Skinning.Default
 
                                 if (spectatorList != null)
                                 {
-                                    spectatorList.HeaderFont.Value = Typeface.MapleMono;
+                                    spectatorList.HeaderFont.Value = Typeface.Figtree;
                                     spectatorList.HeaderColour.Value = new OsuColour().BlueLighter;
                                     spectatorList.Anchor = Anchor.BottomLeft;
                                     spectatorList.Origin = Anchor.BottomLeft;

@@ -523,8 +523,21 @@ namespace osu.Game
         /// <summary>
         /// The fonts the game adds to the framework's font store, in lookup order. Offline replay export loads the same list.
         /// </summary>
+        /// <remarks>
+        /// Each entry is a TrueType file rendered at runtime, or a pre-rendered bitmap font where no font file is shipped
+        /// (see <see cref="Framework.Game.CreateGlyphStore"/>). Characters missing from the requested font fall back through
+        /// this list in order, so the UI face comes first.
+        /// </remarks>
         internal static readonly string[] GAME_FONTS =
         {
+            @"Fonts/Figtree/Figtree-Light",
+            @"Fonts/Figtree/Figtree-Regular",
+            @"Fonts/Figtree/Figtree-Medium",
+            @"Fonts/Figtree/Figtree-SemiBold",
+            @"Fonts/Figtree/Figtree-Bold",
+            @"Fonts/Figtree/Figtree-Black",
+
+            // Fallbacks for glyphs the UI face does not carry.
             @"Fonts/Inter/Inter-Regular",
             @"Fonts/Inter/Inter-RegularItalic",
             @"Fonts/Inter/Inter-Light",

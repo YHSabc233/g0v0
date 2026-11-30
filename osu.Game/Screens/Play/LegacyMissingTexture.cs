@@ -74,7 +74,7 @@ namespace osu.Game.Screens.Play
                             Anchor = Anchor.TopCentre,
                             Origin = Anchor.TopCentre,
                             Text = $@"{textureName}.png",
-                            Font = OsuFont.GetFont(Typeface.Inter, size: 9 * scale),
+                            Font = OsuFont.GetFont(Typeface.Figtree, size: 9 * scale),
                             Alpha = 0.6f,
                         },
                     },
