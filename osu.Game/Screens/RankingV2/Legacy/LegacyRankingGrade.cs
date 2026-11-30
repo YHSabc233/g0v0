@@ -76,6 +76,10 @@ namespace osu.Game.Screens.RankingV2.Legacy
 
         private void updateState()
         {
+            // the presented score can still be unset while the screen is loading.
+            if (score.Value == null)
+                return;
+
             var rank = score.Value.Rank;
 
             if (lastShownRank == rank)
