@@ -28,6 +28,7 @@ namespace osu.Game.Screens.RankingV2
         private IResultsScreenV2 results = null!;
         private Container panelContainer = null!;
         private V2ResultsPanel? panel;
+        private V2ResultsPanel? pendingPanel;
         private bool playedFlair;
 
         public V2ResultsDisplay()
@@ -92,6 +93,7 @@ namespace osu.Game.Screens.RankingV2
 
             panelContainer.Clear();
             panel = null;
+            pendingPanel = null;
 
             if (score == null)
                 return;
@@ -104,12 +106,17 @@ namespace osu.Game.Screens.RankingV2
             newPanel.DetailsVisible.BindTo(detailsVisible);
             newPanel.LeaderboardVisible.BindTo(leaderboardVisible);
 
-            panel = newPanel;
+            pendingPanel = newPanel;
 
+            // held aside until loaded, so the footer and the back button never reach into a half-built panel.
             LoadComponentAsync(newPanel, loaded =>
             {
-                if (panel == loaded)
-                    panelContainer.Add(loaded);
+                if (pendingPanel != loaded)
+                    return;
+
+                pendingPanel = null;
+                panel = loaded;
+                panelContainer.Add(loaded);
             });
         }
 
