@@ -167,14 +167,6 @@ namespace osu.Game.Screens.Ranking
                                         Font = OsuFont.Default.With(size: 14, weight: FontWeight.SemiBold),
                                         Colour = Colour4.White.Opacity(0.85f),
                                     },
-                                    new OsuSpriteText
-                                    {
-                                        Anchor = Anchor.TopCentre,
-                                        Origin = Anchor.TopCentre,
-                                        Text = "暂无排行榜成绩",
-                                        Font = OsuFont.Default.With(size: 12),
-                                        Colour = Colour4.White.Opacity(0.5f),
-                                    }
                                 }
                             }
                         }

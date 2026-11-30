@@ -20,6 +20,8 @@ namespace osu.Game.Screens.Ranking
     {
         private readonly IBindable<LeaderboardScores?> globalScores = new Bindable<LeaderboardScores?>();
 
+        private readonly bool useSkinLayout;
+
         private TaskCompletionSource<LeaderboardScores>? requestTaskSource;
 
         [Resolved]
@@ -28,10 +30,22 @@ namespace osu.Game.Screens.Ranking
         [Resolved]
         private LeaderboardManager leaderboardManager { get; set; } = null!;
 
-        public SoloResultsScreen(ScoreInfo score)
+        /// <summary>
+        /// Create a results screen for a single score.
+        /// </summary>
+        /// <param name="score">The score to display.</param>
+        /// <param name="useSkinLayout">
+        /// Whether the screen should follow the skin's results layout.
+        /// Callers that merely present an already-recorded score should pass <see langword="false"/>,
+        /// so that browsing a leaderboard does not swap the whole screen to a different layout.
+        /// </param>
+        public SoloResultsScreen(ScoreInfo score, bool useSkinLayout = true)
             : base(score)
         {
+            this.useSkinLayout = useSkinLayout;
         }
+
+        public override bool UsesSkinLayout => useSkinLayout;
 
         protected override void LoadComplete()
         {
@@ -156,10 +170,9 @@ namespace osu.Game.Screens.Ranking
             }
 
             // there's a non-zero chance that the `Score.Position` was mutated above,
-            // but that is not actually coupled to `ScorePosition` of the relevant score panel in any way,
-            // so ensure that the drawable panel also receives the updated position.
-            // note that this is valid to do precisely because we ensured `Score` was in `sortedScores` earlier.
-            ScorePanelList.GetPanelForScore(Score).ScorePosition.Value = Score.Position;
+            // but that is not actually coupled to what displays it in any way, so ensure that the display also receives the updated position.
+            NotifyScorePositionChanged(Score);
+            Schedule(RefreshSelectedScoreInfo);
 
             sortedScores.Remove(Score);
             return sortedScores.ToArray();

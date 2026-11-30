@@ -130,6 +130,17 @@ namespace osu.Game.Tests.Visual.RankingV2
                     s.Rank = ScoreRank.A;
                 });
             });
+
+            AddStep("zero accuracy animation does not hang", () =>
+            {
+                setScore(new OsuRuleset().RulesetInfo, s =>
+                {
+                    s.Accuracy = 0;
+                    s.Rank = ScoreRank.D;
+                });
+                display.StartAnimating(Time.Current);
+                display.FinishAnimating();
+            });
         }
 
         private void setScore(RulesetInfo ruleset, Action<ScoreInfo>? setUp = null)

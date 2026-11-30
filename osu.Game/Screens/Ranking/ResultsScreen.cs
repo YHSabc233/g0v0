@@ -10,38 +10,32 @@ using osu.Framework.Allocation;
 using osu.Framework.Audio;
 using osu.Framework.Audio.Sample;
 using osu.Framework.Bindables;
-using osu.Framework.Extensions.Color4Extensions;
+using osu.Framework.Extensions.ObjectExtensions;
 using osu.Framework.Graphics;
-using osu.Framework.Graphics.Containers;
 using osu.Framework.Graphics.Cursor;
-using osu.Framework.Graphics.Shapes;
 using osu.Framework.Input.Bindings;
 using osu.Framework.Input.Events;
 using osu.Framework.Screens;
 using osu.Game.Audio;
-using osu.Game.Configuration;
+using osu.Game.Database;
 using osu.Game.Graphics;
-using osu.Game.Graphics.Containers;
-using osu.Game.Graphics.UserInterface;
 using osu.Game.Input.Bindings;
-using osu.Game.Localisation;
-using osu.Game.Online.Placeholders;
+using osu.Game.Online.API;
 using osu.Game.Overlays;
 using osu.Game.Scoring;
 using osu.Game.Screens.Footer;
 using osu.Game.Screens.Play;
 using osu.Game.Screens.Ranking.Expanded.Accuracy;
 using osu.Game.Screens.Ranking.Statistics;
+using osu.Game.Screens.RankingV2;
 using osu.Game.Skinning;
-using osuTK;
 
 namespace osu.Game.Screens.Ranking
 {
     [Cached]
-    public abstract partial class ResultsScreen : ScreenWithBeatmapBackground, IKeyBindingHandler<GlobalAction>
+    public abstract partial class ResultsScreen : ScreenWithBeatmapBackground, IKeyBindingHandler<GlobalAction>, IResultsScreenV2
     {
         protected const float BACKGROUND_BLUR = 10;
-        private static readonly float screen_height = 768 - TwoLayerButton.SIZE_EXTENDED.Y;
 
         public override bool DisallowExternalBeatmapRulesetChanges => true;
 
@@ -61,52 +55,67 @@ namespace osu.Game.Screens.Ranking
         /// </summary>
         public readonly Bindable<ScoreInfo?> ComparisonScore = new Bindable<ScoreInfo?>();
 
-        public readonly BindableBool V2DetailsVisible = new BindableBool();
-        public readonly BindableBool V2LeaderboardVisible = new BindableBool();
-
         public readonly ScoreInfo? Score;
 
-        protected ScorePanelList ScorePanelList { get; private set; } = null!;
+        /// <summary>
+        /// Whether this screen is laid out by the skin (<see cref="SkinnableResultsView"/>). Otherwise it shows the default layout
+        /// (<see cref="ClassicResultsBody"/>), whose parts are available to subclasses.
+        /// </summary>
+        public virtual bool UsesSkinLayout => false;
 
-        protected VerticalScrollContainer VerticalScrollContent { get; private set; } = null!;
+        /// <summary>
+        /// What the screen presents: the skin's layout when <see cref="UsesSkinLayout"/>, or the default layout.
+        /// </summary>
+        public IBindable<ResultsPresentation> Presentation => presentation;
+
+        private readonly Bindable<ResultsPresentation> presentation = new Bindable<ResultsPresentation>();
+
+        protected ScorePanelList ScorePanelList => classicBody.ScorePanelList;
+
+        protected ClassicResultsBody.VerticalScrollContainer VerticalScrollContent => classicBody.VerticalScrollContent;
+
+        protected StatisticsPanel StatisticsPanel => classicBody.StatisticsPanel;
 
         [Resolved]
         private Player? player { get; set; }
 
         private bool skipExitTransition;
 
-        protected StatisticsPanel StatisticsPanel { get; private set; } = null!;
-
-        private Drawable bottomPanel = null!;
-        private V2ResultsFooter v2Footer = null!;
-        private Box classicFooterBackground = null!;
-        private FillFlowContainer buttons = null!;
-        private Container<ScorePanel> detachedPanelContainer = null!;
-
         private Task lastFetchTask = Task.CompletedTask;
 
-        private readonly Bindable<bool> useV2ResultsScreen = new Bindable<bool>();
-        private Container v2PanelContainer = null!;
-        private ShearedButton layoutButton = null!;
-        private ShearedButton backButton = null!;
-        private bool showingOriginalLayout;
-        private bool v2PanelLoading;
+        private ClassicResultsBody? directBody;
+        private SkinnableResultsView? skinnableView;
         private bool hasEntered;
 
-        internal bool LegacyStableDirectMode;
-        private LegacyRankingOverlay? legacyOverlay;
-        private bool useLegacyResults;
+        private ClassicResultsBody classicBody => directBody ?? throw new InvalidOperationException($"{GetType().Name} is laid out by the skin and has no default layout of its own.");
 
-        private bool v2LayoutEnabled => !useLegacyResults && useV2ResultsScreen.Value && this is SoloResultsScreen && Score?.BeatmapInfo != null;
-        private bool showingV2Layout => v2LayoutEnabled && !showingOriginalLayout;
+        [Cached(typeof(IBindable<IScoreInfo>))]
+        private readonly Bindable<IScoreInfo> currentScoreInfo = new Bindable<IScoreInfo>();
 
-        /// <summary>
-        /// Whether the current score should play the full flair sequence (sound + animation),
-        /// matching the original expanded result screen behaviour.
-        /// </summary>
-        private bool shouldFlairForCurrentScore => player != null && Score?.User.IsBot == false && !(useLegacyResults && this is SoloResultsScreen);
+        private readonly BindableList<ScoreInfo> scores = new BindableList<ScoreInfo>();
+        private readonly BindableBool allowRetryBindable = new BindableBool();
+        private readonly BindableBool allowWatchingReplayBindable = new BindableBool(true);
+        private readonly BindableBool hasOnlineRankingBindable = new BindableBool();
+        private readonly Bindable<ResultsV2OverlayMode> activeOverlay = new Bindable<ResultsV2OverlayMode>();
+        private readonly IBindable<Skin> currentSkin = new Bindable<Skin>();
 
-        public bool IsV2Overview => showingV2Layout;
+        private event Action<ScoreInfo>? scorePositionChanged;
+        private event Action? scoresFetched;
+
+        [Resolved]
+        private OsuGame? game { get; set; }
+
+        [Resolved]
+        private ScoreModelDownloader scoreDownloader { get; set; } = null!;
+
+        [Resolved]
+        private RealmAccess realmAccess { get; set; } = null!;
+
+        [Resolved]
+        private IAPIProvider api { get; set; } = null!;
+
+        [Resolved]
+        private SkinManager skins { get; set; } = null!;
 
         /// <summary>
         /// Whether the user can retry the beatmap from the results screen.
@@ -124,6 +133,12 @@ namespace osu.Game.Screens.Ranking
         /// </summary>
         public bool IsLocalPlay { get; init; }
 
+        /// <summary>
+        /// Whether the played score gets the full flair sequence (sound and animation): only when arriving after watching a play that
+        /// isn't autoplay.
+        /// </summary>
+        private bool showFlair => player != null && Score?.User.IsBot == false;
+
         private Sample? popInSample;
 
         [Cached]
@@ -134,183 +149,61 @@ namespace osu.Game.Screens.Ranking
             Score = score;
 
             SelectedScore.Value = score;
+
+            if (score != null)
+                scores.Add(score);
         }
 
         [BackgroundDependencyLoader]
-        private void load(AudioManager audio, OsuConfigManager config)
+        private void load(AudioManager audio)
         {
-            // Bind directly: a temporary GetBindable() copy may be collected and break live setting updates.
-            config.BindWith(OsuSetting.UseV2ResultsScreen, useV2ResultsScreen);
-            useLegacyResults = config.Get<bool>(OsuSetting.LegacyStableResults);
+            allowRetryBindable.Value = player != null && AllowRetry;
+            allowWatchingReplayBindable.Value = AllowWatchingReplay;
 
             popInSample = audio.Samples.Get(@"UI/overlay-pop-in");
+
+            presentation.Value = UsesSkinLayout ? skins.GetResultsPresentation() : ResultsPresentation.Default;
 
             InternalChild = new PopoverContainer
             {
                 RelativeSizeAxes = Axes.Both,
-                Child = new GridContainer
-                {
-                    RelativeSizeAxes = Axes.Both,
-                    Content = new[]
+                Child = UsesSkinLayout
+                    ? skinnableView = new SkinnableResultsView(animateOnLoad: player != null && !(player is ReplayPlayer && presentation.Value == ResultsPresentation.Legacy))
                     {
-                        new Drawable[]
-                        {
-                            VerticalScrollContent = new VerticalScrollContainer
-                            {
-                                RelativeSizeAxes = Axes.Both,
-                                ScrollbarVisible = false,
-                                Child = new Container
-                                {
-                                    RelativeSizeAxes = Axes.Both,
-                                    Children = new Drawable[]
-                                    {
-                                        StatisticsPanel = new StatisticsPanel
-                                        {
-                                            RelativeSizeAxes = Axes.Both,
-                                            Score = { BindTarget = SelectedScore },
-                                            AchievedScore = IsLocalPlay && Score != null ? Score : null,
-                                        },
-                                        ScorePanelList = new ScorePanelList
-                                        {
-                                            RelativeSizeAxes = Axes.Both,
-                                            SelectedScore = { BindTarget = SelectedScore },
-                                            PostExpandAction = () => StatisticsPanel.ToggleVisibility()
-                                        },
-                                        detachedPanelContainer = new Container<ScorePanel>
-                                        {
-                                            RelativeSizeAxes = Axes.Both
-                                        },
-                                        v2PanelContainer = new Container
-                                        {
-                                            RelativeSizeAxes = Axes.Both,
-                                            Alpha = 0,
-                                        },
-                                    }
-                                }
-                            },
-                        },
-                        new[]
-                        {
-                            bottomPanel = new Container
-                            {
-                                Anchor = Anchor.BottomLeft,
-                                Origin = Anchor.BottomLeft,
-                                RelativeSizeAxes = Axes.X,
-                                Height = TwoLayerButton.SIZE_EXTENDED.Y,
-                                Alpha = 0,
-                                Children = new Drawable[]
-                                {
-                                    classicFooterBackground = new Box
-                                    {
-                                        RelativeSizeAxes = Axes.Both,
-                                        Colour = Color4Extensions.FromHex("#333")
-                                    },
-                                    buttons = new FillFlowContainer
-                                    {
-                                        Anchor = Anchor.Centre,
-                                        Origin = Anchor.Centre,
-                                        AutoSizeAxes = Axes.Both,
-                                        Spacing = new Vector2(5),
-                                        Direction = FillDirection.Horizontal
-                                    },
-                                }
-                            }
-                        }
-                    },
-                    RowDimensions = new[]
-                    {
-                        new Dimension(),
-                        new Dimension(GridSizeMode.AutoSize)
+                        Presentation = { BindTarget = presentation },
                     }
-                }
+                    : directBody = new ClassicResultsBody(this, allowRetryBindable.Value),
             };
-
-            ((Container)bottomPanel).Add(v2Footer = new V2ResultsFooter
-            {
-                Alpha = 0,
-                Score = Score,
-                AllowWatchingReplay = AllowWatchingReplay,
-                BackAction = () =>
-                {
-                    if (!OnBackButton())
-                        this.Exit();
-                },
-                RankingAction = () =>
-                {
-                    foreach (var panel in v2PanelContainer.Children.OfType<V2ResultsPanel>())
-                        panel.ToggleLeaderboard();
-                },
-                DetailsAction = () =>
-                {
-                    foreach (var panel in v2PanelContainer.Children.OfType<V2ResultsPanel>())
-                        panel.ToggleDetails();
-                },
-                RetryAction = player != null && AllowRetry ? restartPlayer : null,
-            });
-
-            v2Footer.DetailsVisible.BindTo(V2DetailsVisible);
-            v2Footer.LeaderboardVisible.BindTo(V2LeaderboardVisible);
 
             if (Score != null)
             {
-                // only show flair / animation when arriving after watching a play that isn't autoplay.
-                bool shouldFlair = shouldFlairForCurrentScore;
-
-                ScorePanelList.AddScore(Score, shouldFlair && !v2LayoutEnabled);
-
-                if (v2LayoutEnabled)
-                    v2PanelContainer.Add(new V2ResultsPanel(Score, shouldFlair));
                 // this is mostly for medal display.
                 // we don't want the medal animation to trample on the results screen animation, so we (ab)use `OverlayActivationMode`
                 // to give the results screen enough time to play the animation out before the medals can be shown.
-                Scheduler.AddDelayed(() => OverlayActivationMode.Value = OverlayActivation.All, shouldFlair ? AccuracyCircle.TOTAL_DURATION + 1000 : useLegacyResults && this is SoloResultsScreen ? 4000 : 0);
-            }
+                double medalDelay = 0;
 
-            buttons.Add(backButton = new ShearedButton
-            {
-                Text = CommonStrings.Back,
-                Width = 140,
-                Height = 30,
-                DarkerColour = Color4Extensions.FromHex("#CF2BA5"),
-                Action = this.Exit,
-                Alpha = 0,
-            });
-
-            buttons.Add(layoutButton = new ShearedButton
-            {
-                Width = 220,
-                Height = 30,
-                Action = () =>
+                if (presentation.Value is ResultsPresentation.Default or ResultsPresentation.V2)
                 {
-                    StatisticsPanel.Hide();
-                    showingOriginalLayout = !showingOriginalLayout;
-                    updateResultsLayout();
-                },
-                Alpha = 0,
-            });
+                    if (showFlair)
+                        medalDelay = AccuracyCircle.TOTAL_DURATION + 1000;
+                }
+                else if (player != null)
+                    medalDelay = 4000;
+
+                Scheduler.AddDelayed(() => OverlayActivationMode.Value = OverlayActivation.All, medalDelay);
+            }
 
             bool allowHotkeyRetry = false;
 
+            // for simplicity, only allow this when coming from a replay player where we know the replay is ready to be played.
+            //
+            // if we show it in all cases, consider the case where a user comes from song select and potentially has to download
+            // the replay before it can be played back. it wouldn't flow well with the quick retry in such a case.
             if (AllowWatchingReplay)
-            {
-                buttons.Add(new ReplayDownloadButton(SelectedScore.Value)
-                {
-                    Score = { BindTarget = SelectedScore },
-                    Width = 300
-                });
-
-                // for simplicity, only allow this when coming from a replay player where we know the replay is ready to be played.
-                //
-                // if we show it in all cases, consider the case where a user comes from song select and potentially has to download
-                // the replay before it can be played back. it wouldn't flow well with the quick retry in such a case.
                 allowHotkeyRetry = player is ReplayPlayer;
-            }
 
             if (player != null && AllowRetry)
-            {
-                buttons.Add(new RetryButton { Width = 300 });
                 allowHotkeyRetry = true;
-            }
 
             if (allowHotkeyRetry)
             {
@@ -320,163 +213,227 @@ namespace osu.Game.Screens.Ranking
                     {
                         if (!this.IsCurrentScreen()) return;
 
-                        if (showingV2Layout && v2Footer.RetryButton.Enabled.Value)
-                        {
-                            v2Footer.RetryButton.TriggerClick();
-                            return;
-                        }
-
-                        skipExitTransition = true;
-                        player?.Restart(true);
+                        restartPlayer();
                     },
                 });
             }
-
-            if (Score?.BeatmapInfo != null)
-                buttons.Add(new CollectionButton(Score.BeatmapInfo));
-
-            if (Score?.BeatmapInfo?.BeatmapSet != null && Score.BeatmapInfo.BeatmapSet.OnlineID > 0)
-                buttons.Add(new FavouriteButton(Score.BeatmapInfo.BeatmapSet));
-
-            if (useLegacyResults)
-                AddInternal(legacyOverlay = new LegacyRankingOverlay(this, StatisticsPanel, VerticalScrollContent, bottomPanel, autoShowDetails: this is SoloResultsScreen) { Depth = float.MinValue });
         }
 
         protected override void LoadComplete()
         {
             base.LoadComplete();
 
-            StatisticsPanel.State.BindValueChanged(onStatisticsStateChanged, true);
-            useV2ResultsScreen.BindValueChanged(_ =>
+            SelectedScore.BindValueChanged(onSelectedScoreChanged, true);
+
+            if (skinnableView != null)
             {
-                showingOriginalLayout = false;
-                updateResultsLayout();
-            }, true);
+                skinnableView.ChromeStateChanged += updateChrome;
+
+                currentSkin.BindTo(skins.CurrentSkin);
+                currentSkin.BindValueChanged(_ => updatePresentation());
+                skins.SourceChanged += updatePresentation;
+
+                // everything at once); the other layouts play it at the end of their flair.
+                if (player != null && player is not ReplayPlayer && Score != null)
+                {
+                    if (presentation.Value == ResultsPresentation.Legacy)
+                    {
+                        if (passedMostSections(Score))
+                            Schedule(() => PlayApplause(Score.Rank, stable: true));
+                    }
+                    else if (presentation.Value == ResultsPresentation.Custom)
+                        Schedule(() => PlayApplause(Score.Rank));
+                }
+            }
+
+            presentation.BindValueChanged(_ => updateChrome(), true);
 
             fetchScores(null);
         }
 
-        private void restartPlayer()
-        {
-            skipExitTransition = true;
-            player!.Restart(true);
-        }
+        private void updatePresentation() => Scheduler.AddOnce(applyPresentation);
 
-        public IEnumerable<ScoreInfo> GetOverviewScores() => ScorePanelList.GetScorePanels().Select(p => p.Score);
+        private void applyPresentation() => presentation.Value = skins.GetResultsPresentation();
 
-        public void SelectOverviewScore(ScoreInfo score)
+        private void onSelectedScoreChanged(ValueChangedEvent<ScoreInfo?> changed)
         {
-            Schedule(() =>
+            if (changed.NewValue is { } score)
             {
-                V2LeaderboardVisible.Value = false;
-                V2DetailsVisible.Value = false;
-                SelectedScore.Value = score;
-                v2PanelContainer.Clear();
-                v2PanelContainer.Add(new V2ResultsPanel(score));
-            });
-        }
-
-        private void showOriginalResults(bool showStatistics)
-        {
-            V2LeaderboardVisible.Value = false;
-            V2DetailsVisible.Value = false;
-
-            foreach (var panel in v2PanelContainer.Children.OfType<V2ResultsPanel>())
-            {
-                panel.CloseLeaderboard();
-                panel.CloseDetails();
-            }
-
-            showingOriginalLayout = true;
-            updateResultsLayout();
-            if (showStatistics && SelectedScore.Value != null)
-                StatisticsPanel.Show();
-        }
-
-        /// <summary>
-        /// Shows or hides the global footer's legacy back button without changing the footer mode.
-        /// </summary>
-        public void SetFooterBackButtonVisible(bool visible)
-        {
-            if (FooterContent.Value.Mode != ScreenFooterContent.FooterMode.Legacy)
-                return;
-
-            FooterContent.Value = ScreenFooterContent.Legacy(showBackButton: visible);
-        }
-
-        private void updateResultsLayout()
-        {
-            if (showingV2Layout)
-            {
-                VerticalScrollContent.ScrollToStart(false);
-                StatisticsPanel.Hide();
-                SelectedScore.Value = Score;
+                currentScoreInfo.Value = score;
+                hasOnlineRankingBindable.Value = LegacyOnlineRanking.ShouldShowFor(score, this, api);
             }
             else
             {
-                V2LeaderboardVisible.Value = false;
-                V2DetailsVisible.Value = false;
-
-                foreach (var panel in v2PanelContainer.Children.OfType<V2ResultsPanel>())
-                {
-                    panel.CloseLeaderboard();
-                    panel.CloseDetails();
-                }
+                hasOnlineRankingBindable.Value = false;
             }
+        }
 
-            FooterContent.Value = ScreenFooterContent.Legacy(showBackButton: !showingV2Layout && !useLegacyResults);
-            VerticalScrollContent.FitToViewport = showingV2Layout;
-            v2Footer.Alpha = showingV2Layout ? 1 : 0;
-            classicFooterBackground.Alpha = showingV2Layout ? 0 : 1;
-            buttons.Alpha = showingV2Layout ? 0 : 1;
-            bottomPanel.Height = useLegacyResults ? 0 : showingV2Layout ? DrawWidth * V2ResultsFooter.DESIGN_HEIGHT / 1280 : TwoLayerButton.SIZE_EXTENDED.Y;
-
-            ScorePanelList.Alpha = showingV2Layout ? 0 : 1;
-            ScorePanelList.HandleInput = !showingV2Layout;
-            detachedPanelContainer.Alpha = showingV2Layout ? 0 : 1;
-            v2PanelContainer.Alpha = showingV2Layout ? 1 : 0;
-            layoutButton.Alpha = v2LayoutEnabled ? 1 : 0;
-            backButton.Alpha = v2LayoutEnabled ? 1 : 0;
-            layoutButton.Text = showingV2Layout ? ResultsScreenStrings.LeaderboardAndDetails : ResultsScreenStrings.ScoreOverview;
-
-            foreach (var button in buttons.Children.OfType<ReplayDownloadButton>())
-                button.Width = v2LayoutEnabled ? 180 : 300;
-
-            foreach (var button in buttons.Children.OfType<RetryButton>())
-                button.Width = v2LayoutEnabled ? 180 : 300;
-
-            if (showingV2Layout && v2PanelContainer.Count == 0 && !v2PanelLoading)
+        protected void RefreshSelectedScoreInfo()
+        {
+            if (SelectedScore.Value is { } score)
             {
-                v2PanelLoading = true;
-                LoadComponentAsync(new V2ResultsPanel(Score!, shouldFlairForCurrentScore), panel =>
-                {
-                    v2PanelContainer.Add(panel);
-                    v2PanelLoading = false;
-                });
+                currentScoreInfo.Value = score;
+                currentScoreInfo.TriggerChange();
+                hasOnlineRankingBindable.Value = LegacyOnlineRanking.ShouldShowFor(score, this, api);
             }
+        }
+
+        /// <summary>
+        /// Shows the change of an already displayed score's leaderboard position.
+        /// </summary>
+        protected void NotifyScorePositionChanged(ScoreInfo score) => Schedule(() => scorePositionChanged?.Invoke(score));
+
+        private void restartPlayer()
+        {
+            if (player == null)
+                return;
+
+            skipExitTransition = true;
+            player.Restart(true);
+        }
+
+        private void watchSelectedReplay()
+        {
+            if (SelectedScore.Value is not { } scoreInfo || !AllowWatchingReplay)
+                return;
+
+            long onlineId = scoreInfo.OnlineID;
+            long legacyOnlineId = scoreInfo.LegacyOnlineID;
+            string hash = scoreInfo.Hash;
+
+            bool isLocal = realmAccess.Run(r => r.All<ScoreInfo>().Any(s =>
+                !s.DeletePending
+                && ((onlineId > 0 && s.OnlineID == onlineId)
+                    || (legacyOnlineId > 0 && s.LegacyOnlineID == legacyOnlineId)
+                    || (!string.IsNullOrEmpty(hash) && s.Hash == hash))));
+
+            if (isLocal)
+                game?.PresentScore(scoreInfo, ScorePresentType.Gameplay);
+            else if (scoreInfo.HasOnlineReplay)
+                scoreDownloader.Download(scoreInfo);
+        }
+
+        /// <summary>
+        /// Brings the screen's surroundings (footer, background) in line with what it presents.
+        /// </summary>
+        private void updateChrome()
+        {
+            bool showsGlobalBackButton;
+
+            switch (presentation.Value)
+            {
+                case ResultsPresentation.V2:
+                case ResultsPresentation.Legacy:
+                    showsGlobalBackButton = false;
+                    break;
+
+                case ResultsPresentation.Custom:
+                    // the argon footer takes the global footer over itself.
+                    if (skinnableView?.HasArgonFooter == true)
+                        return;
+
+                    showsGlobalBackButton = true;
+                    break;
+
+                default:
+                    showsGlobalBackButton = true;
+                    break;
+            }
+
+            SetFooterContent(ScreenFooterContent.Legacy(showBackButton: showsGlobalBackButton));
 
             if (hasEntered && this.IsCurrentScreen())
-                ApplyToBackground(b => b.BlurAmount.Value = showingV2Layout ? 0 : BACKGROUND_BLUR);
+                ApplyToBackground(b => b.BlurAmount.Value = backgroundBlur);
         }
 
-        protected override void Update()
-        {
-            base.Update();
-
-            if (showingV2Layout)
-                bottomPanel.Height = DrawWidth * V2ResultsFooter.DESIGN_HEIGHT / 1280;
-
-            if (ScorePanelList.IsScrolledToStart)
-                fetchScores(-1);
-            else if (ScorePanelList.IsScrolledToEnd)
-                fetchScores(1);
-        }
+        private float backgroundBlur => presentation.Value is ResultsPresentation.Default or ResultsPresentation.Legacy ? BACKGROUND_BLUR : 0;
 
         #region Applause
 
         private PoolableSkinnableSample? rankApplauseSound;
 
-        public void PlayApplause(ScoreRank rank)
+        /// <summary>
+        /// The skin sample lookup names for the applause played for <paramref name="rank"/>, in priority order (each skin in the chain tries all of them).
+        /// </summary>
+        /// <remarks>
+        /// <list type="number">
+        /// <item>applause-{d,c,b,a,s}: grade-specific applause a skin can provide (not part of format), so it takes priority over the skin's generic one.</item>
+        /// <item>applause: single applause sample, used here for B or better.</item>
+        /// <item><c>Results/applause-{grade}</c>: the default grade-specific sample (skins may also provide it at this path).</item>
+        /// </list>
+        /// </remarks>
+        public static string[] GetApplauseLookupNames(ScoreRank rank)
+        {
+            string grade = rank switch
+            {
+                ScoreRank.C => @"c",
+                ScoreRank.B => @"b",
+                ScoreRank.A => @"a",
+                ScoreRank.S or ScoreRank.SH or ScoreRank.X or ScoreRank.XH => @"s",
+                _ => @"d",
+            };
+
+            var names = new List<string> { $@"applause-{grade}" };
+
+            if (rank >= ScoreRank.B)
+                names.Add(@"applause");
+
+            names.Add($@"Results/applause-{grade}");
+            return names.ToArray();
+        }
+
+        /// <summary>
+        /// Condition for its applause (ranking initialisation): more sections passed than failed. A section is passed when health
+        /// </summary>
+        private bool passedMostSections(ScoreInfo score)
+        {
+            var graph = score.HealthGraph;
+
+            // without a recorded health graph, there is nothing to tell the sections apart by.
+            if (graph.Count == 0)
+                return score.Passed;
+
+            var beatmap = Beatmap.Value.Beatmap;
+            double firstObjectTime = beatmap.HitObjects.FirstOrDefault()?.StartTime ?? double.MinValue;
+            double endTime = graph[^1].Time;
+
+            double healthAt(double time)
+            {
+                double health = graph[0].Health;
+
+                foreach (var value in graph)
+                {
+                    if (value.Time > time)
+                        break;
+
+                    health = value.Health;
+                }
+
+                return health;
+            }
+
+            int passed = 0;
+            int failed = 0;
+
+            foreach (var period in beatmap.Breaks.Where(b => b.Duration > 2880 && b.StartTime > firstObjectTime && b.StartTime <= endTime))
+            {
+                if (healthAt(period.StartTime) >= 0.5)
+                    passed++;
+                else
+                    failed++;
+            }
+
+            if (graph[^1].Health >= 0.5)
+                passed++;
+            else
+                failed++;
+
+            return passed > failed;
+        }
+
+        /// <param name="rank">The grade of the play.</param>
+        /// <param name="stable">Whether this is applause, which looks up the skin's applause first, whatever the grade.</param>
+        public void PlayApplause(ScoreRank rank, bool stable = false)
         {
             const double applause_volume = 0.8f;
 
@@ -487,40 +444,9 @@ namespace osu.Game.Screens.Ranking
             // (disposing it in place would leave a disposed drawable in the list, throwing on the next update).
             rankApplauseSound?.Expire();
 
-            var applauseSamples = new List<string>();
+            string[] lookupNames = stable ? GetApplauseLookupNames(rank).Prepend(@"applause").Distinct().ToArray() : GetApplauseLookupNames(rank);
 
-            if (rank >= ScoreRank.B)
-                // when rank is B or higher, play legacy applause sample on legacy skins.
-                applauseSamples.Insert(0, @"applause");
-
-            switch (rank)
-            {
-                default:
-                case ScoreRank.D:
-                    applauseSamples.Add(@"Results/applause-d");
-                    break;
-
-                case ScoreRank.C:
-                    applauseSamples.Add(@"Results/applause-c");
-                    break;
-
-                case ScoreRank.B:
-                    applauseSamples.Add(@"Results/applause-b");
-                    break;
-
-                case ScoreRank.A:
-                    applauseSamples.Add(@"Results/applause-a");
-                    break;
-
-                case ScoreRank.S:
-                case ScoreRank.SH:
-                case ScoreRank.X:
-                case ScoreRank.XH:
-                    applauseSamples.Add(@"Results/applause-s");
-                    break;
-            }
-
-            LoadComponentAsync(rankApplauseSound = new PoolableSkinnableSample(new SampleInfo(applauseSamples.ToArray())), s =>
+            LoadComponentAsync(rankApplauseSound = new PoolableSkinnableSample(new SampleInfo(lookupNames)), s =>
             {
                 if (!this.IsCurrentScreen() || s != rankApplauseSound)
                     return;
@@ -547,21 +473,21 @@ namespace osu.Game.Screens.Ranking
 
             lastFetchTask = Task.Run(async () =>
             {
-                ScoreInfo[] scores;
+                ScoreInfo[] fetched;
 
                 switch (direction)
                 {
                     default:
-                        scores = await FetchScores().ConfigureAwait(false);
+                        fetched = await FetchScores().ConfigureAwait(false);
                         break;
 
                     case -1:
                     case 1:
-                        scores = await FetchNextPage(direction.Value).ConfigureAwait(false);
+                        fetched = await FetchNextPage(direction.Value).ConfigureAwait(false);
                         break;
                 }
 
-                await addScores(scores).ConfigureAwait(false);
+                await addScores(fetched).ConfigureAwait(false);
             });
         }
 
@@ -571,34 +497,26 @@ namespace osu.Game.Screens.Ranking
         protected virtual Task<ScoreInfo[]> FetchScores() => Task.FromResult<ScoreInfo[]>([]);
 
         /// <summary>
-        /// Performs a fetch of the next page of scores. This is invoked every frame.
+        /// Performs a fetch of the next page of scores. This is invoked every frame while the default layout's score panels are
+        /// scrolled to either end.
         /// </summary>
         /// <param name="direction">The fetch direction. -1 to fetch scores greater than the current start of the list, and 1 to fetch scores lower than the current end of the list.</param>
         protected virtual Task<ScoreInfo[]> FetchNextPage(int direction) => Task.FromResult<ScoreInfo[]>([]);
 
-        private Task addScores(ScoreInfo[] scores)
+        private Task addScores(ScoreInfo[] fetched)
         {
             var tcs = new TaskCompletionSource();
 
             Schedule(() =>
             {
-                foreach (var s in scores)
-                {
-                    var panel = ScorePanelList.AddScore(s);
-                    if (detachedPanel != null)
-                        panel.Alpha = 0;
-                }
+                scores.AddRange(fetched);
 
                 // allow a frame for scroll container to adjust its dimensions with the added scores before fetching again.
                 Schedule(tcs.SetResult);
 
-                if (ScorePanelList.IsEmpty)
-                {
-                    // This can happen if for example a beatmap that is part of a playlist hasn't been played yet.
-                    VerticalScrollContent.Add(new MessagePlaceholder(LeaderboardStrings.NoRecordsYet));
-                }
+                scoresFetched?.Invoke();
 
-                OnScoresAdded(scores);
+                OnScoresAdded(fetched);
             });
 
             return tcs.Task;
@@ -619,11 +537,9 @@ namespace osu.Game.Screens.Ranking
 
             ApplyToBackground(b =>
             {
-                b.BlurAmount.Value = showingV2Layout ? 0 : BACKGROUND_BLUR;
+                b.BlurAmount.Value = backgroundBlur;
                 b.FadeColour(OsuColour.Gray(0.5f), 250);
             });
-
-            bottomPanel.FadeTo(1, 250);
 
             popInSample?.Play();
         }
@@ -647,83 +563,10 @@ namespace osu.Game.Screens.Ranking
 
         public override bool OnBackButton()
         {
-            if (LegacyStableDirectMode)
-                return legacyOverlay?.HandleBackScroll() == true;
+            if (skinnableView != null)
+                return skinnableView.Back();
 
-            if (showingV2Layout && v2PanelContainer.Children.OfType<V2ResultsPanel>().Any(p => p.CloseLeaderboard() || p.CloseDetails()))
-                return true;
-
-            if (v2LayoutEnabled && showingOriginalLayout && StatisticsPanel.State.Value != Visibility.Visible)
-            {
-                showingOriginalLayout = false;
-                updateResultsLayout();
-                return true;
-            }
-
-            if (StatisticsPanel.State.Value == Visibility.Visible)
-            {
-                StatisticsPanel.Hide();
-                return true;
-            }
-
-            return false;
-        }
-
-        private ScorePanel? detachedPanel;
-
-        private void onStatisticsStateChanged(ValueChangedEvent<Visibility> state)
-        {
-            if (state.NewValue == Visibility.Visible)
-            {
-                Debug.Assert(SelectedScore.Value != null);
-                // Detach the panel in its original location, and move into the desired location in the local container.
-                var expandedPanel = ScorePanelList.GetPanelForScore(SelectedScore.Value);
-                var screenSpacePos = expandedPanel.ScreenSpaceDrawQuad.TopLeft;
-
-                // Detach and move into the local container.
-                ScorePanelList.Detach(expandedPanel);
-                detachedPanelContainer.Add(expandedPanel);
-
-                // Move into its original location in the local container first, then to the final location.
-                float origLocation = detachedPanelContainer.ToLocalSpace(screenSpacePos).X;
-                expandedPanel.MoveToX(origLocation)
-                             .Then()
-                             .MoveToX(StatisticsPanel.SIDE_PADDING, 400, Easing.OutElasticQuarter);
-
-                // Hide contracted panels.
-                foreach (var contracted in ScorePanelList.GetScorePanels().Where(p => p.State == PanelState.Contracted))
-                    contracted.FadeOut(150, Easing.OutQuint);
-                ScorePanelList.HandleInput = false;
-
-                // Dim background.
-                ApplyToBackground(b => b.FadeColour(OsuColour.Gray(0.4f), 400, Easing.OutQuint));
-
-                detachedPanel = expandedPanel;
-            }
-            else if (detachedPanel != null)
-            {
-                var screenSpacePos = detachedPanel.ScreenSpaceDrawQuad.TopLeft;
-
-                // Remove from the local container and re-attach.
-                detachedPanelContainer.Remove(detachedPanel, false);
-                ScorePanelList.Attach(detachedPanel);
-
-                // Move into its original location in the attached container first, then to the final location.
-                float origLocation = detachedPanel.Parent!.ToLocalSpace(screenSpacePos).X;
-                detachedPanel.MoveToX(origLocation)
-                             .Then()
-                             .MoveToX(0, 250, Easing.OutElasticQuarter);
-
-                // Show contracted panels.
-                foreach (var contracted in ScorePanelList.GetScorePanels().Where(p => p.State == PanelState.Contracted))
-                    contracted.FadeIn(150, Easing.OutQuint);
-                ScorePanelList.HandleInput = true;
-
-                // Un-dim background.
-                ApplyToBackground(b => b.FadeColour(OsuColour.Gray(0.5f), 250, Easing.OutQuint));
-
-                detachedPanel = null;
-            }
+            return directBody?.OnBack() == true;
         }
 
         public bool OnPressed(KeyBindingPressEvent<GlobalAction> e)
@@ -743,19 +586,11 @@ namespace osu.Game.Screens.Ranking
                     break;
 
                 case GlobalAction.Select:
-                    if (LegacyStableDirectMode)
-                        return true;
+                    if (skinnableView != null)
+                        skinnableView.Select();
+                    else
+                        directBody?.OnSelect();
 
-                    if (showingV2Layout)
-                    {
-                        foreach (var panel in v2PanelContainer.Children.OfType<V2ResultsPanel>())
-                            panel.ToggleDetails();
-
-                        return true;
-                    }
-
-                    if (SelectedScore.Value != null)
-                        StatisticsPanel.ToggleVisibility();
                     return true;
             }
 
@@ -766,28 +601,89 @@ namespace osu.Game.Screens.Ranking
         {
         }
 
-        protected partial class VerticalScrollContainer : OsuScrollContainer
+        protected override void Dispose(bool isDisposing)
         {
-            public bool FitToViewport { get; set; }
+            base.Dispose(isDisposing);
 
-            protected override Container<Drawable> Content => content;
-
-            private readonly Container content;
-
-            protected override bool OnScroll(ScrollEvent e) => !e.ControlPressed && !e.AltPressed && !e.ShiftPressed && !e.SuperPressed;
-
-            public VerticalScrollContainer()
-            {
-                Masking = false;
-
-                base.Content.Add(content = new Container { RelativeSizeAxes = Axes.X });
-            }
-
-            protected override void Update()
-            {
-                base.Update();
-                content.Height = FitToViewport ? DrawHeight : Math.Max(screen_height, DrawHeight);
-            }
+            if (skins.IsNotNull())
+                skins.SourceChanged -= updatePresentation;
         }
+
+        #region IResultsScreenV2
+
+        Bindable<ScreenFooterContent?> IResultsScreenV2.FooterContent => FooterContent;
+
+        ScoreInfo? IResultsScreenV2.PlayedScore => Score;
+
+        bool IResultsScreenV2.IsLocalPlay => IsLocalPlay;
+
+        bool IResultsScreenV2.ShowFlair => showFlair;
+
+        IBindable<ScoreInfo?> IResultsScreenV2.SelectedScore => SelectedScore;
+
+        IBindableList<ScoreInfo> IResultsScreenV2.Scores => scores;
+
+        IBindable<bool> IResultsScreenV2.AllowRetry => allowRetryBindable;
+
+        IBindable<bool> IResultsScreenV2.AllowWatchingReplay => allowWatchingReplayBindable;
+
+        IBindable<bool> IResultsScreenV2.IsPersonalBest => IsPersonalBest;
+
+        IBindable<ScoreInfo?> IResultsScreenV2.ComparisonScore => ComparisonScore;
+
+        IBindable<bool> IResultsScreenV2.HasOnlineRanking => hasOnlineRankingBindable;
+
+        IBindable<ResultsV2OverlayMode> IResultsScreenV2.ActiveOverlay => activeOverlay;
+
+        event Action<ScoreInfo>? IResultsScreenV2.ScorePositionChanged
+        {
+            add => scorePositionChanged += value;
+            remove => scorePositionChanged -= value;
+        }
+
+        event Action? IResultsScreenV2.ScoresFetched
+        {
+            add => scoresFetched += value;
+            remove => scoresFetched -= value;
+        }
+
+        void IResultsScreenV2.SelectScore(ScoreInfo score) => SelectedScore.Value = score;
+
+        void IResultsScreenV2.RequestMoreScores(int direction) => fetchScores(direction);
+
+        void IResultsScreenV2.SetBackgroundDimmed(bool dimmed)
+        {
+            if (dimmed)
+                ApplyToBackground(b => b.FadeColour(OsuColour.Gray(0.4f), 400, Easing.OutQuint));
+            else
+                ApplyToBackground(b => b.FadeColour(OsuColour.Gray(0.5f), 250, Easing.OutQuint));
+        }
+
+        void IResultsScreenV2.Back()
+        {
+            if (!OnBackButton())
+                this.Exit();
+        }
+
+        void IResultsScreenV2.Retry()
+        {
+            if (AllowRetry)
+                restartPlayer();
+        }
+
+        void IResultsScreenV2.WatchReplay() => watchSelectedReplay();
+
+        void IResultsScreenV2.ToggleOverlay(ResultsV2OverlayMode mode)
+        {
+            // the layout's own online ranking, when it has one on the page, is scrolled to instead.
+            if (mode == ResultsV2OverlayMode.OnlineRanking && activeOverlay.Value != mode && skinnableView?.ScrollToOnlineRanking() == true)
+                return;
+
+            activeOverlay.Value = activeOverlay.Value == mode ? ResultsV2OverlayMode.None : mode;
+        }
+
+        bool IResultsScreenV2.ProgressAnimation() => skinnableView?.ProgressAnimation() ?? true;
+
+        #endregion
     }
 }

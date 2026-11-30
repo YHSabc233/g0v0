@@ -192,7 +192,6 @@ namespace osu.Game.Screens.RankingV2.Extended
 
             cancellationTokenSource?.Cancel();
             cancellationTokenSource = new CancellationTokenSource();
-
             // captured up-front: the field is replaced on the next state change, and lookups which are already running have to keep the token they started with.
             var cancellationToken = cancellationTokenSource.Token;
 
@@ -247,6 +246,7 @@ namespace osu.Game.Screens.RankingV2.Extended
                                                      })
                                                      .ToArray();
 
+
                 Schedule(() =>
                 {
                     if (cancellationToken.IsCancellationRequested)
@@ -267,7 +267,7 @@ namespace osu.Game.Screens.RankingV2.Extended
 
                     ScheduleAfterChildren(() =>
                     {
-                        float statisticWidth = Math.Max(65, statisticsFlow.Max(s => s.LabelWidth));
+                        float statisticWidth = Math.Max(65, statisticsFlow.Select(s => s.LabelWidth).DefaultIfEmpty(0).Max());
 
                         foreach (var statistic in statisticsFlow)
                             statistic.Width = statisticWidth;

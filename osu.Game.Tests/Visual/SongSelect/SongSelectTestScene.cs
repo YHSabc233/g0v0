@@ -96,6 +96,9 @@ namespace osu.Game.Tests.Visual.SongSelect
             return dependencies;
         }
 
+        [Resolved]
+        private SkinManager skins { get; set; } = null!;
+
         [BackgroundDependencyLoader]
         private void load()
         {
@@ -105,7 +108,7 @@ namespace osu.Game.Tests.Visual.SongSelect
         protected override void LoadComplete()
         {
             base.LoadComplete();
-            toolbar.TrackScreenVisibility(Stack, Config);
+            toolbar.TrackScreenVisibility(Stack, Config, skins);
         }
 
         protected override void Update()

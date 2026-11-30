@@ -62,6 +62,39 @@ namespace osu.Game.Screens
 
         IBindable<ScreenFooterContent> IOsuScreen.FooterContent => FooterContent;
 
+        [CanBeNull]
+        private ScreenFooterContent pendingFooterContent;
+
+        /// <summary>
+        /// Sets <see cref="FooterContent"/>, or, while a component still holds a lease on it, applies the content once that lease is returned.
+        /// A leasing component (such as a skinnable results footer) only returns its lease when it is disposed, which happens
+        /// some time after it is removed, so a screen switching away from it cannot set its own footer straight away.
+        /// </summary>
+        protected void SetFooterContent(ScreenFooterContent content)
+        {
+            if (FooterContent.Disabled)
+            {
+                pendingFooterContent = content;
+                return;
+            }
+
+            pendingFooterContent = null;
+            FooterContent.Value = content;
+        }
+
+        private void onFooterContentDisabledChanged(bool disabled)
+        {
+            // The lease is returned from disposal, which may run off the update thread.
+            if (!disabled)
+            {
+                Schedule(() =>
+                {
+                    if (pendingFooterContent != null)
+                        SetFooterContent(pendingFooterContent);
+                });
+            }
+        }
+
         public virtual bool CursorVisible => true;
 
         protected new OsuGameBase Game => base.Game as OsuGameBase;
@@ -163,6 +196,7 @@ namespace osu.Game.Screens
 
             OverlayActivationMode = new Bindable<OverlayActivation>(InitialOverlayActivationMode);
             FooterContent = new Bindable<ScreenFooterContent>(ScreenFooterContent.Legacy(showBackButton: AllowUserExit));
+            FooterContent.DisabledChanged += onFooterContentDisabledChanged;
         }
 
         [BackgroundDependencyLoader(true)]

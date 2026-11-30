@@ -23,7 +23,10 @@ using osu.Framework.Input.Events;
 using osu.Framework.Screens;
 using osu.Game.Rulesets;
 using osu.Game.Screens;
+using osu.Game.Screens.Ranking;
+using osu.Game.Screens.RankingV2;
 using osu.Game.Screens.Select;
+using osu.Game.Skinning;
 using osu.Framework.Input.Bindings;
 using osu.Game.Graphics.Containers;
 using osu.Game.Input.Bindings;
@@ -628,8 +631,19 @@ namespace osu.Game.Overlays.Toolbar
             }
         }
 
-        internal void TrackScreenVisibility(OsuScreenStack stack, OsuConfigManager config)
+        private SkinManager skinManager;
+
+        internal void TrackScreenVisibility(OsuScreenStack stack, OsuConfigManager config, SkinManager skins)
         {
+            skinManager = skins;
+
+            // skin changes arrive on the update thread.)
+            skins.SourceChanged += () =>
+            {
+                if (stack.CurrentScreen is ResultsScreen)
+                    updateScreenVisibility(stack.CurrentScreen);
+            };
+
             config.BindWith(OsuSetting.LegacyFooterUseSkin, legacySongSelectEnabled);
             legacySongSelectEnabled.BindValueChanged(_ =>
             {
@@ -646,7 +660,9 @@ namespace osu.Game.Overlays.Toolbar
         {
             // ScreenPushed may precede dependency loading. Do not infer presentation from child drawables
             // which do not exist yet: doing so briefly shows the toolbar while the loader is loading.
-            suppressedByScreen = screen is SongSelect && legacySongSelectEnabled.Value;
+            bool legacyResults = screen is ResultsScreen { UsesSkinLayout: true }
+                                 && skinManager?.GetResultsPresentation() == ResultsPresentation.Legacy;
+            suppressedByScreen = screen is SongSelect && legacySongSelectEnabled.Value || legacyResults;
 
             if (screen is not IOsuScreen osuScreen)
                 return;
@@ -655,6 +671,12 @@ namespace osu.Game.Overlays.Toolbar
                 Hide();
             else
                 Show();
+
+            if (legacyResults)
+            {
+                this.FinishTransforms(true);
+                Alpha = 0;
+            }
         }
 
         protected override void UpdateState(ValueChangedEvent<Visibility> state)

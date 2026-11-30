@@ -15,6 +15,7 @@ using osu.Game.Graphics;
 using osu.Game.IO;
 using osu.Game.Screens.Play.HUD;
 using osu.Game.Screens.Play.HUD.HitErrorMeters;
+using osu.Game.Screens.RankingV2;
 using osu.Game.Skinning.Triangles;
 using osuTK;
 using osuTK.Graphics;
@@ -194,6 +195,13 @@ namespace osu.Game.Skinning
                             };
 
                             return skinnableTargetWrapper;
+
+                        // the carousel of score panels with their statistics.
+                        case GlobalSkinnableContainers.Results:
+                            return new DefaultSkinComponentsContainer(_ => { })
+                            {
+                                new DefaultResultsDisplay(),
+                            };
                     }
 
                     return null;

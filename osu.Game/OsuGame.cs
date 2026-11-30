@@ -83,6 +83,7 @@ using osu.Game.Screens.OnlinePlay.Playlists;
 using osu.Game.Screens.Play;
 using osu.Game.Screens.Play.Leaderboards;
 using osu.Game.Screens.Ranking;
+using osu.Game.Screens.RankingV2;
 using osu.Game.Screens.Select;
 using osu.Game.Seasonal;
 using osu.Game.Skinning;
@@ -1011,7 +1012,9 @@ namespace osu.Game
                         break;
 
                     case ScorePresentType.Results:
-                        screen.Push(new SoloResultsScreen(databasedScore.ScoreInfo));
+                        // opened from a leaderboard or an import rather than from a just-played attempt,
+                        // so keep the default layout instead of following the skin's.
+                        screen.Push(new SoloResultsScreen(databasedScore.ScoreInfo, useSkinLayout: false));
                         break;
                 }
             }, validScreens: validScreens);
@@ -1325,6 +1328,8 @@ namespace osu.Game
             Dependencies.Cache(screenFrontLayer);
             screenFrontLayer.HoldLogoBelow.BindValueChanged(_ => updateLogoDepth());
 
+            // the skin decides whether the results screen is.
+            SkinManager.SourceChanged += () => Scheduler.AddOnce(updateLegacySongSelectAspectRatio);
             LocalConfig.BindWith(OsuSetting.LegacyGameplayScreens, legacyGameplayScreensEnabled);
             legacyGameplayScreensEnabled.BindValueChanged(_ => updateLegacySongSelectAspectRatio());
             LocalConfig.BindWith(OsuSetting.LegacyFooterUseSkin, legacySongSelectEnabled);
@@ -1381,7 +1386,7 @@ namespace osu.Game
                 },
             }, toolbar =>
             {
-                Toolbar.TrackScreenVisibility(ScreenStack, LocalConfig);
+                Toolbar.TrackScreenVisibility(ScreenStack, LocalConfig, SkinManager);
 
                 // the toolbar's icon buttons need both a full-screen context menu container and a full-screen popover
                 // container to be present as ancestors, as both need to know the available space around their target.
@@ -2008,7 +2013,7 @@ namespace osu.Game
         {
             base.UpdateAfterChildren();
 
-            Toolbar?.UseV2ResultsStyle.Value = ScreenStack.CurrentScreen is ResultsScreen { IsV2Overview: true };
+            Toolbar?.UseV2ResultsStyle.Value = ScreenStack.CurrentScreen is ResultsScreen v2Results && v2Results.Presentation.Value == ResultsPresentation.V2;
 
             ScreenOffsetContainer.Padding = new MarginPadding { Top = toolbarOffset };
             overlayOffsetContainer.Padding = new MarginPadding { Top = toolbarOffset };
@@ -2115,10 +2120,11 @@ namespace osu.Game
         {
             LegacySongSelectAspectRatio setting = LegacySongSelectAspectRatio.FollowWindow;
 
-            // One skin canvas across selection, loading and gameplay.
+            // One skin canvas across selection, loading, gameplay and legacy results.
             switch (ScreenStack.CurrentScreen)
             {
                 case SongSelect when legacySongSelectEnabled.Value:
+                case ResultsScreen { UsesSkinLayout: true } when SkinManager.GetResultsPresentation() == ResultsPresentation.Legacy:
                     setting = legacySongSelectAspectRatio.Value;
                     break;
 
