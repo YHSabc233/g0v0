@@ -834,13 +834,23 @@ namespace osu.Game.Tests.Visual.Ranking
 
         private static readonly UserStatistics statistics_before = new UserStatistics
         {
-            GlobalRank = 12345, Accuracy = 97.12, MaxCombo = 1500, RankedScore = 1_234_567_890, TotalScore = 4_567_890_123, PP = 4321,
+            GlobalRank = 12345,
+            Accuracy = 97.12,
+            MaxCombo = 1500,
+            RankedScore = 1_234_567_890,
+            TotalScore = 4_567_890_123,
+            PP = 4321,
             Level = new UserStatistics.LevelInfo { Current = 100, Progress = 40 },
         };
 
         private static readonly UserStatistics statistics_after = new UserStatistics
         {
-            GlobalRank = 12301, Accuracy = 97.15, MaxCombo = 1500, RankedScore = 1_235_001_234, TotalScore = 4_568_174_660, PP = 4330,
+            GlobalRank = 12301,
+            Accuracy = 97.15,
+            MaxCombo = 1500,
+            RankedScore = 1_235_001_234,
+            TotalScore = 4_568_174_660,
+            PP = 4330,
             Level = new UserStatistics.LevelInfo { Current = 100, Progress = 42 },
         };
 

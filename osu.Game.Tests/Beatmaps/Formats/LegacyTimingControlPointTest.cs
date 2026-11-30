@@ -380,8 +380,8 @@ namespace osu.Game.Tests.Beatmaps.Formats
         [TestCase(-50)]
         public void TestEditorUndoPatcherRestoresRawTiming(double rawBeatLength)
         {
-            var original = source(rawBeatLength);
-            var edited = source(500);
+            string original = source(rawBeatLength);
+            string edited = source(500);
             using var editor = new EditorBeatmap(new TestWorkingBeatmap(decodeText(original)).GetPlayableBeatmap(new OsuRuleset().RulesetInfo));
             var patcher = new LegacyEditorBeatmapPatcher(editor);
             patcher.Patch(Encoding.UTF8.GetBytes(original), Encoding.UTF8.GetBytes(edited));
