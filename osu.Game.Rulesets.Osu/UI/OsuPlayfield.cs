@@ -1,5 +1,5 @@
-// Copyright (c) ppy Pty Ltd <contact@ppy.sh>. Licensed under the MIT Licence.
-// See the LICENCE-OSU file in the repository root for full licence text.
+// Copyright (c) ppy Pty Ltd <contact@ppy.sh> & GooGuTeam. Licensed under the MIT Licence.
+// See the LICENCE & LICENCE-OSU file in the repository root for full licence text.
 
 using System;
 using System.Diagnostics;
@@ -23,6 +23,7 @@ using osu.Game.Rulesets.Osu.Objects.Drawables.Connections;
 using osu.Game.Rulesets.Osu.UI.Cursor;
 using osu.Game.Rulesets.Scoring;
 using osu.Game.Rulesets.UI;
+using osu.Game.Screens.Edit;
 using osuTK;
 
 namespace osu.Game.Rulesets.Osu.UI
@@ -34,7 +35,12 @@ namespace osu.Game.Rulesets.Osu.UI
         private readonly PlayfieldBorder playfieldBorder;
         private readonly ProxyContainer approachCircles;
         private readonly ProxyContainer spinnerProxies;
+        [Cached]
+        public OsuVisualOrdering VisualOrdering { get; } = new OsuVisualOrdering();
         private readonly JudgementContainer<DrawableOsuJudgement> judgementLayer;
+
+        [Resolved(CanBeNull = true)]
+        private EditorBeatmap? editorBeatmap { get; set; }
 
         private readonly JudgementPooler<DrawableOsuJudgement> judgementPooler;
 
@@ -70,6 +76,7 @@ namespace osu.Game.Rulesets.Osu.UI
                 FollowPoints = new FollowPointRenderer { RelativeSizeAxes = Axes.Both },
                 judgementLayer = new JudgementContainer<DrawableOsuJudgement> { RelativeSizeAxes = Axes.Both },
                 HitObjectContainer,
+                VisualOrdering,
                 judgementAboveHitObjectLayer = new Container { RelativeSizeAxes = Axes.Both },
                 approachCircles = new ProxyContainer { RelativeSizeAxes = Axes.Both },
             };
@@ -114,7 +121,7 @@ namespace osu.Game.Rulesets.Osu.UI
 
         private void onDrawableHitObjectLoaded(Drawable drawable)
         {
-            // note: `Slider`'s `ProxiedLayer` is added when its nested `DrawableHitCircle` is loaded.
+            // note: Slider's ProxiedLayer is added when its nested DrawableHitCircle is loaded.
             switch (drawable)
             {
                 case DrawableSpinner:
@@ -122,7 +129,22 @@ namespace osu.Game.Rulesets.Osu.UI
                     break;
 
                 case DrawableHitCircle hitCircle:
-                    approachCircles.Add(hitCircle.ProxiedLayer.CreateProxy());
+                    if (hitCircle is not DrawableSliderHead)
+                        VisualOrdering.Register(hitCircle, hitCircle, OsuVisualKind.Object);
+
+                    var acProxy = hitCircle.ProxiedLayer.CreateProxy();
+                    VisualOrdering.Register(
+                        hitCircle.ProxiedLayer,
+                        hitCircle,
+                        OsuVisualKind.Approach,
+                        existingProxy: acProxy,
+                        addFallback: approachCircles.Add,
+                        removeFallback: approachCircles.Remove,
+                        changeFallbackDepth: approachCircles.ChangeChildDepth);
+                    break;
+
+                case DrawableSlider slider:
+                    VisualOrdering.Register(slider, slider, OsuVisualKind.Object);
                     break;
             }
         }
@@ -137,7 +159,7 @@ namespace osu.Game.Rulesets.Osu.UI
         {
             config?.BindWith(OsuRulesetSetting.PlayfieldBorderStyle, playfieldBorder.PlayfieldBorderStyle);
 
-            var osuBeatmap = (OsuBeatmap?)beatmap;
+            var osuBeatmap = beatmap as OsuBeatmap;
 
             RegisterPool<HitCircle, DrawableHitCircle>(20, 100);
 
@@ -173,24 +195,53 @@ namespace osu.Game.Rulesets.Osu.UI
             borderContainer.Padding = new MarginPadding(OsuHitObject.OBJECT_RADIUS * -LegacyRulesetExtensions.CalculateScaleFromCircleSize(beatmap.Difficulty.CircleSize, true));
         }
 
+        protected override void LoadComplete()
+        {
+            base.LoadComplete();
+
+            if (editorBeatmap != null)
+            {
+                editorBeatmap.HitObjectUpdated += onHitObjectUpdated;
+                editorBeatmap.BeatmapReprocessed += scheduleRefreshBeatmap;
+            }
+        }
+
         protected override HitObjectLifetimeEntry CreateLifetimeEntry(HitObject hitObject) => new OsuHitObjectLifetimeEntry(hitObject);
 
         protected override void OnHitObjectAdded(HitObject hitObject)
         {
             base.OnHitObjectAdded(hitObject);
             FollowPoints.AddFollowPoints((OsuHitObject)hitObject);
+            scheduleRefreshBeatmap();
         }
 
         protected override void OnHitObjectRemoved(HitObject hitObject)
         {
             base.OnHitObjectRemoved(hitObject);
             FollowPoints.RemoveFollowPoints((OsuHitObject)hitObject);
+            scheduleRefreshBeatmap();
+        }
+
+        private void onHitObjectUpdated(HitObject _) => scheduleRefreshBeatmap();
+
+        private void scheduleRefreshBeatmap() => Scheduler.AddOnce(VisualOrdering.RefreshBeatmap);
+
+        protected override void Dispose(bool isDisposing)
+        {
+            if (editorBeatmap != null)
+            {
+                editorBeatmap.HitObjectUpdated -= onHitObjectUpdated;
+                editorBeatmap.BeatmapReprocessed -= scheduleRefreshBeatmap;
+            }
+
+            base.Dispose(isDisposing);
         }
 
         private void onNewResult(DrawableHitObject judgedObject, JudgementResult result)
         {
             // Hitobjects that block future hits should miss previous hitobjects if they're hit out-of-order.
-            hitPolicy.HandleHit(judgedObject);
+            if (judgedObject is not DrawableHitCircle { JudgedByLegacyHoldEnd: true })
+                hitPolicy.HandleHit(judgedObject);
 
             if (!judgedObject.DisplayResult || !DisplayJudgements.Value)
                 return;
@@ -235,6 +286,8 @@ namespace osu.Game.Rulesets.Osu.UI
         private partial class ProxyContainer : LifetimeManagementContainer
         {
             public void Add(Drawable proxy) => AddInternal(proxy);
+            public void Remove(Drawable proxy) => RemoveInternal(proxy, false);
+            public void ChangeChildDepth(Drawable proxy, float newDepth) => ChangeInternalChildDepth(proxy, newDepth);
         }
 
         private class OsuHitObjectLifetimeEntry : HitObjectLifetimeEntry
@@ -242,11 +295,25 @@ namespace osu.Game.Rulesets.Osu.UI
             public OsuHitObjectLifetimeEntry(HitObject hitObject)
                 : base(hitObject)
             {
+                double endTime = HitObject.GetEndTime();
+
+                if (HitObject is HitCircle { LegacyHoldEndTime: double holdEndTime } && double.IsFinite(holdEndTime))
+                {
+                    int autoJudgeTime = unchecked(HitCircle.TruncateLegacyTime(holdEndTime) + (int)Math.Truncate(HitObject.HitWindows.WindowFor(HitResult.Meh)));
+                    endTime = Math.Max(endTime, autoJudgeTime);
+                }
+
                 // Prevent past objects in idles states from remaining alive as their end times are skipped in non-frame-stable contexts.
-                LifetimeEnd = HitObject.GetEndTime() + HitObject.HitWindows.WindowFor(HitResult.Miss);
+                LifetimeEnd = endTime + HitObject.HitWindows.WindowFor(HitResult.Miss);
+
+                if (HitObject is Spinner { Duration: <= 0 })
+                {
+                    LifetimeStart = HitObject.StartTime;
+                    LifetimeEnd = HitObject.StartTime;
+                }
             }
 
-            protected override double InitialLifetimeOffset => ((OsuHitObject)HitObject).TimePreempt;
+            protected override double InitialLifetimeOffset => (HitObject is Spinner { Duration: <= 0 }) ? 0 : ((OsuHitObject)HitObject).TimePreempt;
         }
     }
 }

@@ -60,9 +60,109 @@ namespace osu.Game.Rulesets.Osu.Skinning.Default
             return base.OnMouseMove(e);
         }
 
+        /// <summary>
+        /// Whether Spun Out drives a Classic spinner at fixed velocity instead of calling <see cref="AddRotation"/>.
+        /// </summary>
+        public bool LegacySpunOut { get; set; }
+
+        private LegacySpinnerRotation? legacyRotation;
+        private LegacySpinnerRotation.InputSample? legacySample;
+        private float legacyRotationOrigin;
+        private double lastRotationTime = double.NegativeInfinity;
+
         protected override void Update()
         {
             base.Update();
+
+            if (drawableSpinner.HitObject?.ClassicSpinnerBehaviour == true)
+                updateLegacyRotation();
+            else
+                updateRotation();
+
+            IsSpinning.Value = IsSpinnableTime && Math.Abs(currentRotation - Rotation) > 10f;
+            Rotation = (float)Interpolation.Damp(Rotation, currentRotation, 0.99, Math.Abs(Time.Elapsed));
+        }
+
+        internal void ProcessLegacyRotation(double? targetTime = null) => updateLegacyRotation(targetTime);
+
+        private void updateLegacyRotation(double? targetTime = null)
+        {
+            var spinner = drawableSpinner.HitObject;
+
+            if (legacyRotation == null)
+            {
+                legacyRotation = drawableSpinner.Result.LegacyRotation ??= new LegacySpinnerRotation(spinner.StartTime, spinner.EndTime);
+                legacyRotationOrigin = Rotation - (float)double.RadiansToDegrees(legacyRotation.VisualRotation);
+            }
+
+            double time = targetTime ?? Time.Current;
+            bool isPaused = gameplayClock?.IsPaused.Value == true;
+            bool spunOut = LegacySpunOut || drawableSpinner.SpunOut;
+            LegacySpinnerRotation.InputSample? currentSample = mousePosition.HasValue || spunOut
+                ? new LegacySpinnerRotation.InputSample(legacyAngle(mousePosition), (Tracking && !isPaused) || spunOut, spunOut)
+                : null;
+
+            if (time < legacyRotation.LastProcessedTime)
+            {
+                int removed = legacyRotation.RewindTo(time);
+                if (removed > 0)
+                    drawableSpinner.Result.History.ReportDelta(time, -180f * removed);
+            }
+            else
+            {
+                double rate = gameplayClock?.GetTrueGameplayRate() ?? (Precision.AlmostEquals(Clock.Rate, 0) ? 1 : Clock.Rate);
+                LegacySpinnerRotation.InputSample? sampleForAdvance = legacySample == null || spunOut ? currentSample : legacySample;
+
+                // Each scorable frame uses the sample taken by the previous update, the latest one at or before that frame.
+                legacyRotation.Advance(time, rate, sampleForAdvance, frameTime => drawableSpinner.Result.History.ReportDelta(frameTime, 180));
+            }
+
+            legacySample = currentSample;
+
+            currentRotation = legacyRotationOrigin + (float)double.RadiansToDegrees(legacyRotation.VisualRotation);
+        }
+
+        private double legacyAngle(Vector2? position)
+        {
+            if (position is not Vector2 pos)
+                return 0;
+
+            return Math.Atan2(pos.Y - DrawSize.Y / 2, pos.X - DrawSize.X / 2);
+        }
+
+        private void updateRotation()
+        {
+            var spinner = drawableSpinner.HitObject;
+            var history = drawableSpinner.Result.History;
+            double time = Time.Current;
+            // Modern spinners keep upstream's best-effort behaviour and rely on the rewind handling in ReportDelta.
+            bool rewinding = spinner.LegacySpinnerScoring
+                             && (gameplayClock?.IsRewinding == true || time < lastRotationTime || time < history.LastReportTime);
+
+            if (rewinding)
+            {
+                float previousAccumulated = history.TotalAccumulatedRotation;
+                history.RewindTo(time);
+                currentRotation += history.TotalAccumulatedRotation - previousAccumulated;
+
+                if (time <= spinner.StartTime)
+                {
+                    currentRotation = 0;
+                    rotationTransferred = false;
+                    lastAngle = null;
+                }
+                else if (mousePosition is Vector2 rewindPos)
+                {
+                    lastAngle = -float.RadiansToDegrees(MathF.Atan2(rewindPos.X - DrawSize.X / 2, rewindPos.Y - DrawSize.Y / 2));
+                }
+                else
+                {
+                    lastAngle = null;
+                }
+
+                lastRotationTime = time;
+                return;
+            }
 
             if (mousePosition is Vector2 pos)
             {
@@ -78,13 +178,12 @@ namespace osu.Game.Rulesets.Osu.Skinning.Default
 
                 // Stable initializes the angle on the first input at or after the spinner's start.
                 // The cursor approach during fade-in must not contribute a scoring delta.
-                lastAngle = drawableSpinner.HitObject.LegacySpinnerScoring && Time.Current < drawableSpinner.HitObject.StartTime
+                lastAngle = spinner.LegacySpinnerScoring && time < spinner.StartTime
                     ? null
                     : thisAngle;
             }
 
-            IsSpinning.Value = IsSpinnableTime && Math.Abs(currentRotation - Rotation) > 10f;
-            Rotation = (float)Interpolation.Damp(Rotation, currentRotation, 0.99, Math.Abs(Time.Elapsed));
+            lastRotationTime = time;
         }
 
         /// <summary>
@@ -120,9 +219,17 @@ namespace osu.Game.Rulesets.Osu.Skinning.Default
             IsSpinning.Value = false;
             mousePosition = null;
             lastAngle = null;
-            currentRotation = 0;
-            Rotation = 0;
-            rotationTransferred = false;
+
+            float existingRotation = drawableSpinner.Result?.History.TotalAccumulatedRotation ?? 0;
+            currentRotation = existingRotation;
+            Rotation = existingRotation;
+            rotationTransferred = existingRotation != 0;
+
+            LegacySpunOut = drawableSpinner.SpunOut && drawableSpinner.HitObject?.ClassicSpinnerBehaviour == true;
+            legacyRotation = null;
+            legacySample = null;
+            legacyRotationOrigin = 0;
+            lastRotationTime = double.NegativeInfinity;
         }
 
         protected override void Dispose(bool isDisposing)

@@ -1,5 +1,5 @@
-// Copyright (c) ppy Pty Ltd <contact@ppy.sh>. Licensed under the MIT Licence.
-// See the LICENCE-OSU file in the repository root for full licence text.
+// Copyright (c) ppy Pty Ltd <contact@ppy.sh> & GooGuTeam. Licensed under the MIT Licence.
+// See the LICENCE & LICENCE-OSU file in the repository root for full licence text.
 
 #nullable disable
 
@@ -93,12 +93,13 @@ namespace osu.Game.Rulesets.Osu.Skinning
         {
             InternalChild = path = CreateSliderPath().With(p =>
             {
-                p.Position = path?.Position ?? Vector2.Zero;
+                p.Position = Vector2.Zero;
                 p.PathRadius = path?.PathRadius ?? 10;
                 p.AccentColour = path?.AccentColour ?? Color4.White;
                 p.BorderColour = path?.BorderColour ?? Color4.White;
                 p.BorderSize = path?.BorderSize ?? 1;
                 p.Vertices = path?.Vertices ?? Array.Empty<Vector2>();
+                p.DrawRange = path?.DrawRange;
             });
         }
 

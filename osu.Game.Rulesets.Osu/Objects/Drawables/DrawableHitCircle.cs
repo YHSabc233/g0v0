@@ -1,5 +1,5 @@
-﻿// Copyright (c) ppy Pty Ltd <contact@ppy.sh>. Licensed under the MIT Licence.
-// See the LICENCE-OSU file in the repository root for full licence text.
+// Copyright (c) ppy Pty Ltd <contact@ppy.sh> & GooGuTeam. Licensed under the MIT Licence.
+// See the LICENCE & LICENCE-OSU file in the repository root for full licence text.
 
 using System;
 using System.Collections.Generic;
@@ -52,12 +52,29 @@ namespace osu.Game.Rulesets.Osu.Objects.Drawables
         {
         }
 
+        private readonly Bindable<bool> hiddenHitFeedback = new Bindable<bool>();
+
         private readonly Bindable<bool> hitAnimations = new Bindable<bool>(true);
+
+        [Resolved(CanBeNull = true)]
+        private OsuVisualOrdering? visualOrdering { get; set; }
+
+        protected override void LoadComplete()
+        {
+            base.LoadComplete();
+
+            hiddenHitFeedback.BindValueChanged(_ => refreshHitFeedback());
+            hitAnimations.BindValueChanged(_ => refreshHitFeedback());
+
+            if (visualOrdering != null)
+                visualOrdering.Register(CirclePiece, this, OsuVisualKind.CircleGroup, () => shakeContainer, localDepth: 1);
+        }
 
         [BackgroundDependencyLoader]
         private void load(OsuRulesetConfigManager? osuConfig)
         {
             osuConfig?.BindWith(OsuRulesetSetting.HitAnimations, hitAnimations);
+            osuConfig?.BindWith(OsuRulesetSetting.HiddenHitFeedback, hiddenHitFeedback);
 
             Origin = Anchor.Centre;
 
@@ -134,12 +151,54 @@ namespace osu.Game.Rulesets.Osu.Objects.Drawables
 
         public override void Shake() => shakeContainer.Shake();
 
+        /// <summary>
+        /// Whether the current result came from a legacy hold's end time rather than from input or expiry.
+        /// </summary>
+        public bool JudgedByLegacyHoldEnd { get; private set; }
+
+        protected override void OnApply()
+        {
+            base.OnApply();
+
+            JudgedByLegacyHoldEnd = false;
+        }
+
+        protected override void OnFree()
+        {
+            base.OnFree();
+
+            JudgedByLegacyHoldEnd = false;
+        }
+
         protected override void CheckForResult(bool userTriggered, double timeOffset)
         {
             Debug.Assert(HitObject.HitWindows != null);
 
+            JudgedByLegacyHoldEnd = false;
+
             if (!userTriggered)
             {
+                if (HitObject is HitCircle { LegacyHoldEndTime: double holdEndTime } && double.IsFinite(holdEndTime))
+                {
+                    if (!legacyHoldHasEnded(holdEndTime))
+                        return;
+
+                    int window = (int)Math.Truncate(HitObject.HitWindows.WindowFor(HitResult.Meh));
+
+                    HitResult holdResult = Math.Abs(timeOffset) > window ? HitResult.None : ResultFor(timeOffset);
+
+                    JudgedByLegacyHoldEnd = true;
+                    ApplyResult<(HitResult result, Vector2? position)>((r, state) =>
+                    {
+                        var circleResult = (OsuHitCircleJudgementResult)r;
+
+                        circleResult.Type = state.result == HitResult.None ? r.Judgement.MinResult : state.result;
+                        circleResult.CursorPositionAtHit = state.position;
+                    }, (holdResult, computeHitPosition()));
+
+                    return;
+                }
+
                 if (!HitObject.HitWindows.CanBeHit(timeOffset))
                 {
                     ApplyResult((r, position) =>
@@ -160,6 +219,10 @@ namespace osu.Game.Rulesets.Osu.Objects.Drawables
             if (clickAction == ClickAction.Shake)
                 Shake();
 
+            // Player.cs only hits Normal or Slider objects; HitCircleHold ignores direct hit clicks.
+            if (HitObject is HitCircle { LegacyHoldEndTime: not null })
+                return;
+
             if (result == HitResult.None || clickAction != ClickAction.Hit)
                 return;
 
@@ -170,6 +233,27 @@ namespace osu.Game.Rulesets.Osu.Objects.Drawables
                 circleResult.Type = state.result;
                 circleResult.CursorPositionAtHit = state.position;
             }, (result, computeHitPosition()));
+        }
+
+        private bool legacyHoldHasEnded(double endTime)
+        {
+            int end = HitCircle.TruncateLegacyTime(endTime);
+            int window = (int)Math.Truncate(HitObject.HitWindows.WindowFor(HitResult.Meh));
+
+            return unchecked(end + window) < Time.Current;
+        }
+
+        public override void PlaySamples()
+        {
+            if (HitObject is HitCircle { LegacyHoldEndTime: double endTime } && double.IsFinite(endTime))
+            {
+                int legacyEnd = HitCircle.TruncateLegacyTime(endTime);
+
+                if (Math.Abs(Time.Current - legacyEnd) < Math.Abs(Time.Current - HitObject.StartTime))
+                    return;
+            }
+
+            base.PlaySamples();
         }
 
         private Vector2? computeHitPosition()
@@ -191,6 +275,7 @@ namespace osu.Game.Rulesets.Osu.Objects.Drawables
         {
             base.UpdateInitialTransforms();
 
+            scaleContainer.FadeIn();
             CirclePiece.FadeInFromZero(HitObject.TimeFadeIn);
 
             ApproachCircle.FadeTo(0.9f, Math.Min(HitObject.TimeFadeIn * 2, HitObject.TimePreempt));
@@ -210,8 +295,29 @@ namespace osu.Game.Rulesets.Osu.Objects.Drawables
         {
             Debug.Assert(HitObject.HitWindows != null);
 
+            double lifetimeDelay = 800;
+
+            if (HitObject is HitCircle { LegacyHoldEndTime: double holdEndTime } && double.IsFinite(holdEndTime))
+            {
+                if (state != ArmedState.Hit)
+                {
+                    using (BeginAbsoluteSequence(StateUpdateTime))
+                    {
+                        double okWindow = HitObject.HitWindows.WindowFor(HitResult.Ok);
+                        double lateMissFadeTime = HitObject.HitWindows.WindowFor(HitResult.Meh) - okWindow;
+                        scaleContainer.Delay(okWindow).FadeOut(lateMissFadeTime);
+                    }
+                }
+
+                if (state == ArmedState.Idle)
+                {
+                    int autoJudgeTime = unchecked(HitCircle.TruncateLegacyTime(holdEndTime) + (int)Math.Truncate(HitObject.HitWindows.WindowFor(HitResult.Meh)));
+                    lifetimeDelay = Math.Max(lifetimeDelay, autoJudgeTime - HitStateUpdateTime + 800);
+                }
+            }
+
             // todo: temporary / arbitrary, used for lifetime optimisation.
-            this.Delay(800).FadeOut();
+            this.Delay(lifetimeDelay).FadeOut();
 
             switch (state)
             {
@@ -223,6 +329,7 @@ namespace osu.Game.Rulesets.Osu.Objects.Drawables
                     break;
 
                 case ArmedState.Idle:
+                    JudgedByLegacyHoldEnd = false;
                     HitArea.Reset();
                     break;
 
@@ -232,6 +339,27 @@ namespace osu.Game.Rulesets.Osu.Objects.Drawables
             }
 
             Expire();
+        }
+
+        private void refreshHitFeedback()
+        {
+            // Rebuild immediately on the settings update thread, including the Hidden override and skin transforms.
+            if (Entry != null)
+                RefreshStateTransforms();
+        }
+
+        internal void ApplyHiddenHitFeedback()
+        {
+            if (!hiddenHitFeedback.Value || !hitAnimations.Value || State.Value != ArmedState.Hit)
+                return;
+
+            // Hidden can fade either this ancestor or CirclePiece (first-object visibility).
+            // Restore both at the actual hit time, leaving the skin's own hit animation and approach circle untouched.
+            using (BeginAbsoluteSequence(HitStateUpdateTime))
+            {
+                this.FadeIn();
+                CirclePiece.FadeIn();
+            }
         }
 
         public Drawable ProxiedLayer => ApproachCircle;

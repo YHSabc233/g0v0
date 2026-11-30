@@ -1,5 +1,5 @@
-// Copyright (c) ppy Pty Ltd <contact@ppy.sh>. Licensed under the MIT Licence.
-// See the LICENCE-OSU file in the repository root for full licence text.
+// Copyright (c) ppy Pty Ltd <contact@ppy.sh> & GooGuTeam. Licensed under the MIT Licence.
+// See the LICENCE & LICENCE-OSU file in the repository root for full licence text.
 
 using System;
 using System.Diagnostics;
@@ -13,6 +13,7 @@ using osu.Framework.Utils;
 using osu.Game.Rulesets.Objects.Drawables;
 using osu.Game.Rulesets.Osu.Objects;
 using osu.Game.Rulesets.Osu.Objects.Drawables;
+using osu.Game.Rulesets.Osu.UI;
 using osu.Game.Skinning;
 using osuTK;
 using osuTK.Graphics;
@@ -32,6 +33,9 @@ namespace osu.Game.Rulesets.Osu.Skinning.Legacy
         private Drawable arrow = null!;
 
         private bool shouldRotate;
+
+        [Resolved(CanBeNull = true)]
+        private OsuVisualOrdering? visualOrdering { get; set; }
 
         [BackgroundDependencyLoader]
         private void load(DrawableHitObject drawableObject, ISkinSource skinSource)
@@ -65,6 +69,13 @@ namespace osu.Game.Rulesets.Osu.Skinning.Legacy
             drawableRepeat.HitObjectApplied += onHitObjectApplied;
             onHitObjectApplied(drawableRepeat);
 
+            if (visualOrdering != null)
+            {
+                // This component already proxies itself out of the repeat's skinnable container.
+                // Proxying that container cannot draw the arrow, so order the existing proxy directly.
+                visualOrdering.Register(this, drawableRepeat, OsuVisualKind.Arrow, () => drawableRepeat.DrawableSlider?.OverlayElementContainer, existingProxy: proxy);
+            }
+
             accentColour = drawableRepeat.AccentColour.GetBoundCopy();
             accentColour.BindValueChanged(c =>
             {
@@ -74,10 +85,16 @@ namespace osu.Game.Rulesets.Osu.Skinning.Legacy
 
         private void onHitObjectApplied(DrawableHitObject drawableObject)
         {
-            Debug.Assert(proxy.Parent == null);
+            if (visualOrdering == null)
+            {
+                Debug.Assert(proxy.Parent == null);
 
-            // see logic in LegacySliderHeadHitCircle.
-            drawableRepeat.DrawableSlider.OverlayElementContainer.Add(proxy);
+                // see logic in LegacySliderHeadHitCircle.
+                drawableRepeat.DrawableSlider.OverlayElementContainer.Add(proxy);
+            }
+
+            arrow.Alpha = 1f;
+            arrow.Scale = Vector2.One;
         }
 
         protected override void Update()
@@ -86,8 +103,9 @@ namespace osu.Game.Rulesets.Osu.Skinning.Legacy
 
             if (Time.Current >= drawableRepeat.HitStateUpdateTime && drawableRepeat.State.Value == ArmedState.Hit)
             {
-                double animDuration = Math.Min(300, drawableRepeat.HitObject.SpanDuration);
-                arrow.Scale = new Vector2(Interpolation.ValueAt(Time.Current, 1, 1.4f, drawableRepeat.HitStateUpdateTime, drawableRepeat.HitStateUpdateTime + animDuration, Easing.Out));
+                double animDuration = Math.Max(0, Math.Min(300, drawableRepeat.HitObject.SpanDuration));
+                float progress = animDuration <= 0 ? 1f : Math.Clamp((float)((Time.Current - drawableRepeat.HitStateUpdateTime) / animDuration), 0f, 1f);
+                arrow.Scale = new Vector2(Interpolation.ValueAt(progress, 1f, 1.4f, 0f, 1f, Easing.Out));
             }
             else
             {
@@ -111,6 +129,8 @@ namespace osu.Game.Rulesets.Osu.Skinning.Legacy
 
         protected override void Dispose(bool isDisposing)
         {
+            visualOrdering?.Unregister(this);
+
             base.Dispose(isDisposing);
 
             if (drawableRepeat.IsNotNull())

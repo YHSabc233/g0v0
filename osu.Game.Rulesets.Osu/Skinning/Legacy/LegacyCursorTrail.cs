@@ -1,5 +1,5 @@
-// Copyright (c) ppy Pty Ltd <contact@ppy.sh>. Licensed under the MIT Licence.
-// See the LICENCE-OSU file in the repository root for full licence text.
+// Copyright (c) ppy Pty Ltd <contact@ppy.sh> & GooGuTeam. Licensed under the MIT Licence.
+// See the LICENCE & LICENCE-OSU file in the repository root for full licence text.
 
 using System;
 using osu.Framework.Allocation;
@@ -19,7 +19,7 @@ namespace osu.Game.Rulesets.Osu.Skinning.Legacy
         private const double disjoint_trail_time_separation = 1000 / 60.0;
 
         public bool DisjointTrail { get; private set; }
-        private double lastTrailTime;
+        private double lastTrailTime = double.NegativeInfinity;
 
         private IBindable<float> cursorSize = null!;
 
@@ -34,7 +34,7 @@ namespace osu.Game.Rulesets.Osu.Skinning.Legacy
         private void load(OsuConfigManager config, ISkinSource skinSource)
         {
             cursorSize = config.GetBindable<float>(OsuSetting.GameplayCursorSize).GetBoundCopy();
-            AllowPartRotation = skin.GetConfig<OsuSkinConfiguration, bool>(OsuSkinConfiguration.CursorTrailRotate)?.Value ?? true;
+            AllowPartRotation = skin.GetConfig<OsuSkinConfiguration, bool>(OsuSkinConfiguration.CursorTrailRotate)?.Value ?? false;
 
             Texture = skin.GetTexture("cursortrail");
 
@@ -67,6 +67,13 @@ namespace osu.Game.Rulesets.Osu.Skinning.Legacy
         protected override float IntervalMultiplier => 1 / Math.Max(cursorSize.Value, 1);
         protected override bool AvoidDrawingNearCursor => !DisjointTrail;
 
+        public override void ResetTime()
+        {
+            base.ResetTime();
+            currentPosition = null;
+            lastTrailTime = double.NegativeInfinity;
+        }
+
         protected override void Update()
         {
             base.Update();
@@ -74,7 +81,7 @@ namespace osu.Game.Rulesets.Osu.Skinning.Legacy
             if (!DisjointTrail || !currentPosition.HasValue)
                 return;
 
-            if (Time.Current - lastTrailTime >= disjoint_trail_time_separation)
+            if (Time.Current - lastTrailTime >= disjoint_trail_time_separation || Time.Current < lastTrailTime)
             {
                 lastTrailTime = Time.Current;
                 AddTrail(currentPosition.Value);
