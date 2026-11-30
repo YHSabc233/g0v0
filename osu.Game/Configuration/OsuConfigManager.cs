@@ -33,6 +33,16 @@ namespace osu.Game.Configuration
         public OsuConfigManager(Storage storage)
             : base(storage)
         {
+            // Merge the short-lived gameplay-only preference into the shared skin ratio.
+            // Preserve an explicit selection ratio when both were configured, and consume the old value once.
+            var previousGameplayRatio = Get<LegacySongSelectAspectRatio>(OsuSetting.GameplayAspectRatio);
+            if (previousGameplayRatio != LegacySongSelectAspectRatio.FollowWindow)
+            {
+                if (Get<LegacySongSelectAspectRatio>(OsuSetting.LegacySongSelectAspectRatio) == LegacySongSelectAspectRatio.FollowWindow)
+                    SetValue(OsuSetting.LegacySongSelectAspectRatio, previousGameplayRatio);
+
+                SetValue(OsuSetting.GameplayAspectRatio, LegacySongSelectAspectRatio.FollowWindow);
+            }
         }
 
         protected override void InitialiseDefaults()
@@ -77,7 +87,10 @@ namespace osu.Game.Configuration
             SetDefault(OsuSetting.LegacyStableResults, false);
             SetDefault(OsuSetting.LegacyFont, false);
             SetDefault(OsuSetting.LegacyOptions, false);
+            SetDefault(OsuSetting.LegacyModSelect, false);
             SetDefault(OsuSetting.LegacyGameplayScreens, false);
+            SetDefault(OsuSetting.GameplayAspectRatio, LegacySongSelectAspectRatio.FollowWindow);
+            SetDefault(OsuSetting.LegacySongSelectAspectRatio, LegacySongSelectAspectRatio.FollowWindow);
             SetDefault(OsuSetting.LegacyFpsCounter, false);
             SetDefault(OsuSetting.LegacyNotifications, false);
 
@@ -537,6 +550,9 @@ namespace osu.Game.Configuration
         LegacyFont,
         LegacyOptions,
         LegacyGameplayScreens,
+        LegacyModSelect,
+        GameplayAspectRatio,
+        LegacySongSelectAspectRatio,
         LegacyFpsCounter,
         LegacyNotifications,
 

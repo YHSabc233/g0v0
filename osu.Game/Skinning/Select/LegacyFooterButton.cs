@@ -1,5 +1,5 @@
-// Copyright (c) ppy Pty Ltd <contact@ppy.sh>. Licensed under the MIT Licence.
-// See the LICENCE-OSU file in the repository root for full licence text.
+// Copyright (c) ppy Pty Ltd <contact@ppy.sh> & GooGuTeam. Licensed under the MIT Licence.
+// See the LICENCE & LICENCE-OSU file in the repository root for full licence text.
 // Ported from ShikkesoraSIM/torii-osu, commit 8d7f1f25b737263dd140bbe59b0d51b999a7fc24.
 
 using System;
@@ -22,24 +22,26 @@ namespace osu.Game.Skinning.Select
         private SkinnableSound hoverSound = null!;
         private SkinnableSound clickSound = null!;
 
-        /// <summary>de donde salen las texturas del boton. null = el skin actual.</summary>
+        /// <summary>Where the button's textures come from. null = the current skin.</summary>
         public ISkin? TextureSource { get; init; }
 
+        public Action? RightClickAction { get; init; }
+
+        public Action? ShiftClickAction { get; init; }
+
         /// <summary>
-        /// cuando el glyph base de este boton es en realidad la decoracion skinnable-top gigante del skin
-        /// (tipico de selection-mode), no lo dibujamos como glyph del boton: clampeado al slot saldria una
-        /// mini version rara de toda la decoracion. la decoracion la dibuja aparte LegacyFooter.
+        /// When this button's base glyph is actually the skin's huge skinnable-top decoration
+        /// (typical of selection-mode), don't draw it as the button's glyph: clamped to the slot it would be an
+        /// odd miniature of the whole decoration. LegacyFooter draws the decoration separately.
         /// </summary>
         public bool SuppressBaseGlyph { get; init; }
 
-        // el slot del boton de stable. el hit area clickeable es COMO MINIMO esto, asi una textura que
-        // falta / es 0x0 nunca deja el boton sin click; y crece hasta cubrir el glyph de hover cuando el
-        // skin trae botones mas grandes (stable toma el input del sprite -over, o sea que su hit area
-        // tambien escala con la textura).
+        // texture never leaves the button unclickable; it grows to cover the hover glyph when the
+        // also scales with the texture).
         private const float slot_width = 74;
         private const float slot_height = 90;
 
-        // mas alla de esto la textura es arte de decoracion del footer, no un glyph de boton.
+        // Beyond this the texture is footer decoration art, not a button glyph.
         private const float max_glyph_dimension = 250;
 
         public LegacyFooterButton(string kind)
@@ -52,8 +54,8 @@ namespace osu.Game.Skinning.Select
         [BackgroundDependencyLoader]
         private void load(ISkinSource skin, SkinManager skins)
         {
-            // los botones pueden quedar de alturas distintas cuando el skin trae glyphs oversized;
-            // anclados abajo quedan alineados por la base dentro de la fila del footer.
+            // Buttons can end up different heights when the skin has oversized glyphs;
+            // anchored to the bottom they line up by their base within the footer row.
             Anchor = Anchor.BottomLeft;
             Origin = Anchor.BottomLeft;
 
@@ -62,28 +64,27 @@ namespace osu.Game.Skinning.Select
 
             Texture? texture(string name)
             {
-                var tex = source.GetTexture(name) ?? skins.DefaultClassicSkin.GetTexture(name);
+                var tex = source.GetStableTexture(name) ?? skins.DefaultClassicSkin.GetStableTexture(name);
 
-                // una textura tamaño-decoracion no sirve como glyph de boton (hay skins que meten
-                // el arte entero del footer en estos slots); caemos al glyph classic bundleado en
-                // vez de dibujarla gigante encima de todo.
+                // A decoration-sized texture is no use as a button glyph (some skins put
+                // the whole footer art in these slots); fall back to the bundled classic glyph
+                // instead of drawing it huge over everything.
                 if (tex != null && Math.Max(tex.DisplayWidth, tex.DisplayHeight) > max_glyph_dimension)
-                    tex = skins.DefaultClassicSkin.GetTexture(name);
+                    tex = skins.DefaultClassicSkin.GetStableTexture(name);
 
                 return tex;
             }
 
-            // las dos texturas: el glyph base (siempre visible) y el "-over" (glow aditivo de hover, como
-            // en stable). si el skin no trae el "-over" caemos al base asi igual hay feedback en hover.
+            // The two textures: the base glyph (always visible) and the "-over" (additive hover glow, as
             var baseTex = texture($"selection-{kind}");
             var overTex = texture($"selection-{kind}-over") ?? baseTex;
 
-            // si este boton lleva en realidad la decoracion gigante (ej: selection-mode usado como
-            // skinnable-top), no la dibujamos como glyph ni como hover: la dibuja aparte LegacyFooter.
+            // If this button actually carries the huge decoration (e.g. selection-mode used as
+            // draws that separately in the same place (selection-mode-over); without one we don't fall back to the decoration.
             if (SuppressBaseGlyph)
             {
+                overTex = overTex == baseTex ? null : overTex;
                 baseTex = null;
-                overTex = null;
             }
 
             var overSize = overTex != null ? new Vector2(overTex.DisplayWidth, overTex.DisplayHeight) : Vector2.Zero;
@@ -99,8 +100,7 @@ namespace osu.Game.Skinning.Select
                     BypassAutoSizeAxes = Axes.Both,
                     Size = sizeFor(baseTex),
                 },
-                // stable dibuja el -over EXACTAMENTE en la misma posicion que el base (mismo
-                // field/origin/position), solo fadeado por alpha en hover. nada de nudges.
+                // field / origin / position), only faded by alpha on hover. No nudges.
                 hoverSprite = new Sprite
                 {
                     Anchor = sprite_anchor,
@@ -110,13 +110,11 @@ namespace osu.Game.Skinning.Select
                     Size = sizeFor(overTex),
                     Alpha = 0,
                     AlwaysPresent = true,
-                    Blending = BlendingParameters.Additive,
                 },
                 hoverSound = new SkinnableSound(new SampleInfo("click-short")),
                 clickSound = new SkinnableSound(new SampleInfo("click-short-confirm")),
             };
 
-            // tamaño natural, como stable: un boton grande simplemente sobresale de la barra del footer.
             Vector2 sizeFor(Texture? tex) => tex == null ? Vector2.Zero : new Vector2(tex.DisplayWidth, tex.DisplayHeight);
         }
 
@@ -133,8 +131,31 @@ namespace osu.Game.Skinning.Select
             base.OnHoverLost(e);
         }
 
+        protected override bool OnMouseDown(MouseDownEvent e)
+        {
+            if (e.Button == osuTK.Input.MouseButton.Right)
+            {
+                if (RightClickAction != null)
+                {
+                    clickSound.Play();
+                    RightClickAction.Invoke();
+                }
+
+                return true;
+            }
+
+            return base.OnMouseDown(e);
+        }
+
         protected override bool OnClick(ClickEvent e)
         {
+            if (e.ShiftPressed && ShiftClickAction != null)
+            {
+                clickSound.Play();
+                ShiftClickAction.Invoke();
+                return true;
+            }
+
             clickSound.Play();
             return base.OnClick(e);
         }
