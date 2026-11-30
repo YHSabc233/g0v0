@@ -1,5 +1,5 @@
-// Copyright (c) ppy Pty Ltd <contact@ppy.sh>. Licensed under the MIT Licence.
-// See the LICENCE-OSU file in the repository root for full licence text.
+// Copyright (c) ppy Pty Ltd <contact@ppy.sh> & GooGuTeam. Licensed under the MIT Licence.
+// See the LICENCE & LICENCE-OSU file in the repository root for full licence text.
 
 using System;
 using System.Linq;
@@ -25,6 +25,7 @@ using osu.Game.Scoring;
 using osu.Game.Screens.Menu;
 using osu.Game.Screens.Select;
 using osu.Game.Screens.Select.Filter;
+using osu.Game.Skinning;
 using osu.Game.Tests.Resources;
 
 namespace osu.Game.Tests.Visual.SongSelect
@@ -37,6 +38,7 @@ namespace osu.Game.Tests.Visual.SongSelect
         protected ScoreManager ScoreManager { get; private set; } = null!;
 
         private RealmDetachedBeatmapStore beatmapStore = null!;
+        private readonly Toolbar toolbar;
 
         protected Screens.Select.SongSelect SongSelect { get; private set; } = null!;
         protected BeatmapCarousel Carousel => SongSelect.ChildrenOfType<BeatmapCarousel>().Single();
@@ -63,7 +65,7 @@ namespace osu.Game.Tests.Visual.SongSelect
                     Children = new Drawable[]
                     {
                         LeaderboardManager,
-                        new Toolbar
+                        toolbar = new Toolbar
                         {
                             State = { Value = Visibility.Visible },
                         },
@@ -75,8 +77,6 @@ namespace osu.Game.Tests.Visual.SongSelect
                     },
                 },
             };
-
-            Stack.Padding = new MarginPadding { Top = Toolbar.HEIGHT };
         }
 
         protected override IReadOnlyDependencyContainer CreateChildDependencies(IReadOnlyDependencyContainer parent)
@@ -102,9 +102,24 @@ namespace osu.Game.Tests.Visual.SongSelect
             Add(beatmapStore);
         }
 
+        protected override void LoadComplete()
+        {
+            base.LoadComplete();
+            toolbar.TrackScreenVisibility(Stack, Config);
+        }
+
+        protected override void Update()
+        {
+            base.Update();
+            Stack.Padding = new MarginPadding { Top = toolbar.Y + toolbar.DrawHeight };
+        }
+
         public override void SetUpSteps()
         {
             base.SetUpSteps();
+
+            // score submission tokens have to be retrievable for gameplay to be entered from song select.
+            AddStep("stub score token retrieval", StubScoreSubmissionTokenRetrieval);
 
             AddStep("reset defaults", () =>
             {
