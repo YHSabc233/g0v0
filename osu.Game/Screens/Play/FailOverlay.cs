@@ -1,5 +1,5 @@
-﻿// Copyright (c) ppy Pty Ltd <contact@ppy.sh>. Licensed under the MIT Licence.
-// See the LICENCE-OSU file in the repository root for full licence text.
+﻿// Copyright (c) ppy Pty Ltd <contact@ppy.sh> & GooGuTeam. Licensed under the MIT Licence.
+// See the LICENCE & LICENCE-OSU file in the repository root for full licence text.
 
 using System;
 using System.Threading.Tasks;
@@ -22,9 +22,15 @@ namespace osu.Game.Screens.Play
 
         public override LocalisableString Header => GameplayMenuOverlayStrings.FailedHeader;
 
+        protected override bool IsFailScreen => true;
+
+        protected override Func<Task<ScoreInfo>>? LegacySaveReplay => SaveReplay;
+
         [BackgroundDependencyLoader]
         private void load()
         {
+            // Always populate FooterContent even if legacy mode is initially active; modernContent hides it while
+            // legacy mode is enabled, and toggling LegacyGameplayScreens off mid-play reveals it intact.
             // from #10339 maybe this is a better visual effect
             FooterContent.Add(new Container
             {

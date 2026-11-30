@@ -49,6 +49,15 @@ namespace osu.Game.Overlays.Settings.Sections.Gameplay
                 {
                     Keywords = new[] { "mod", "pp", "performance", "difficulty", "star", "relax", "algorithm" },
                 },
+                new SettingsItemV2(new FormCheckBox
+                {
+                    Caption = UserInterfaceStrings.LegacyGameplayScreens,
+                    Current = config.GetBindable<bool>(OsuSetting.LegacyGameplayScreens),
+                    HintText = UserInterfaceStrings.LegacyGameplayScreensDescription,
+                })
+                {
+                    Keywords = new[] { @"pause", @"fail", @"failed", @"loading", @"loader", @"gameplay", @"legacy", @"legacy" },
+                },
             };
         }
     }
