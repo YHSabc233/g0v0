@@ -1,5 +1,5 @@
-// Copyright (c) ppy Pty Ltd <contact@ppy.sh>. Licensed under the MIT Licence.
-// See the LICENCE-OSU file in the repository root for full licence text.
+// Copyright (c) ppy Pty Ltd <contact@ppy.sh> & GooGuTeam. Licensed under the MIT Licence.
+// See the LICENCE & LICENCE-OSU file in the repository root for full licence text.
 
 #nullable disable
 
@@ -10,6 +10,7 @@ using osu.Framework.Allocation;
 using osu.Framework.Bindables;
 using osu.Framework.Graphics.Containers;
 using osu.Game.Graphics.Containers;
+using osu.Game.Audio;
 using osu.Game.Rulesets.Mods;
 using osu.Game.Storyboards;
 using osu.Game.Storyboards.Drawables;
@@ -19,7 +20,7 @@ namespace osu.Game.Screens.Play
     /// <summary>
     /// A container that handles <see cref="Storyboard"/> loading, as well as applies user-specified visual settings to it.
     /// </summary>
-    public partial class DimmableStoryboard : UserDimContainer
+    public partial class DimmableStoryboard : UserDimContainer, ISamplePlaybackDisabler
     {
         public Container OverlayLayerContainer { get; private set; }
 
@@ -42,6 +43,18 @@ namespace osu.Game.Screens.Play
         private readonly Lazy<bool> storyboardMustAlwaysBePresent;
 
         private DrawableStoryboard drawableStoryboard;
+        private GameplayClockContainer gameplayClock;
+        private readonly BindableBool paused = new BindableBool();
+        private readonly BindableBool samplePlaybackDisabled = new BindableBool();
+
+        IBindable<bool> ISamplePlaybackDisabler.SamplePlaybackDisabled => samplePlaybackDisabled;
+
+        protected override IReadOnlyDependencyContainer CreateChildDependencies(IReadOnlyDependencyContainer parent)
+        {
+            var dependencies = new DependencyContainer(base.CreateChildDependencies(parent));
+            dependencies.CacheAs<ISamplePlaybackDisabler>(this);
+            return dependencies;
+        }
 
         /// <summary>
         /// Whether the storyboard is considered finished.
@@ -59,9 +72,19 @@ namespace osu.Game.Screens.Play
             storyboardMustAlwaysBePresent = new Lazy<bool>(() => storyboard.GetLayer(@"Overlay").Elements.Any() || storyboard.Layers.Any(l => l.Elements.OfType<StoryboardSampleInfo>().Any()));
         }
 
-        [BackgroundDependencyLoader]
-        private void load()
+        [BackgroundDependencyLoader(true)]
+        private void load(IGameplayClock clock, GameplayClockContainer gameplayClock)
         {
+            // Storyboard samples follow this clock directly. Muting them while the ruleset catches
+            // up on replay input would permanently discard samples at the start of long lead-ins.
+            if (clock != null)
+                ((IBindable<bool>)paused).BindTo(clock.IsPaused);
+            paused.BindValueChanged(p => samplePlaybackDisabled.Value = p.NewValue, true);
+
+            this.gameplayClock = gameplayClock;
+            if (gameplayClock != null)
+                gameplayClock.OnSeek += onSeek;
+
             Add(OverlayLayerContainer = new Container());
 
             initializeStoryboard(false);
@@ -105,6 +128,19 @@ namespace osu.Game.Screens.Play
                 LoadComponentAsync(drawableStoryboard, onStoryboardCreated);
             else
                 onStoryboardCreated(drawableStoryboard);
+        }
+
+        private void onSeek()
+        {
+            samplePlaybackDisabled.Value = true;
+            Schedule(() => samplePlaybackDisabled.Value = paused.Value);
+        }
+
+        protected override void Dispose(bool isDisposing)
+        {
+            if (gameplayClock != null)
+                gameplayClock.OnSeek -= onSeek;
+            base.Dispose(isDisposing);
         }
 
         private void onStoryboardCreated(DrawableStoryboard storyboard)

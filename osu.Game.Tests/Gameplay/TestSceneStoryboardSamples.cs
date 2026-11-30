@@ -1,5 +1,5 @@
-// Copyright (c) ppy Pty Ltd <contact@ppy.sh>. Licensed under the MIT Licence.
-// See the LICENCE-OSU file in the repository root for full licence text.
+// Copyright (c) ppy Pty Ltd <contact@ppy.sh> & GooGuTeam. Licensed under the MIT Licence.
+// See the LICENCE & LICENCE-OSU file in the repository root for full licence text.
 
 #nullable disable
 
@@ -87,14 +87,14 @@ namespace osu.Game.Tests.Gameplay
             AddStep("reset clock", () => gameplayContainer.Reset(startClock: true));
 
             AddUntilStep("sample played", () => sample.RequestedPlaying);
-            AddUntilStep("sample has lifetime end", () => sample.LifetimeEnd < double.MaxValue);
+            AddAssert("sample remains available for seeking", () => sample.LifetimeEnd == double.MaxValue);
         }
 
         /// <summary>
         /// Sample at 0ms, start time at 1000ms (so the sample should not be played).
         /// </summary>
         [Test]
-        public void TestSampleHasLifetimeEndWithInitialClockTime()
+        public void TestSampleWithUnknownLengthDoesNotPlayLate()
         {
             MasterGameplayClockContainer gameplayContainer = null;
             DrawableStoryboardSample sample = null;
@@ -119,7 +119,7 @@ namespace osu.Game.Tests.Gameplay
             AddStep("start time", () => gameplayContainer.Start());
 
             AddUntilStep("sample not played", () => !sample.RequestedPlaying);
-            AddUntilStep("sample has lifetime end", () => sample.LifetimeEnd < double.MaxValue);
+            AddAssert("sample remains available for seeking", () => sample.LifetimeEnd == double.MaxValue);
         }
 
         [Test]
@@ -150,7 +150,7 @@ namespace osu.Game.Tests.Gameplay
             AddStep("reset clock", () => gameplayContainer.Reset(startClock: true));
 
             AddUntilStep("sample played", () => sample.IsPlayed);
-            AddUntilStep("sample has lifetime end", () => sample.LifetimeEnd < double.MaxValue);
+            AddAssert("sample remains available for seeking", () => sample.LifetimeEnd == double.MaxValue);
 
             AddStep("restore default", () => config.GetBindable<bool>(OsuSetting.BeatmapHitsounds).SetDefault());
         }

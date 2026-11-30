@@ -132,7 +132,12 @@ namespace osu.Game.Skinning
         /// <summary>
         /// Plays the sample.
         /// </summary>
-        public void Play()
+        public void Play() => Play(0);
+
+        /// <summary>
+        /// Plays the sample from a position in milliseconds.
+        /// </summary>
+        public void Play(double position)
         {
             FlushPendingSkinChanges();
 
@@ -141,6 +146,8 @@ namespace osu.Game.Skinning
 
             activeChannel = Sample.GetChannel();
             activeChannel.Looping = Looping;
+            if (position > 0)
+                activeChannel.Seek(position);
             activeChannel.Play();
 
             Played = true;
@@ -161,6 +168,8 @@ namespace osu.Game.Skinning
         public bool Playing => activeChannel?.Playing ?? false;
 
         public bool Played { get; private set; }
+
+        public double CurrentTime => activeChannel?.CurrentTime ?? 0;
 
         private bool looping;
 

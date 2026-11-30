@@ -1,5 +1,5 @@
-﻿// Copyright (c) ppy Pty Ltd <contact@ppy.sh>. Licensed under the MIT Licence.
-// See the LICENCE-OSU file in the repository root for full licence text.
+﻿// Copyright (c) ppy Pty Ltd <contact@ppy.sh> & GooGuTeam. Licensed under the MIT Licence.
+// See the LICENCE & LICENCE-OSU file in the repository root for full licence text.
 
 using System;
 using System.Collections.Generic;
@@ -31,7 +31,7 @@ namespace osu.Game.Skinning
 
         /// <summary>
         /// Whether to play the underlying sample when aggregate volume is zero.
-        /// Note that this is checked at the point of calling <see cref="Play"/>; changing the volume post-play will not begin playback.
+        /// Note that this is checked at the point of calling <see cref="Play()"/>; changing the volume post-play will not begin playback.
         /// Defaults to false unless <see cref="Looping"/>.
         /// </summary>
         /// <remarks>
@@ -119,7 +119,12 @@ namespace osu.Game.Skinning
         /// <summary>
         /// Plays the samples.
         /// </summary>
-        public virtual void Play()
+        public virtual void Play() => Play(0);
+
+        /// <summary>
+        /// Plays the samples from a position in milliseconds.
+        /// </summary>
+        public virtual void Play(double position)
         {
             FlushPendingSkinChanges();
 
@@ -128,7 +133,7 @@ namespace osu.Game.Skinning
                 if (PlayWhenZeroVolume || c.AggregateVolume.Value > 0)
                 {
                     c.Stop();
-                    c.Play();
+                    c.Play(position);
                 }
             });
         }
@@ -210,6 +215,8 @@ namespace osu.Game.Skinning
                 return false;
             }
         }
+
+        protected double PlaybackPosition => samplesContainer.Select(s => s.CurrentTime).DefaultIfEmpty().Max();
 
         public bool IsPlayed
         {

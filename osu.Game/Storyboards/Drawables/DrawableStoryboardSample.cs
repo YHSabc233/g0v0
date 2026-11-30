@@ -1,6 +1,7 @@
-﻿// Copyright (c) ppy Pty Ltd <contact@ppy.sh>. Licensed under the MIT Licence.
-// See the LICENCE-OSU file in the repository root for full licence text.
+﻿// Copyright (c) ppy Pty Ltd <contact@ppy.sh> & GooGuTeam. Licensed under the MIT Licence.
+// See the LICENCE & LICENCE-OSU file in the repository root for full licence text.
 
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using osu.Framework.Allocation;
@@ -12,11 +13,6 @@ namespace osu.Game.Storyboards.Drawables
 {
     public partial class DrawableStoryboardSample : PausableSkinnableSound
     {
-        /// <summary>
-        /// The amount of time allowable beyond the start time of the sample, for the sample to start.
-        /// </summary>
-        private const double allowable_late_start = 100;
-
         private readonly StoryboardSampleInfo sampleInfo;
 
         public override bool RemoveWhenNotAlive => false;
@@ -25,7 +21,7 @@ namespace osu.Game.Storyboards.Drawables
             : base(sampleInfo)
         {
             this.sampleInfo = sampleInfo;
-            LifetimeStart = sampleInfo.StartTime;
+            LifetimeStart = double.MinValue;
         }
 
         [Resolved]
@@ -43,6 +39,9 @@ namespace osu.Game.Storyboards.Drawables
                         mod.ApplyToSample(sample);
                 }
             }
+
+            if (RequestedPlaying)
+                Stop();
         }
 
         protected override void SamplePlaybackDisabledChanged(ValueChangedEvent<bool> disabled)
@@ -60,36 +59,35 @@ namespace osu.Game.Storyboards.Drawables
             base.SamplePlaybackDisabledChanged(disabled);
         }
 
+        /// <summary>
+        /// The position of the active audio, in milliseconds relative to the storyboard event.
+        /// </summary>
+        public double CurrentPlaybackTime => PlaybackPosition;
+
         protected override void Update()
         {
             base.Update();
 
-            // Check if we've yet to pass the sample start time.
-            if (Time.Current < sampleInfo.StartTime)
+            double position = Time.Current - sampleInfo.StartTime;
+            if (position < 0 || (Length > 0 && position >= Length) || Time.Elapsed < 0 || IsSamplePlaybackDisabled)
             {
-                Stop();
-
-                // Playback has stopped, but if the user fast-forwards to a point after the start time of the sample then
-                // we must not have a lifetime end in order to continue receiving updates and start the sample below.
-                LifetimeStart = sampleInfo.StartTime;
-                LifetimeEnd = double.MaxValue;
-
+                if (RequestedPlaying)
+                    Stop();
                 return;
             }
 
-            // Ensure that we've elapsed from a point before the sample's start time before playing.
-            if (Time.Current - Time.Elapsed <= sampleInfo.StartTime)
-            {
-                // We've passed the start time of the sample. We only play the sample if we're within an allowable range
-                // from the sample's start, to reduce layering if we've been fast-forwarded far into the future
-                if (!RequestedPlaying && Time.Current - sampleInfo.StartTime < allowable_late_start)
-                    Play();
-            }
+            // Virtual or missing samples have no known interval to seek into.
+            if (Length <= 0 && !RequestedPlaying && position >= 100)
+                return;
 
-            // Playback has started, but if the user rewinds to a point before the start time of the sample then
-            // we must not have a lifetime start in order to continue receiving updates and stop the sample above.
-            LifetimeStart = double.MinValue;
-            LifetimeEnd = sampleInfo.StartTime;
+            // These are timeline clips, rather than fire-and-forget events. Starting inside a clip,
+            // resuming after a pause, or seeking within it must restore the corresponding audio position.
+            // Allow normal audio buffering drift, without seeking on every update frame.
+            if (!RequestedPlaying || (Length > 0 && Math.Abs(CurrentPlaybackTime - position) > 100))
+            {
+                Stop();
+                Play(position);
+            }
         }
     }
 }
