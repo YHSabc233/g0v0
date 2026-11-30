@@ -9,6 +9,7 @@ using osu.Game.Audio;
 using osu.Game.Beatmaps;
 using osu.Game.Beatmaps.ControlPoints;
 using osu.Game.Rulesets.Judgements;
+using osu.Game.Rulesets.Objects.Legacy;
 using osu.Game.Rulesets.Objects.Types;
 using osu.Game.Rulesets.Osu.Judgements;
 using osu.Game.Rulesets.Scoring;
@@ -16,8 +17,12 @@ using osuTK;
 
 namespace osu.Game.Rulesets.Osu.Objects
 {
-    public class Spinner : OsuHitObject, IHasDuration
+    public class Spinner : OsuHitObject, IHasDuration, IHasLegacySpinnerEndTime
     {
+        internal double? LegacyEndTime { get; set; }
+
+        double IHasLegacySpinnerEndTime.LegacyEndTime => LegacyEndTime ?? EndTime;
+
         /// <summary>
         /// The RPM required to clear the spinner at ODs [ 0, 5, 10 ].
         /// </summary>
@@ -51,6 +56,9 @@ namespace osu.Game.Rulesets.Osu.Objects
         /// </summary>
         private const int bonus_spins_gap = 2;
 
+        private const int max_spin_count = int.MaxValue / 4;
+        private const int max_half_spins = 10_000;
+
         /// <summary>
         /// Number of spins available to give bonus, beyond <see cref="SpinsRequired"/>.
         /// </summary>
@@ -73,6 +81,12 @@ namespace osu.Game.Rulesets.Osu.Objects
         /// Only CL+SV1/CL+SV2 restrict overlapping spinner input to the first active spinner.
         /// </summary>
         public bool ExclusiveLegacyInput { get; internal set; }
+
+        /// <summary>
+        /// Whether Classic simulates spinner rotation (<see cref="Drawables.LegacySpinnerRotation"/>) and final judgement.
+        /// Scoring ticks are unchanged and still follow the selected score version.
+        /// </summary>
+        public bool ClassicSpinnerBehaviour { get; internal set; }
 
         public int LegacyHalfSpinsRequired { get; private set; }
 
@@ -105,9 +119,12 @@ namespace osu.Game.Rulesets.Osu.Objects
             // Allow a 0.1ms floating point precision error in the calculation of the duration.
             const double duration_error = 0.0001;
 
-            LegacyHalfSpinsRequired = (int)(minRps * secondsDuration * 2);
-            SpinsRequired = (int)(minRps * secondsDuration + duration_error);
-            MaximumBonusSpins = Math.Max(0, (int)(maxRps * secondsDuration + duration_error) - SpinsRequired - bonus_spins_gap);
+            LegacyHalfSpinsRequired = clampSpinCount(minRps * secondsDuration * 2);
+            SpinsRequired = clampSpinCount(minRps * secondsDuration + duration_error);
+            int maxTotalSpins = clampSpinCount(maxRps * secondsDuration + duration_error);
+            MaximumBonusSpins = Math.Max(0, maxTotalSpins - SpinsRequired - bonus_spins_gap);
+
+            static int clampSpinCount(double value) => double.IsNaN(value) ? 0 : (int)Math.Clamp(value, 0, max_spin_count);
         }
 
         protected override void CreateNestedHitObjects(CancellationToken cancellationToken)
@@ -118,8 +135,9 @@ namespace osu.Game.Rulesets.Osu.Objects
             {
                 // Both stable scoring versions award normal spin score on whole turns,
                 // and bonus score on alternating half turns after a 1.5-turn gap.
-                int bonusThreshold = LegacyHalfSpinsRequired + 3;
-                int halfSpins = (int)(Duration * 0.05 / Math.PI);
+                long bonusThreshold = (long)LegacyHalfSpinsRequired + 3;
+                double rawHalfSpins = Duration * 0.05 / Math.PI;
+                int halfSpins = double.IsNaN(rawHalfSpins) ? 0 : (int)Math.Clamp(rawHalfSpins, 0, max_half_spins);
 
                 for (int i = 1; i <= halfSpins; i++)
                 {
@@ -141,7 +159,8 @@ namespace osu.Game.Rulesets.Osu.Objects
                 return;
             }
 
-            int totalSpins = MaximumBonusSpins + SpinsRequired + bonus_spins_gap;
+            const int max_total_spins = max_half_spins / 2;
+            int totalSpins = (int)Math.Clamp((long)MaximumBonusSpins + SpinsRequired + bonus_spins_gap, 0, max_total_spins);
 
             for (int i = 0; i < totalSpins; i++)
             {

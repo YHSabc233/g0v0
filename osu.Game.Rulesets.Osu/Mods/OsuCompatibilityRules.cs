@@ -1,10 +1,12 @@
 // Copyright (c) GooGuTeam. Licensed under the MIT Licence.
 // See the LICENCE file in the repository root for full licence text.
 
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using osu.Game.Beatmaps;
 using osu.Game.Rulesets.Mods;
+using osu.Game.Rulesets.Objects;
 using osu.Game.Rulesets.Osu.Objects;
 
 namespace osu.Game.Rulesets.Osu.Mods
@@ -21,6 +23,8 @@ namespace osu.Game.Rulesets.Osu.Mods
         public static void ApplyClassic(OsuHitObject hitObject, bool checkpoints, bool headAccuracy)
         {
             hitObject.ClassicCompatibilityRequested = true;
+            if (hitObject is Spinner spinner)
+                spinner.ClassicSpinnerBehaviour = true;
             if (hitObject is Slider slider)
             {
                 slider.ClassicSliderBehaviour = true;
@@ -33,7 +37,9 @@ namespace osu.Game.Rulesets.Osu.Mods
         // This is intentionally independent of the order of Classic and score mods.
         public static void ApplyScoreVersion(IBeatmap beatmap, bool scoreV2)
         {
-            foreach (var hitObject in beatmap.HitObjects.OfType<OsuHitObject>())
+            var hitObjects = beatmap.HitObjects.OfType<OsuHitObject>().ToList();
+
+            foreach (var hitObject in hitObjects)
             {
                 bool stable = hitObject.ClassicCompatibilityRequested;
                 switch (hitObject)
@@ -44,6 +50,8 @@ namespace osu.Game.Rulesets.Osu.Mods
                         slider.ClassicSliderBehaviour = true;
                         slider.ScoreV2SliderBehaviour = scoreV2;
                         slider.ClassicSliderJudgement = stable;
+                        if (stable && CheckStableBinarySearchEviction(hitObjects, slider))
+                            slider.SnapDisappearance = true;
                         break;
 
                     case Spinner spinner:
@@ -55,6 +63,55 @@ namespace osu.Game.Rulesets.Osu.Mods
                         break;
                 }
             }
+        }
+
+        internal static bool CheckStableBinarySearchEviction(IReadOnlyList<OsuHitObject> objects, Slider slider)
+        {
+            if (objects.Count == 0)
+                return false;
+
+            if (slider.StartTime >= objects[^1].StartTime)
+                return false;
+
+            double end = slider.GetEndTime();
+            if (!double.IsFinite(end))
+                return false;
+
+            int dummyTime = (int)Math.Truncate(end) + 1;
+
+            int lo = 0;
+            int hi = objects.Count - 1;
+
+            while (lo <= hi)
+            {
+                int mid = lo + ((hi - lo) >> 1);
+                int midEndTime = getStableEndTime(objects[mid]);
+
+                if (midEndTime < dummyTime)
+                    lo = mid + 1;
+                else if (midEndTime > dummyTime)
+                    hi = mid - 1;
+                else
+                {
+                    lo = mid;
+                    break;
+                }
+            }
+
+            return lo >= objects.Count;
+        }
+
+        private static int getStableEndTime(OsuHitObject obj)
+        {
+            double end = obj.GetEndTime();
+            if (double.IsNaN(end) || double.IsInfinity(end))
+                return int.MinValue;
+
+            // whereas modern .NET Core saturates to int.MaxValue / int.MinValue.
+            if (end > int.MaxValue || end < int.MinValue)
+                return int.MinValue;
+
+            return unchecked((int)end);
         }
     }
 }

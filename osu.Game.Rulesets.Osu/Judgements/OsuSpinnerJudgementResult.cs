@@ -1,5 +1,5 @@
-﻿// Copyright (c) ppy Pty Ltd <contact@ppy.sh>. Licensed under the MIT Licence.
-// See the LICENCE-OSU file in the repository root for full licence text.
+﻿// Copyright (c) ppy Pty Ltd <contact@ppy.sh> & GooGuTeam. Licensed under the MIT Licence.
+// See the LICENCE & LICENCE-OSU file in the repository root for full licence text.
 
 using osu.Game.Rulesets.Judgements;
 using osu.Game.Rulesets.Objects;
@@ -25,6 +25,11 @@ namespace osu.Game.Rulesets.Osu.Judgements
         /// Instants of movement deltas may be added or removed from this in order to calculate the total rotation for the spinner.
         /// </summary>
         public readonly SpinnerSpinHistory History = new SpinnerSpinHistory();
+
+        /// <summary>
+        /// Stores the Classic spinner rotation simulation across pool reuse so backward and forward seeks remain consistent.
+        /// </summary>
+        internal LegacySpinnerRotation? LegacyRotation;
 
         /// <summary>
         /// Time instant at which the spin was started (the first user input which caused an increase in spin).

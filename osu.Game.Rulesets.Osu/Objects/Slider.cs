@@ -1,5 +1,5 @@
-// Copyright (c) ppy Pty Ltd <contact@ppy.sh>. Licensed under the MIT Licence.
-// See the LICENCE-OSU file in the repository root for full licence text.
+﻿// Copyright (c) ppy Pty Ltd <contact@ppy.sh> & GooGuTeam. Licensed under the MIT Licence.
+// See the LICENCE & LICENCE-OSU file in the repository root for full licence text.
 
 #nullable disable
 
@@ -19,12 +19,22 @@ using osu.Game.Beatmaps.ControlPoints;
 using osu.Game.Rulesets.Judgements;
 using osu.Game.Rulesets.Objects.Legacy;
 using osu.Game.Rulesets.Osu.Judgements;
+using osu.Game.Rulesets.Osu.Objects.Drawables;
 using osu.Game.Rulesets.Scoring;
 
 namespace osu.Game.Rulesets.Osu.Objects
 {
     public class Slider : OsuHitObject, IHasPathWithRepeats, IHasSliderVelocity, IHasGenerateTicks
     {
+        internal LegacySliderBodyDrawState LegacyBodyDrawState { get; set; }
+
+        /// <summary>
+        /// <see cref="LegacyBodyDrawState"/>, except that spinners ending before their start do not take part.
+        /// </summary>
+        internal LegacySliderBodyDrawState LegacyBodyDrawStateIgnoringNegativeSpinners { get; set; }
+
+        internal int LegacyBodyDrawIndex { get; set; }
+
         public double EndTime => StartTime + this.SpanCount() * Path.Distance / Velocity;
 
         [JsonIgnore]
@@ -53,6 +63,7 @@ namespace osu.Game.Rulesets.Osu.Objects
                 path.ControlPoints.AddRange(value.ControlPoints.Select(c => new PathControlPoint(c.Position, c.Type)));
 
                 path.ExpectedDistance.Value = value.ExpectedDistance.Value;
+                path.LegacyPath = value.LegacyPath;
             }
         }
 
@@ -144,6 +155,8 @@ namespace osu.Game.Rulesets.Osu.Objects
         /// </summary>
         public bool ClassicSliderJudgement { get; set; }
 
+        public bool SnapDisappearance { get; set; }
+
         public BindableNumber<double> SliderVelocityMultiplierBindable { get; } = new BindableDouble(1)
         {
             MinValue = 0.1,
@@ -183,7 +196,8 @@ namespace osu.Game.Rulesets.Osu.Objects
             Velocity = BASE_SCORING_DISTANCE * difficulty.SliderMultiplier / LegacyRulesetExtensions.GetPrecisionAdjustedBeatLength(this, timingPoint, OsuRuleset.SHORT_NAME);
             // WARNING: this is intentionally not computed as `BASE_SCORING_DISTANCE * difficulty.SliderMultiplier`
             // for backwards compatibility reasons (intentionally introducing floating point errors to match stable).
-            double scoringDistance = Velocity * timingPoint.BeatLength;
+            double beatLength = timingPoint.LegacyBeatLength ?? timingPoint.BeatLength;
+            double scoringDistance = Velocity * (beatLength > 0 ? beatLength : TimingControlPoint.DEFAULT_BEAT_LENGTH);
 
             TickDistance = GenerateTicks ? (scoringDistance / difficulty.SliderTickRate * TickDistanceMultiplier) : double.PositiveInfinity;
         }

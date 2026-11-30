@@ -1,5 +1,5 @@
-// Copyright (c) ppy Pty Ltd <contact@ppy.sh>. Licensed under the MIT Licence.
-// See the LICENCE-OSU file in the repository root for full licence text.
+// Copyright (c) ppy Pty Ltd <contact@ppy.sh> & GooGuTeam. Licensed under the MIT Licence.
+// See the LICENCE & LICENCE-OSU file in the repository root for full licence text.
 
 using System;
 using osu.Framework.Bindables;
@@ -78,7 +78,7 @@ namespace osu.Game.Rulesets.Osu.Mods
                         if (!slider.HeadCircle.Result.HasResult)
                             easeTo(playfield.Clock, slider, destination, cursorPos);
                         else
-                            easeTo(playfield.Clock, slider, destination - slider.Ball.DrawPosition, cursorPos);
+                            easeTo(playfield.Clock, slider, destination - slider.Ball.GameplayPosition, cursorPos);
 
                         break;
                 }

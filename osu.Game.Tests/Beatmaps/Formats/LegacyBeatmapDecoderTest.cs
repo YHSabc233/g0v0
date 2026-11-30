@@ -9,6 +9,7 @@ using NUnit.Framework;
 using NUnit.Framework.Legacy;
 using osu.Game.Audio;
 using osu.Game.Beatmaps;
+using osu.Game.Beatmaps.ControlPoints;
 using osu.Game.Beatmaps.Formats;
 using osu.Game.Beatmaps.Legacy;
 using osu.Game.Beatmaps.Timing;
@@ -1145,14 +1146,18 @@ namespace osu.Game.Tests.Beatmaps.Formats
             {
                 var controlPoints = (LegacyControlPointInfo)decoder.Decode(stream).ControlPointInfo;
 
-                Assert.That(controlPoints.TimingPoints.Count, Is.EqualTo(1));
-                Assert.That(controlPoints.DifficultyPoints.Count, Is.EqualTo(2));
+                Assert.That(controlPoints.TimingPoints.Count, Is.EqualTo(2));
+                Assert.That(controlPoints.DifficultyPoints.Count, Is.EqualTo(4));
 
+                Assert.That(controlPoints.TimingPointAt(0).LegacyBeatLength, Is.NaN);
+                Assert.That(controlPoints.TimingPointAt(0).BeatLength, Is.EqualTo(TimingControlPoint.DEFAULT_BEAT_LENGTH));
                 Assert.That(controlPoints.TimingPointAt(1000).BeatLength, Is.EqualTo(500));
 
+                Assert.That(controlPoints.DifficultyPointAt(0).SliderVelocity, Is.EqualTo(1));
                 Assert.That(controlPoints.DifficultyPointAt(2000).SliderVelocity, Is.EqualTo(1));
                 Assert.That(controlPoints.DifficultyPointAt(3000).SliderVelocity, Is.EqualTo(1));
 
+                Assert.That(controlPoints.DifficultyPointAt(0).GenerateTicks, Is.False);
                 Assert.That(controlPoints.DifficultyPointAt(2000).GenerateTicks, Is.False);
                 Assert.That(controlPoints.DifficultyPointAt(3000).GenerateTicks, Is.True);
             }

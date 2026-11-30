@@ -12,6 +12,7 @@ using osu.Framework.Audio;
 using osu.Framework.Bindables;
 using osu.Framework.Graphics;
 using osu.Framework.Graphics.Containers;
+using osu.Framework.Utils;
 using osu.Game.Audio;
 using osu.Game.Rulesets.Judgements;
 using osu.Game.Rulesets.Objects;
@@ -21,6 +22,7 @@ using osu.Game.Rulesets.Osu.Scoring;
 using osu.Game.Rulesets.Osu.Skinning;
 using osu.Game.Rulesets.Osu.Skinning.Default;
 using osu.Game.Rulesets.Scoring;
+using osu.Game.Screens.Play;
 using osu.Game.Screens.Ranking;
 using osu.Game.Skinning;
 
@@ -36,7 +38,11 @@ namespace osu.Game.Rulesets.Osu.Objects.Drawables
 
         public SpinnerRotationTracker RotationTracker { get; private set; }
 
+        internal bool SpunOut { get; set; }
+
         private SpinnerSpmCalculator spmCalculator;
+
+        private bool hideApproachCircle;
 
         private Container<DrawableSpinnerTick> ticks;
         private PausableSkinnableSound spinningSample;
@@ -69,6 +75,9 @@ namespace osu.Game.Rulesets.Osu.Objects.Drawables
         private const int legacy_display_score_per_bonus = 1000;
 
         private int legacyBonusTicks;
+        private int lastLegacyHalfSpins;
+        private double lastUpdateTime = double.NegativeInfinity;
+        private bool rewindingThisFrame;
 
         public IBindable<int> CompletedFullSpins => completedFullSpins;
 
@@ -138,6 +147,8 @@ namespace osu.Game.Rulesets.Osu.Objects.Drawables
         {
             base.LoadComplete();
 
+            Body.OnSkinChanged += updateApproachCircleVisibility;
+
             isSpinning = RotationTracker.IsSpinning.GetBoundCopy();
             isSpinning.BindValueChanged(updateSpinningSample);
         }
@@ -147,18 +158,88 @@ namespace osu.Game.Rulesets.Osu.Objects.Drawables
             base.OnApply();
 
             legacyBonusTicks = 0;
+            lastLegacyHalfSpins = 0;
+            lastUpdateTime = double.NegativeInfinity;
+            rewindingThisFrame = false;
+            completedFullSpins.Value = 0;
 
-            if (HitObject.LegacySpinnerScoring)
-                completedFullSpins.Value = 0;
+            if (!Result.HasResult && Time.Current <= HitObject.StartTime)
+            {
+                Result.History.RewindTo(Time.Current);
+                Result.LegacyRotation?.RewindTo(Time.Current);
+                Result.TimeStarted = null;
+                Result.TimeCompleted = null;
+            }
         }
 
         protected override void OnFree()
         {
+            if (HitObject != null && !Result.HasResult && Time.Current <= HitObject.StartTime)
+            {
+                Result.History.RewindTo(Time.Current);
+                Result.LegacyRotation?.RewindTo(Time.Current);
+                Result.TimeStarted = null;
+                Result.TimeCompleted = null;
+            }
+
+            hideApproachCircle = false;
             CanTrack = null;
             base.OnFree();
 
             spinningSample.ClearSamples();
             maxBonusSample.ClearSamples();
+        }
+
+        internal void HideApproachCircle()
+        {
+            hideApproachCircle = true;
+            updateApproachCircleVisibility();
+        }
+
+        private void updateApproachCircleVisibility()
+        {
+            if (!hideApproachCircle)
+                return;
+
+            var approachCircle = (Body.Drawable as IHasApproachCircle)?.ApproachCircle;
+            if (approachCircle != null)
+            {
+                using (BeginAbsoluteSequence(HitObject.StartTime - HitObject.TimePreempt))
+                    approachCircle.Hide();
+            }
+        }
+
+        protected override void UpdateInitialTransforms()
+        {
+            // Hidden reapplies this policy with the current state; never retain a mod instance across pool use.
+            hideApproachCircle = false;
+            base.UpdateInitialTransforms();
+
+            if (HitObject?.Duration <= 0)
+                Alpha = 0;
+        }
+
+        private static double lastZeroDurationSampleTime = double.NegativeInfinity;
+
+        public override void PlaySamples()
+        {
+            if (HitObject != null && HitObject.Duration <= 0)
+            {
+                if (Precision.AlmostEquals(HitObject.StartTime, lastZeroDurationSampleTime, 0.5))
+                    return;
+
+                lastZeroDurationSampleTime = HitObject.StartTime;
+            }
+
+            base.PlaySamples();
+        }
+
+        protected override void Dispose(bool isDisposing)
+        {
+            if (Body != null)
+                Body.OnSkinChanged -= updateApproachCircleVisibility;
+
+            base.Dispose(isDisposing);
         }
 
         protected override void LoadSamples()
@@ -209,6 +290,14 @@ namespace osu.Game.Rulesets.Osu.Objects.Drawables
         {
             base.UpdateHitStateTransforms(state);
 
+            if (HitObject?.Duration <= 0)
+            {
+                Alpha = 0;
+                spinningSample?.Stop();
+                Expire();
+                return;
+            }
+
             this.FadeOut(fade_out_duration).OnComplete(_ =>
             {
                 // looping sample should be stopped here as it is safer than running in the OnComplete
@@ -257,14 +346,15 @@ namespace osu.Game.Rulesets.Osu.Objects.Drawables
         {
             get
             {
-                int required = HitObject.LegacySpinnerScoring ? HitObject.LegacyHalfSpinsRequired : HitObject.SpinsRequired;
+                bool countsHalfSpins = HitObject.LegacySpinnerScoring || HitObject.ClassicSpinnerBehaviour;
+                int required = countsHalfSpins ? HitObject.LegacyHalfSpinsRequired : HitObject.SpinsRequired;
 
                 if (required == 0)
                     // some spinners are so short they can't require an integer spin count.
                     // these become implicitly hit.
                     return 1;
 
-                return HitObject.LegacySpinnerScoring
+                return countsHalfSpins
                     ? Result.TotalRotation / 180 / required
                     : Result.TotalRotation / 360 / required;
             }
@@ -275,6 +365,12 @@ namespace osu.Game.Rulesets.Osu.Objects.Drawables
         protected override void CheckForResult(bool userTriggered, double timeOffset)
         {
             if (Time.Current < HitObject.StartTime) return;
+
+            if (!userTriggered && Time.Current >= HitObject.EndTime && HitObject.ClassicSpinnerBehaviour)
+            {
+                RotationTracker?.ProcessLegacyRotation(Time.Current);
+                updateBonusScore(false);
+            }
 
             if (Progress >= 1)
                 Result.TimeCompleted ??= Time.Current;
@@ -290,14 +386,9 @@ namespace osu.Game.Rulesets.Osu.Objects.Drawables
             {
                 var spinner = (DrawableSpinner)hitObject;
 
-                if (spinner.HitObject.LegacySpinnerScoring)
+                if (spinner.HitObject.ClassicSpinnerBehaviour || spinner.HitObject.LegacySpinnerScoring)
                 {
-                    int halfSpins = (int)(spinner.Result.TotalRotation / 180);
-                    int required = spinner.HitObject.LegacyHalfSpinsRequired;
-                    r.Type = required == 0 || halfSpins > required ? HitResult.Great
-                        : halfSpins >= required - 1 ? HitResult.Ok
-                        : halfSpins >= Math.Max(0, required / 4) ? HitResult.Meh
-                        : HitResult.Miss;
+                    r.Type = GetClassicResult((int)(spinner.Result.TotalRotation / 180), spinner.HitObject.LegacyHalfSpinsRequired);
                     return;
                 }
 
@@ -312,8 +403,31 @@ namespace osu.Game.Rulesets.Osu.Objects.Drawables
             });
         }
 
+        /// <summary>
+        /// The result of a Classic spinner, matching the score increase:
+        /// </summary>
+        public static HitResult GetClassicResult(int halfSpins, int requiredHalfSpins)
+        {
+            if (requiredHalfSpins == 0)
+                return HitResult.Great;
+
+            if (halfSpins < Math.Max(0, requiredHalfSpins / 4))
+                return HitResult.Miss;
+
+            if (halfSpins > requiredHalfSpins)
+                return HitResult.Great;
+
+            return halfSpins > requiredHalfSpins - 2 ? HitResult.Ok : HitResult.Meh;
+        }
+
         protected override void Update()
         {
+            rewindingThisFrame = (Clock as IGameplayClock)?.IsRewinding == true
+                                 || Time.Current < lastUpdateTime
+                                 || Time.Current < Result.History.LastReportTime
+                                 || Time.Current < Result.LegacyRotation?.LastProcessedTime;
+            lastUpdateTime = Time.Current;
+
             base.Update();
 
             if (HandleUserInput)
@@ -363,24 +477,47 @@ namespace osu.Game.Rulesets.Osu.Objects.Drawables
             return false;
         }
 
+        public override void OnKilled()
+        {
+            if (HitObject != null && !Judged && Time.Current >= HitObject.EndTime)
+            {
+                if (HitObject.ClassicSpinnerBehaviour)
+                    RotationTracker?.ProcessLegacyRotation(Time.Current);
+
+                updateBonusScore(false);
+            }
+
+            base.OnKilled();
+        }
+
         protected override void UpdateAfterChildren()
         {
-            base.UpdateAfterChildren();
+            if (rewindingThisFrame)
+            {
+                if (Result.TimeStarted is double timeStarted && (Time.Current < timeStarted || Time.Current < HitObject.StartTime || Result.TotalRotation <= 0))
+                    Result.TimeStarted = null;
 
-            if (Result.TimeStarted == null && RotationTracker.Tracking)
+                if (Result.TimeCompleted is double timeCompleted && (Time.Current < timeCompleted || Time.Current < HitObject.StartTime || Progress < 1))
+                    Result.TimeCompleted = null;
+            }
+            else if (Result.TimeStarted == null && RotationTracker.Tracking)
+            {
                 Result.TimeStarted = Time.Current;
+            }
 
             // don't update after end time to avoid the rate display dropping during fade out.
             // this shouldn't be limited to StartTime as it causes weirdness with the underlying calculation, which is expecting updates during that period.
             if (Time.Current <= HitObject.EndTime)
                 spmCalculator.SetRotation(Result.TotalRotation);
 
-            updateBonusScore();
+            updateBonusScore(rewindingThisFrame);
+
+            base.UpdateAfterChildren();
         }
 
         private static readonly int score_per_tick = new OsuScoreProcessor().GetBaseScoreForResult(new SpinnerBonusTick.OsuSpinnerBonusTickJudgement().MaxResult);
 
-        private void updateBonusScore()
+        private void updateBonusScore(bool rewinding)
         {
             if (ticks.Count == 0)
                 return;
@@ -388,8 +525,14 @@ namespace osu.Game.Rulesets.Osu.Objects.Drawables
             if (HitObject.LegacySpinnerScoring)
             {
                 int halfSpins = (int)(Result.TotalRotation / 180);
-                foreach (var tick in ticks.Where(t => !t.Result.HasResult && ((SpinnerTick)t.HitObject).LegacyHalfSpinIndex <= halfSpins))
-                    tick.TriggerResult(true);
+
+                if (!rewinding && halfSpins >= lastLegacyHalfSpins)
+                {
+                    foreach (var tick in ticks.Where(t => !t.Result.HasResult && ((SpinnerTick)t.HitObject).LegacyHalfSpinIndex <= halfSpins))
+                        tick.TriggerResult(true);
+                }
+
+                lastLegacyHalfSpins = halfSpins;
 
                 int bonusTicks = ticks.Count(t => t.HitObject is SpinnerBonusTick && t.IsHit);
                 bool bonusChanged = legacyBonusTicks != bonusTicks;
@@ -406,7 +549,7 @@ namespace osu.Game.Rulesets.Osu.Objects.Drawables
 
             int spins = (int)(Result.TotalRotation / 360);
 
-            if (spins < completedFullSpins.Value)
+            if (rewinding || spins < completedFullSpins.Value)
             {
                 // rewinding, silently handle
                 completedFullSpins.Value = spins;

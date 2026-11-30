@@ -1,5 +1,5 @@
-﻿// Copyright (c) ppy Pty Ltd <contact@ppy.sh>. Licensed under the MIT Licence.
-// See the LICENCE-OSU file in the repository root for full licence text.
+// Copyright (c) ppy Pty Ltd <contact@ppy.sh> & GooGuTeam. Licensed under the MIT Licence.
+// See the LICENCE & LICENCE-OSU file in the repository root for full licence text.
 
 #nullable disable
 
@@ -28,6 +28,9 @@ namespace osu.Game.Rulesets.Osu.Objects.Drawables
         public readonly IBindable<int> StackHeightBindable = new Bindable<int>();
         public readonly IBindable<float> ScaleBindable = new BindableFloat();
         public readonly IBindable<int> IndexInCurrentComboBindable = new Bindable<int>();
+
+        internal DrawableOsuHitObject VisualParentHitObject => ParentHitObject as DrawableOsuHitObject;
+        internal bool IsVisualSourceDisposed => IsDisposed;
 
         // Must be set to update IsHovered as it's used in relax mod to detect osu hit objects.
         public override bool HandlePositionalInput => true;
@@ -148,7 +151,9 @@ namespace osu.Game.Rulesets.Osu.Objects.Drawables
         /// Calculates the position of the given <paramref name="drawable"/> relative to the playfield area.
         /// </summary>
         /// <param name="drawable">The drawable to calculate its relative position.</param>
-        protected float CalculateDrawableRelativePosition(Drawable drawable) => (drawable.ScreenSpaceDrawQuad.Centre.X - parentScreenSpaceRectangle.X) / parentScreenSpaceRectangle.Width;
+        protected float CalculateDrawableRelativePosition(Drawable drawable) => CalculateScreenSpaceRelativePosition(drawable.ScreenSpaceDrawQuad.Centre);
+
+        protected float CalculateScreenSpaceRelativePosition(Vector2 position) => (position.X - parentScreenSpaceRectangle.X) / parentScreenSpaceRectangle.Width;
 
         protected override JudgementResult CreateResult(Judgement judgement) => new OsuJudgementResult(HitObject, judgement);
 
@@ -165,9 +170,12 @@ namespace osu.Game.Rulesets.Osu.Objects.Drawables
             if (repeatIndex > 0)
                 fadeTime = Math.Min(slider.HitObject.SpanDuration, fadeTime);
 
+            fadeTime = double.IsNaN(fadeTime) ? 0 : Math.Max(0, fadeTime);
+            double delay = delayFadeIn ? Math.Max(0, slider.HitObject.TimePreempt / 3) : 0;
+
             target
                 .FadeOut()
-                .Delay(delayFadeIn ? (slider.HitObject.TimePreempt) / 3 : 0)
+                .Delay(delay)
                 .FadeIn(fadeTime);
         }
     }

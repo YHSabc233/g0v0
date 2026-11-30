@@ -1,7 +1,9 @@
-// Copyright (c) ppy Pty Ltd <contact@ppy.sh>. Licensed under the MIT Licence.
-// See the LICENCE-OSU file in the repository root for full licence text.
+// Copyright (c) ppy Pty Ltd <contact@ppy.sh> & GooGuTeam. Licensed under the MIT Licence.
+// See the LICENCE & LICENCE-OSU file in the repository root for full licence text.
 
+using osu.Framework.Bindables;
 using osu.Game.Configuration;
+using osu.Game.Rulesets.Osu.Beatmaps;
 using osu.Game.Rulesets.Configuration;
 using osu.Game.Rulesets.UI;
 
@@ -9,9 +11,18 @@ namespace osu.Game.Rulesets.Osu.Configuration
 {
     public class OsuRulesetConfigManager : RulesetConfigManager<OsuRulesetSetting>
     {
+        private readonly IBindable<bool>? legacyHoldsAsSpinners;
+
         public OsuRulesetConfigManager(SettingsStore? settings, RulesetInfo ruleset, int? variant = null)
             : base(settings, ruleset, variant)
         {
+            // Beatmap conversion has no access to configuration. Only the persisted configuration drives it,
+            // so detached copies (such as replay export snapshots) never change the conversion of the running game.
+            if (settings != null)
+            {
+                legacyHoldsAsSpinners = GetBindable<bool>(OsuRulesetSetting.LegacyHoldsAsSpinners);
+                legacyHoldsAsSpinners.BindValueChanged(v => OsuBeatmapConverter.LegacyHoldsAsSpinners = v.NewValue, true);
+            }
         }
 
         protected override void InitialiseDefaults()
@@ -24,6 +35,16 @@ namespace osu.Game.Rulesets.Osu.Configuration
             SetDefault(OsuRulesetSetting.ShowCursorRipples, false);
             SetDefault(OsuRulesetSetting.PlayfieldBorderStyle, PlayfieldBorderStyle.None);
             SetDefault(OsuRulesetSetting.ShowSliderHeadJudgements, false);
+            SetDefault(OsuRulesetSetting.KeepOverlapCirclesVisible, false);
+            SetDefault(OsuRulesetSetting.ShowHiddenSliders, true);
+            SetDefault(OsuRulesetSetting.LegacySliderTickFading, false);
+            SetDefault(OsuRulesetSetting.LegacySliderTickVisibility, false);
+            SetDefault(OsuRulesetSetting.HiddenHitFeedback, false);
+            SetDefault(OsuRulesetSetting.SliderViewportSize, 0, 0, 65536);
+            SetDefault(OsuRulesetSetting.SliderViewportMode, SliderViewportMode.Default);
+            SetDefault(OsuRulesetSetting.SliderViewportCustomSize, "1920x1080");
+            SetDefault(OsuRulesetSetting.LegacyHoldsAsSpinners, false);
+            SetDefault(OsuRulesetSetting.NegativeSpinnersInterruptSnaking, false);
 
             SetDefault(OsuRulesetSetting.ReplayClickMarkersEnabled, false);
             SetDefault(OsuRulesetSetting.ReplayFrameMarkersEnabled, false);
@@ -49,5 +70,15 @@ namespace osu.Game.Rulesets.Osu.Configuration
         ReplayCursorPathEnabled,
         ReplayCursorHideEnabled,
         ReplayAnalysisDisplayLength,
+        KeepOverlapCirclesVisible,
+        ShowHiddenSliders,
+        SliderViewportSize,
+        LegacySliderTickFading,
+        LegacySliderTickVisibility,
+        HiddenHitFeedback,
+        SliderViewportMode,
+        SliderViewportCustomSize,
+        LegacyHoldsAsSpinners,
+        NegativeSpinnersInterruptSnaking,
     }
 }

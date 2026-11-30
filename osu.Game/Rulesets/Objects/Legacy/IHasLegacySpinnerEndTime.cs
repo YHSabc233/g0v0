@@ -1,0 +1,14 @@
+// Copyright (c) GooGuTeam. Licensed under the MIT Licence.
+// See the LICENCE file in the repository root for full licence text.
+
+namespace osu.Game.Rulesets.Objects.Legacy
+{
+    /// <summary>
+    /// Retains a spinner's original end time for visual object search, even when
+    /// the gameplay duration is clamped to zero.
+    /// </summary>
+    public interface IHasLegacySpinnerEndTime
+    {
+        double LegacyEndTime { get; }
+    }
+}

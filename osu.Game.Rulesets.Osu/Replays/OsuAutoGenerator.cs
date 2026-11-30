@@ -153,8 +153,12 @@ namespace osu.Game.Rulesets.Osu.Replays
             // TODO: Shouldn't the spinner always spin in the same direction?
             if (h is Spinner spinner)
             {
-                // spinners with 0 spins required will auto-complete - don't bother
-                if (spinner.SpinsRequired == 0)
+                // Only skip spinners which auto-complete under the selected judgement profile.
+                int requiredSpins = spinner.ClassicSpinnerBehaviour || spinner.LegacySpinnerScoring
+                    ? spinner.LegacyHalfSpinsRequired
+                    : spinner.SpinsRequired;
+
+                if (requiredSpins == 0)
                     return;
 
                 calcSpinnerStartPosAndDirection(((OsuReplayFrame)Frames[^1]).Position, out startPosition, out spinnerDirection);
@@ -361,13 +365,17 @@ namespace osu.Game.Rulesets.Osu.Replays
                     // Stable accelerates towards its 0.05 rad/ms autoplay target using real elapsed time.
                     double legacyAcceleration = 0.00008 + Math.Max(0, (5000 - (int)spinner.Duration) / 1000.0 / 2000);
 
-                    for (double nextFrame = h.StartTime + GetFrameDelay(h.StartTime); nextFrame < spinner.EndTime; nextFrame += GetFrameDelay(nextFrame))
+                    bool rampCursor = spinner.LegacySpinnerScoring && !spinner.ClassicSpinnerBehaviour;
+
+                    double spinnerStep = getMinimumFrameStep(spinner.Duration);
+
+                    for (double nextFrame = h.StartTime + Math.Max(spinnerStep, GetFrameDelay(h.StartTime)); nextFrame < spinner.EndTime; nextFrame += Math.Max(spinnerStep, GetFrameDelay(nextFrame)))
                     {
                         t = ApplyModsToTimeDelta(previousFrame, nextFrame) * spinnerDirection;
 
                         // stable establishes the spinner angle on its first input frame;
                         // that frame does not yet contribute a rotation delta.
-                        if (spinner.LegacySpinnerScoring)
+                        if (rampCursor)
                         {
                             if (previousFrame != h.StartTime)
                             {
@@ -386,7 +394,7 @@ namespace osu.Game.Rulesets.Osu.Replays
 
                     t = ApplyModsToTimeDelta(previousFrame, spinner.EndTime) * spinnerDirection;
 
-                    if (spinner.LegacySpinnerScoring)
+                    if (rampCursor)
                     {
                         legacyAngularVelocity = Math.Min(0.05, legacyAngularVelocity + legacyAcceleration * Math.Abs(t));
                         angle += (float)(t * legacyAngularVelocity);
@@ -402,7 +410,9 @@ namespace osu.Game.Rulesets.Osu.Replays
                     break;
 
                 case Slider slider:
-                    for (double j = GetFrameDelay(slider.StartTime); j < slider.Duration; j += GetFrameDelay(slider.StartTime + j))
+                    double sliderStep = getMinimumFrameStep(slider.Duration);
+
+                    for (double j = Math.Max(sliderStep, GetFrameDelay(slider.StartTime)); j < slider.Duration; j += Math.Max(sliderStep, GetFrameDelay(slider.StartTime + j)))
                     {
                         Vector2 pos = slider.StackedPositionAt(j / slider.Duration);
                         AddFrameToReplay(new OsuReplayFrame(h.StartTime + j, new Vector2(pos.X, pos.Y), action));
@@ -416,6 +426,10 @@ namespace osu.Game.Rulesets.Osu.Replays
             if (Frames[^1].Time <= endFrame.Time)
                 AddFrameToReplay(endFrame);
         }
+
+        private const int max_frames_per_object = 108000;
+
+        private static double getMinimumFrameStep(double duration) => double.IsFinite(duration) ? duration / max_frames_per_object : double.PositiveInfinity;
 
         #endregion
 
