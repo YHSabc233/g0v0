@@ -1,5 +1,5 @@
-﻿// Copyright (c) ppy Pty Ltd <contact@ppy.sh>. Licensed under the MIT Licence.
-// See the LICENCE-OSU file in the repository root for full licence text.
+﻿// Copyright (c) ppy Pty Ltd <contact@ppy.sh> & GooGuTeam. Licensed under the MIT Licence.
+// See the LICENCE & LICENCE-OSU file in the repository root for full licence text.
 
 #nullable disable
 
@@ -7,7 +7,9 @@ using System;
 using System.Diagnostics;
 using osu.Framework.Allocation;
 using osu.Framework.Graphics;
+using osu.Framework.Graphics.Colour;
 using osu.Framework.Graphics.Containers;
+using osu.Framework.Graphics.Shapes;
 using osu.Framework.Graphics.Sprites;
 using osu.Framework.Graphics.Textures;
 using osu.Framework.Graphics.Transforms;
@@ -30,19 +32,51 @@ namespace osu.Game.Graphics.Backgrounds
         /// </remarks>
         public readonly string TextureName;
 
+        private static readonly float[] palette_hues =
+        [
+            215f / 360f,
+            325f / 360f,
+            185f / 360f,
+            265f / 360f,
+            20f / 360f,
+            150f / 360f,
+            240f / 360f,
+            345f / 360f,
+        ];
+
+        private readonly int paletteIndex;
+
+        private readonly Container content;
+        private Container fallback;
+
         private BufferedContainer bufferedContainer;
 
         public Background(string textureName = @"")
+            : this(textureName, -1)
+        {
+        }
+
+        public Background(int paletteIndex)
+            : this(string.Empty, paletteIndex)
+        {
+        }
+
+        private Background(string textureName, int paletteIndex)
         {
             TextureName = textureName;
+            this.paletteIndex = paletteIndex;
             RelativeSizeAxes = Axes.Both;
 
-            AddInternal(Sprite = new Sprite
+            AddInternal(content = new Container
             {
                 RelativeSizeAxes = Axes.Both,
-                Anchor = Anchor.Centre,
-                Origin = Anchor.Centre,
-                FillMode = FillMode.Fill,
+                Child = Sprite = new Sprite
+                {
+                    RelativeSizeAxes = Axes.Both,
+                    Anchor = Anchor.Centre,
+                    Origin = Anchor.Centre,
+                    FillMode = FillMode.Fill,
+                },
             });
         }
 
@@ -51,6 +85,41 @@ namespace osu.Game.Graphics.Backgrounds
         {
             if (!string.IsNullOrEmpty(TextureName))
                 Sprite.Texture = textures.Get(TextureName);
+        }
+
+        protected override void LoadComplete()
+        {
+            base.LoadComplete();
+
+            if (Sprite.Texture == null && fallback == null)
+            {
+                float hue = palette_hues[Math.Abs(paletteIndex >= 0 ? paletteIndex : 0) % palette_hues.Length];
+                var topColour = Colour4.FromHSL(hue, 0.38f, 0.22f);
+                var bottomColour = Colour4.FromHSL((hue + 0.06f) % 1f, 0.34f, 0.11f);
+                var triangleColour = Colour4.FromHSL(hue, 0.50f, 0.48f);
+
+                content.Add(fallback = new Container
+                {
+                    RelativeSizeAxes = Axes.Both,
+                    Depth = 1,
+                    Children = new Drawable[]
+                    {
+                        new Box
+                        {
+                            RelativeSizeAxes = Axes.Both,
+                            Colour = ColourInfo.GradientVertical(topColour, bottomColour),
+                        },
+                        new TrianglesV2(seed: paletteIndex >= 0 ? 1000 + paletteIndex : 1000)
+                        {
+                            RelativeSizeAxes = Axes.Both,
+                            ScaleAdjust = 2.4f,
+                            SpawnRatio = 0.85f,
+                            Velocity = 0.25f,
+                            Colour = ColourInfo.GradientVertical(triangleColour.Opacity(0.28f), triangleColour.Opacity(0.06f)),
+                        },
+                    },
+                });
+            }
         }
 
         public Vector2 BlurSigma => Vector2.Divide(bufferedContainer?.BlurSigma ?? Vector2.Zero, blurScale);
@@ -63,13 +132,13 @@ namespace osu.Game.Graphics.Backgrounds
         {
             if (bufferedContainer == null && newBlurSigma != Vector2.Zero)
             {
-                RemoveInternal(Sprite, false);
+                RemoveInternal(content, false);
 
                 AddInternal(bufferedContainer = new BufferedContainer(cachedFrameBuffer: true)
                 {
                     RelativeSizeAxes = Axes.Both,
                     RedrawOnScale = false,
-                    Child = Sprite
+                    Child = content
                 });
             }
 
@@ -124,7 +193,8 @@ namespace osu.Game.Graphics.Backgrounds
             if (ReferenceEquals(this, other)) return true;
 
             return other.GetType() == GetType()
-                   && other.TextureName == TextureName;
+                   && other.TextureName == TextureName
+                   && other.paletteIndex == paletteIndex;
         }
     }
 }

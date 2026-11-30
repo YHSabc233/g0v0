@@ -1,5 +1,5 @@
-﻿// Copyright (c) ppy Pty Ltd <contact@ppy.sh>. Licensed under the MIT Licence.
-// See the LICENCE-OSU file in the repository root for full licence text.
+﻿// Copyright (c) ppy Pty Ltd <contact@ppy.sh> & GooGuTeam. Licensed under the MIT Licence.
+// See the LICENCE & LICENCE-OSU file in the repository root for full licence text.
 
 using osu.Framework.Allocation;
 using osu.Framework.Graphics;
@@ -13,6 +13,7 @@ using osu.Framework.Graphics.Effects;
 using osu.Framework.Graphics.Shapes;
 using osu.Framework.Localisation;
 using osu.Game.Beatmaps;
+using osu.Game.Configuration;
 
 namespace osu.Game.Screens.Menu
 {
@@ -23,6 +24,11 @@ namespace osu.Game.Screens.Menu
         [Resolved]
         private Bindable<WorkingBeatmap> beatmap { get; set; } = null!;
 
+        [Resolved(canBeNull: true)]
+        private OsuConfigManager? config { get; set; }
+
+        private Bindable<bool>? legacyMenuEnabled;
+
         private readonly OsuSpriteText title, artist;
 
         public override bool IsPresent => base.IsPresent || Scheduler.HasPendingTasks;
@@ -30,6 +36,7 @@ namespace osu.Game.Screens.Menu
         public SongTicker()
         {
             AutoSizeAxes = Axes.Both;
+            Alpha = 0;
             InternalChildren = new Drawable[]
             {
                 new Container
@@ -91,11 +98,28 @@ namespace osu.Game.Screens.Menu
         {
             base.LoadComplete();
 
+            legacyMenuEnabled = config?.GetBindable<bool>(OsuSetting.LegacyMainMenu);
+            legacyMenuEnabled?.BindValueChanged(e =>
+            {
+                if (e.NewValue)
+                {
+                    ClearTransforms();
+                    this.FadeOut();
+                }
+                else if (e.OldValue)
+                {
+                    Scheduler.AddOnce(show);
+                }
+            });
+
             beatmap.BindValueChanged(_ => Scheduler.AddOnce(show), true);
         }
 
         private void show()
         {
+            if (legacyMenuEnabled?.Value == true)
+                return;
+
             var metadata = beatmap.Value.Metadata;
 
             title.Text = new RomanisableString(metadata.TitleUnicode, metadata.Title);

@@ -50,6 +50,8 @@ namespace osu.Game.Screens.Menu
 
         private SkinnableSound skinnableSeeya;
 
+        private Bindable<bool> legacyMainMenu;
+
         protected virtual string SeeyaSampleName => "Intro/seeya";
 
         protected override bool PlayExitSound => false;
@@ -92,6 +94,7 @@ namespace osu.Game.Screens.Menu
             beatmap = Beatmap.BeginLease(false);
 
             MenuVoice = config.GetBindable<bool>(OsuSetting.MenuVoice);
+            legacyMainMenu = config.GetBindable<bool>(OsuSetting.LegacyMainMenu);
             MenuMusic = config.GetBindable<bool>(OsuSetting.MenuMusic);
 
             AddInternal(skinnableSeeya = new SkinnableSound(new SampleInfo(SeeyaSampleName)));
@@ -297,6 +300,11 @@ namespace osu.Game.Screens.Menu
 
                 logo.MoveTo(new Vector2(0.5f));
                 logo.ScaleTo(Vector2.One);
+                logo.Hide();
+            }
+            else if (legacyMainMenu.Value)
+            {
+                logo.ClearTransforms();
                 logo.Hide();
             }
             else

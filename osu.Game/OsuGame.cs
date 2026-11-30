@@ -2021,6 +2021,14 @@ namespace osu.Game
             adjustGlobalScreenOffset();
 
             GlobalCursorDisplay.ShowCursor = (ScreenStack.CurrentScreen as IOsuScreen)?.CursorVisible ?? false;
+            GlobalCursorDisplay.UseGameplayCursor = ScreenStack.CurrentScreen switch
+            {
+                MainMenu => LocalConfig.Get<bool>(OsuSetting.LegacyMainMenu),
+                SongSelect => legacySongSelectEnabled.Value,
+                ResultsScreen resultsScreen => resultsScreen.Presentation.Value == ResultsPresentation.Legacy,
+                PlayerLoader or Player => legacyGameplayScreensEnabled.Value,
+                _ => false,
+            };
         }
 
         private float horizontalOffsetAdjust;

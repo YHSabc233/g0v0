@@ -1196,7 +1196,7 @@ namespace osu.Game.Tests.Visual.Navigation
 
             AddStep("touch logo", () =>
             {
-                var button = Game.ChildrenOfType<OsuLogo>().Single();
+                var button = Game.ChildrenOfType<OsuLogo>().Single(l => l.FindClosestParent<LegacyButtonSystem>() == null);
                 var touch = new Touch(TouchSource.Touch1, button.ScreenSpaceDrawQuad.Centre);
                 InputManager.BeginTouch(touch);
                 InputManager.EndTouch(touch);
@@ -1320,7 +1320,7 @@ namespace osu.Game.Tests.Visual.Navigation
                     Scheduler.AddOnce(clickLogoWhenNotCurrent);
                 else
                 {
-                    InputManager.MoveMouseTo(Game.ChildrenOfType<OsuLogo>().Single());
+                    InputManager.MoveMouseTo(Game.ChildrenOfType<OsuLogo>().Single(l => l.FindClosestParent<LegacyButtonSystem>() == null));
                     InputManager.Click(MouseButton.Left);
                 }
             }
