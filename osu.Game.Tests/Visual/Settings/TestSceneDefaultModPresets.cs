@@ -16,7 +16,6 @@ using osu.Game.Audio;
 using osu.Game.Configuration;
 using osu.Game.Graphics.UserInterfaceV2;
 using osu.Game.Overlays;
-using osu.Game.Overlays.Settings;
 using osu.Game.Overlays.Settings.Templates;
 using osu.Game.Overlays.Settings.Templates.Stable;
 using osu.Game.Overlays.Settings.Sections.Gameplay;

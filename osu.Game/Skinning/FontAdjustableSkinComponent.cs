@@ -22,7 +22,7 @@ namespace osu.Game.Skinning
         public bool UsesFixedAnchor { get; set; }
 
         [SettingSource(typeof(SkinnableComponentStrings), nameof(SkinnableComponentStrings.Font))]
-        public Bindable<Typeface> Font { get; } = new Bindable<Typeface>(Typeface.MapleMono);
+        public Bindable<Typeface> Font { get; } = new Bindable<Typeface>(Typeface.Figtree);
 
         [SettingSource(typeof(SkinnableComponentStrings), nameof(SkinnableComponentStrings.TextWeight), SettingControlType = typeof(WeightDropdown))]
         public Bindable<FontWeight> TextWeight { get; } = new Bindable<FontWeight>(FontWeight.Regular);
@@ -93,7 +93,7 @@ namespace osu.Game.Skinning
 
                     switch (font.Value)
                     {
-                        case Typeface.MapleMono:
+                        case Typeface.Figtree:
                             AddDropdownItem(FontWeight.Light);
                             AddDropdownItem(FontWeight.Bold);
                             AddDropdownItem(FontWeight.Black);
