@@ -16,6 +16,7 @@ using osu.Game.Graphics.Containers;
 using osu.Game.Input.Bindings;
 using osu.Game.Localisation;
 using osu.Game.Overlays;
+using osu.Game.Recording.Export;
 using WebCommonStrings = osu.Game.Resources.Localisation.Web.CommonStrings;
 using osuTK;
 using osuTK.Graphics;
@@ -34,6 +35,9 @@ namespace osu.Game.Screens.Select
 
         [Resolved]
         private BeatmapSetOverlay? beatmapOverlay { get; set; }
+
+        [Resolved]
+        private ReplayVideoExporter? videoExporter { get; set; }
 
         public LegacyBeatmapOptionsOverlay()
         {
@@ -98,6 +102,9 @@ namespace osu.Game.Screens.Select
                 add(UserInterfaceStrings.LegacyBeatmapOptionsRemoveFromUnplayed, purple, () => solo.RemoveFromUnplayed(beatmap));
                 add(UserInterfaceStrings.LegacyBeatmapOptionsClearLocalScores, purple, () => solo.ClearLocalScores(beatmap));
                 add(ButtonSystemStrings.Edit.ToSentence(), destructive, () => solo.Edit(beatmap));
+
+                if (videoExporter != null)
+                    add(VideoRecordingStrings.ExportAutoplay, blue, () => solo.ExportAutoplayVideo(beatmap));
             }
 
             add(WebCommonStrings.ButtonsCancel, OsuColour.Gray(107), () => { });

@@ -1,5 +1,5 @@
-// Copyright (c) ppy Pty Ltd <contact@ppy.sh>. Licensed under the MIT Licence.
-// See the LICENCE-OSU file in the repository root for full licence text.
+// Copyright (c) ppy Pty Ltd <contact@ppy.sh> & GooGuTeam. Licensed under the MIT Licence.
+// See the LICENCE & LICENCE-OSU file in the repository root for full licence text.
 
 using System;
 using System.Collections.Generic;
@@ -49,6 +49,23 @@ namespace osu.Game.Rulesets.Scoring
         /// Whether all <see cref="Judgement"/>s have been processed.
         /// </summary>
         public IBindable<bool> HasCompleted => hasCompleted;
+
+        private bool hasForcedCompletion;
+
+        /// <summary>
+        /// Whether completion is forced externally, such as when audio playback finishes on beatmaps with unreachable future objects.
+        /// </summary>
+        public bool HasForcedCompletion
+        {
+            get => hasForcedCompletion;
+            set
+            {
+                if (hasForcedCompletion == value) return;
+
+                hasForcedCompletion = value;
+                updateCompletionState();
+            }
+        }
 
         /// <summary>
         /// Applies a <see cref="IBeatmap"/> to this <see cref="ScoreProcessor"/>.
@@ -118,6 +135,7 @@ namespace osu.Game.Rulesets.Scoring
                 MaxHits = JudgedHits;
 
             JudgedHits = 0;
+            hasForcedCompletion = false;
         }
 
         /// <summary>
@@ -202,12 +220,16 @@ namespace osu.Game.Rulesets.Scoring
         protected override void Update()
         {
             base.Update();
+            updateCompletionState();
+        }
 
+        private void updateCompletionState()
+        {
             hasCompleted.Value =
-                JudgedHits == MaxHits
-                && (JudgedHits == 0
-                    // Last applied result is guaranteed to be non-null when JudgedHits > 0.
-                    || lastAppliedResult.AsNonNull().TimeAbsolute < Clock.CurrentTime);
+                hasForcedCompletion
+                || (JudgedHits == MaxHits
+                    && (JudgedHits == 0
+                        || lastAppliedResult.AsNonNull().TimeAbsolute < Clock.CurrentTime));
         }
     }
 }

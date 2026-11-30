@@ -162,7 +162,6 @@ namespace osu.Game.Screens.Play
         /// </summary>
         private bool legacyGameplayScreens;
 
-
         protected ScoreProcessor ScoreProcessor { get; private set; }
 
         protected HealthProcessor HealthProcessor { get; private set; }
@@ -234,8 +233,8 @@ namespace osu.Game.Screens.Play
         [BackgroundDependencyLoader(true)]
         private void load(OsuConfigManager config, OsuGameBase game, CancellationToken cancellationToken)
         {
-
             legacyGameplayScreens = config.Get<bool>(OsuSetting.LegacyGameplayScreens);
+
             var gameplayMods = Mods.Value.Select(m => m.DeepClone()).ToArray();
 
             if (gameplayMods.Any(m => m is UnknownMod))
@@ -295,6 +294,7 @@ namespace osu.Game.Screens.Play
             Score.ScoreInfo.Mods = gameplayMods;
 
             dependencies.CacheAs(GameplayState = new GameplayState(playableBeatmap, ruleset, gameplayMods, Score, ScoreProcessor, HealthProcessor, Beatmap.Value.Storyboard, PlayingState));
+            legacyCompletionTime = BeatmapExtensions.GetLegacyCompletionTime(playableBeatmap.HitObjects);
 
             var rulesetSkinProvider = new RulesetSkinProvidingContainer(ruleset, playableBeatmap, Beatmap.Value.Skin);
             config.BindWith(OsuSetting.BeatmapSkins, rulesetSkinProvider.BeatmapSkins);
@@ -555,7 +555,6 @@ namespace osu.Game.Screens.Play
 
         private SkipOverlay createStandardSkipOverlay(double startTime) => legacyGameplayScreens ? new LegacySkipOverlay(startTime) : new SkipOverlay(startTime);
 
-
         private void onBreakTimeChanged(ValueChangedEvent<bool> isBreakTime)
         {
             updateGameplayState();
@@ -799,6 +798,54 @@ namespace osu.Game.Screens.Play
             PrepareLoaderForRestart?.Invoke(quickRestart);
 
             return PerformExit(quickRestart);
+        }
+
+        protected override void Update()
+        {
+            base.Update();
+
+            checkTrackCompletion();
+        }
+
+        private double? legacyCompletionTime;
+
+        private void checkTrackCompletion()
+        {
+            // A beatmap that failed to load leaves no state to inspect, and the screen stays alive to show the error.
+            if (GameplayState == null || DrawableRuleset == null || ScoreProcessor == null)
+                return;
+
+            if (GameplayState.HasFailed)
+                return;
+
+            if (legacyCompletionTime is double completionTime && GameplayClockContainer.CurrentTime >= completionTime)
+            {
+                bool allPlayableObjectsPassed = DrawableRuleset.Playfield.AllHitObjects
+                    .All(h => h.AllJudged || h.HitObject.StartTime > completionTime + 5000);
+
+                if (allPlayableObjectsPassed)
+                {
+                    ScoreProcessor.HasForcedCompletion = true;
+                    return;
+                }
+            }
+
+            var track = Beatmap.Value?.Track;
+            if (track != null && (track.HasCompleted || (track.Length > 0 && GameplayClockContainer.CurrentTime >= track.Length)))
+            {
+                double trackDuration = track.Length > 0 ? track.Length : 0;
+                bool allPlayableObjectsPassed = DrawableRuleset.Playfield.AllHitObjects
+                    .All(h => h.AllJudged || h.HitObject.StartTime > trackDuration + 5000);
+
+                if (allPlayableObjectsPassed)
+                {
+                    ScoreProcessor.HasForcedCompletion = true;
+                    return;
+                }
+            }
+
+            if (ScoreProcessor.HasForcedCompletion)
+                ScoreProcessor.HasForcedCompletion = false;
         }
 
         /// <summary>

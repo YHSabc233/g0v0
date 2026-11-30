@@ -1,5 +1,5 @@
-// Copyright (c) ppy Pty Ltd <contact@ppy.sh>. Licensed under the MIT Licence.
-// See the LICENCE-OSU file in the repository root for full licence text.
+// Copyright (c) ppy Pty Ltd <contact@ppy.sh> & GooGuTeam. Licensed under the MIT Licence.
+// See the LICENCE & LICENCE-OSU file in the repository root for full licence text.
 
 #nullable disable
 
@@ -13,6 +13,7 @@ using osu.Framework.Graphics;
 using osu.Framework.Graphics.Audio;
 using osu.Framework.Graphics.Containers;
 using osu.Game.Audio;
+using osu.Game.Rulesets.Objects.Legacy;
 
 namespace osu.Game.Skinning
 {
@@ -28,6 +29,7 @@ namespace osu.Game.Skinning
         public DrawableSample Sample { get; private set; }
 
         private readonly AudioContainer<DrawableSample> sampleContainer;
+        private readonly BindableDouble hitSampleWeight = new BindableDouble(1);
         private ISampleInfo sampleInfo;
         private SampleChannel activeChannel;
 
@@ -38,6 +40,7 @@ namespace osu.Game.Skinning
         public PoolableSkinnableSample()
         {
             InternalChild = sampleContainer = new AudioContainer<DrawableSample> { RelativeSizeAxes = Axes.Both };
+            sampleContainer.AddAdjustment(AdjustableProperty.Volume, hitSampleWeight);
         }
 
         /// <summary>
@@ -63,10 +66,25 @@ namespace osu.Game.Skinning
 
             this.sampleInfo = sampleInfo;
 
+            hitSampleWeight.Value = getHitSampleWeight(sampleInfo);
             Volume.Value = sampleInfo.Volume / 100.0;
 
             if (LoadState >= LoadState.Ready)
                 updateSample();
+        }
+
+        private static double getHitSampleWeight(ISampleInfo sampleInfo)
+        {
+            if (sampleInfo is not HitSampleInfo hitSample || sampleInfo is ConvertHitObjectParser.FileHitSampleInfo)
+                return 1;
+
+            return hitSample.Name switch
+            {
+                HitSampleInfo.HIT_NORMAL => 0.8,
+                HitSampleInfo.HIT_WHISTLE => 0.85,
+                HitSampleInfo.HIT_CLAP => 0.85,
+                _ => 1,
+            };
         }
 
         protected override void SkinChanged(ISkinSource skin)
@@ -114,7 +132,12 @@ namespace osu.Game.Skinning
         /// <summary>
         /// Plays the sample.
         /// </summary>
-        public void Play()
+        public void Play() => Play(0);
+
+        /// <summary>
+        /// Plays the sample from a position in milliseconds.
+        /// </summary>
+        public void Play(double position)
         {
             FlushPendingSkinChanges();
 
@@ -123,6 +146,8 @@ namespace osu.Game.Skinning
 
             activeChannel = Sample.GetChannel();
             activeChannel.Looping = Looping;
+            if (position > 0)
+                activeChannel.Seek(position);
             activeChannel.Play();
 
             Played = true;
@@ -143,6 +168,8 @@ namespace osu.Game.Skinning
         public bool Playing => activeChannel?.Playing ?? false;
 
         public bool Played { get; private set; }
+
+        public double CurrentTime => activeChannel?.CurrentTime ?? 0;
 
         private bool looping;
 

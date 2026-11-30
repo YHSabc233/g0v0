@@ -1,5 +1,5 @@
-// Copyright (c) ppy Pty Ltd <contact@ppy.sh>. Licensed under the MIT Licence.
-// See the LICENCE-OSU file in the repository root for full licence text.
+// Copyright (c) ppy Pty Ltd <contact@ppy.sh> & GooGuTeam. Licensed under the MIT Licence.
+// See the LICENCE & LICENCE-OSU file in the repository root for full licence text.
 
 using osu.Framework.Allocation;
 using osu.Framework.Extensions.Color4Extensions;
@@ -92,6 +92,14 @@ namespace osu.Game.Screens.Play.HUD
             base.LoadComplete();
 
             inputManager = GetContainingInputManager()!;
+
+            Expanded.BindValueChanged(expanded =>
+            {
+                // Release focus when collapsed (via mouse move, cog button, or HUD hide).
+                // Without doing this, UI controls may still accept keyboard input even after collapsing down.
+                if (!expanded.NewValue && inputManager.FocusedDrawable?.IsRootedAt(this) == true)
+                    GetContainingFocusManager()?.ChangeFocus(null);
+            });
         }
 
         public override bool ReceivePositionalInputAt(Vector2 screenSpacePos) =>

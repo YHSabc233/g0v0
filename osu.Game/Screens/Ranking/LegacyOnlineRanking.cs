@@ -29,7 +29,9 @@ using osu.Game.Localisation;
 using osu.Game.Online;
 using osu.Game.Online.API;
 using osu.Game.Online.API.Requests;
+using osu.Game.Recording.Export;
 using osu.Game.Rulesets.Difficulty;
+using osu.Game.Rulesets.Mods;
 using osu.Game.Scoring;
 using osu.Game.Screens.RankingV2;
 using osu.Game.Screens.Select;
@@ -107,6 +109,9 @@ namespace osu.Game.Screens.Ranking
         private ScoreModelDownloader scoreDownloader { get; set; } = null!;
 
         [Resolved]
+        private ReplayVideoExporter? replayVideoExporter { get; set; }
+
+        [Resolved]
         private UserStatisticsWatcher? statisticsWatcher { get; set; }
 
         [Resolved]
@@ -123,6 +128,7 @@ namespace osu.Game.Screens.Ranking
         private OsuSpriteText localRankText = null!;
         private OsuSpriteText? loadingText;
         private LegacyCheckbox? saveReplayCheckbox;
+        private LegacyCheckbox? exportVideoCheckbox;
         private LegacyCheckbox? favouriteCheckbox;
         private PostBeatmapFavouriteRequest? favouriteRequest;
         private Container chart = null!;
@@ -201,6 +207,16 @@ namespace osu.Game.Screens.Ranking
                     Position = new Vector2(-160, optionY) * unit,
                 });
                 optionY += 20;
+            }
+
+            if (replayVideoExporter != null)
+            {
+                bool isAutoplay = score.BeatmapInfo != null && score.Mods.OfType<ModAutoplay>().Any();
+                children.Add(exportVideoCheckbox = new LegacyCheckbox(isAutoplay ? VideoRecordingStrings.ExportAutoplay : VideoRecordingStrings.ExportReplay, onExportVideo)
+                {
+                    Anchor = Anchor.TopRight,
+                    Position = new Vector2(-160, optionY) * unit,
+                });
             }
 
             if (onlineRetrieval)
@@ -453,19 +469,25 @@ namespace osu.Game.Screens.Ranking
             {
                 yield return new Cell(width - 1, delta == 0 ? rowColour : colour_new, string.Format(format, after), 11, shadow: delta != 0,
                     secondLine: LegacyRankingDialogStrings.NewMark)
-                { Position = position * unit };
+                {
+                    Position = position * unit
+                };
             }
             else if (improved || !beatmapChart)
             {
                 string change = delta != 0 ? $"({(improved ? "+" : "-")}{string.Format(format, Math.Abs(delta))})" : @"-";
                 yield return new Cell(width - 1, delta == 0 ? rowColour : improved ? colour_increase : colour_decrease, $"{string.Format(format, after)}\n{change}", 11)
-                { Position = position * unit };
+                {
+                    Position = position * unit
+                };
             }
             else
             {
                 yield return new Cell(width - 1, rowColour, $"{(hasAfter ? string.Format(format, after) : "-")}\n\t", 11, colour: Color4.Gray) { Position = position * unit };
                 yield return new Cell(width - 5, null, LegacyRankingDialogStrings.YourBest(hasBefore ? string.Format(format, before) : "-"), 8)
-                { Position = (position + new Vector2(2, 12)) * unit };
+                {
+                    Position = (position + new Vector2(2, 12)) * unit
+                };
             }
         }
 
@@ -670,12 +692,16 @@ namespace osu.Game.Screens.Ranking
 
         private bool replayExported;
         private bool exportReplayWhenDownloaded;
+        private bool videoExported;
+        private bool exportVideoWhenDownloaded;
 
         private void updateReplayCheckboxes()
         {
             bool local = replayState.Value == DownloadState.LocallyAvailable;
             bool busy = replayState.Value is DownloadState.Downloading or DownloadState.Importing;
             bool replayAvailable = resultsScreen?.AllowWatchingReplay.Value != false && (local || score.HasOnlineReplay);
+            bool isAutoplay = score.BeatmapInfo != null && score.Mods.OfType<ModAutoplay>().Any();
+            bool videoAvailable = isAutoplay || replayAvailable;
 
             if (replayState.Value == DownloadState.NotDownloaded)
             {
@@ -685,12 +711,23 @@ namespace osu.Game.Screens.Ranking
                     saveReplayCheckbox?.SetTicked(false);
                 }
 
+                if (exportVideoWhenDownloaded)
+                {
+                    exportVideoWhenDownloaded = false;
+                    exportVideoCheckbox?.SetTicked(false);
+                }
             }
 
             if (saveReplayCheckbox != null)
             {
                 saveReplayCheckbox.Alpha = replayAvailable ? 1 : 0;
                 saveReplayCheckbox.Enabled.Value = replayAvailable && !busy && !replayExported;
+            }
+
+            if (exportVideoCheckbox != null)
+            {
+                exportVideoCheckbox.Alpha = videoAvailable ? 1 : 0;
+                exportVideoCheckbox.Enabled.Value = videoAvailable && !busy && !videoExported && replayVideoExporter != null;
             }
 
             if (local && exportReplayWhenDownloaded)
@@ -701,6 +738,16 @@ namespace osu.Game.Screens.Ranking
                 if (saveReplayCheckbox != null)
                     saveReplayCheckbox.Enabled.Value = false;
                 scoreManager.Export(score);
+            }
+
+            if (local && exportVideoWhenDownloaded)
+            {
+                exportVideoWhenDownloaded = false;
+                videoExported = true;
+                exportVideoCheckbox?.SetTicked(true);
+                if (exportVideoCheckbox != null)
+                    exportVideoCheckbox.Enabled.Value = false;
+                replayVideoExporter?.Export(score);
             }
         }
 
@@ -731,6 +778,43 @@ namespace osu.Game.Screens.Ranking
             else
             {
                 saveReplayCheckbox?.SetTicked(false);
+            }
+        }
+
+        private void onExportVideo(bool ticked)
+        {
+            if (!ticked)
+            {
+                exportVideoWhenDownloaded = false;
+                return;
+            }
+
+            if (videoExported || replayVideoExporter == null)
+                return;
+
+            if (score.BeatmapInfo != null && score.Mods.OfType<ModAutoplay>().Any())
+            {
+                videoExported = true;
+                if (exportVideoCheckbox != null)
+                    exportVideoCheckbox.Enabled.Value = false;
+                replayVideoExporter.ExportAutoplay(score.BeatmapInfo, score.Ruleset, score.Mods);
+            }
+            else if (replayState.Value == DownloadState.LocallyAvailable)
+            {
+                videoExported = true;
+                if (exportVideoCheckbox != null)
+                    exportVideoCheckbox.Enabled.Value = false;
+                replayVideoExporter.Export(score);
+            }
+            else if (score.HasOnlineReplay)
+            {
+                exportVideoWhenDownloaded = true;
+                if (replayState.Value == DownloadState.NotDownloaded)
+                    scoreDownloader.Download(score);
+            }
+            else
+            {
+                exportVideoCheckbox?.SetTicked(false);
             }
         }
 

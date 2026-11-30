@@ -1,5 +1,5 @@
-// Copyright (c) ppy Pty Ltd <contact@ppy.sh>. Licensed under the MIT Licence.
-// See the LICENCE-OSU file in the repository root for full licence text.
+// Copyright (c) ppy Pty Ltd <contact@ppy.sh> & GooGuTeam. Licensed under the MIT Licence.
+// See the LICENCE & LICENCE-OSU file in the repository root for full licence text.
 
 #nullable disable
 
@@ -32,6 +32,8 @@ namespace osu.Game.Skinning
             : base(sample)
         {
         }
+
+        protected bool IsSamplePlaybackDisabled => samplePlaybackDisabled.Value;
 
         private readonly IBindable<bool> samplePlaybackDisabled = new Bindable<bool>();
 
@@ -70,7 +72,9 @@ namespace osu.Game.Skinning
             }
         }
 
-        public override void Play()
+        public override void Play() => Play(0);
+
+        public override void Play(double position)
         {
             cancelPendingStart();
             RequestedPlaying = true;
@@ -78,7 +82,7 @@ namespace osu.Game.Skinning
             if (samplePlaybackDisabled.Value)
                 return;
 
-            base.Play();
+            base.Play(position);
         }
 
         public override void Stop()

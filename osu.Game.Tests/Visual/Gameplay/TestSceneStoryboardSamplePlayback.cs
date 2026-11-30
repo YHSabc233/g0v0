@@ -1,4 +1,4 @@
-// Copyright (c) ppy Pty Ltd <contact@ppy.sh>. Licensed under the MIT Licence.
+﻿// Copyright (c) ppy Pty Ltd <contact@ppy.sh>. Licensed under the MIT Licence.
 // See the LICENCE-OSU file in the repository root for full licence text.
 
 #nullable disable
@@ -66,7 +66,12 @@ namespace osu.Game.Tests.Visual.Gameplay
             createPlayerTest();
 
             skipIntro();
-            allStoryboardSamplesStopped();
+
+            // These samples are timeline clips rather than fire-and-forget events, so the one covering
+            // the position the skip landed on keeps playing from inside its clip instead of being restarted.
+            AddAssert("only the sample covering the seek position plays", () => allStoryboardSamples.Count(s => s.IsPlaying), () => Is.EqualTo(1));
+            AddAssert("resumed from inside its clip", () => playingSample().CurrentPlaybackTime, () => Is.GreaterThan(4000));
+            AddAssert("samples the seek passed are stopped", () => allStoryboardSamples.Where(s => !s.IsPlaying).All(s => s.CurrentPlaybackTime == 0));
 
             waitUntilStoryboardSamplesPlay();
         }
@@ -131,6 +136,8 @@ namespace osu.Game.Tests.Visual.Gameplay
         private void waitUntilStoryboardSamplesPlay() => AddUntilStep("any storyboard samples playing", () => allStoryboardSamples.Any(sound => sound.IsPlaying));
 
         private void allStoryboardSamplesStopped() => AddAssert("all storyboard samples stopped immediately", () => allStoryboardSamples.All(sound => !sound.IsPlaying));
+
+        private DrawableStoryboardSample playingSample() => allStoryboardSamples.Single(sound => sound.IsPlaying);
 
         private void skipIntro() => AddStep("skip intro", () => InputManager.Key(Key.Space));
 

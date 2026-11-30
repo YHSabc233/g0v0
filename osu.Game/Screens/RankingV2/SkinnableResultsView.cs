@@ -22,6 +22,7 @@ using osu.Game.Graphics.Sprites;
 using osu.Game.Graphics.UserInterface;
 using osu.Game.Localisation;
 using osu.Game.Online.API;
+using osu.Game.Recording.Export;
 using osu.Game.Rulesets.Mods;
 using osu.Game.Scoring;
 using osu.Game.Screens.Ranking;
@@ -85,6 +86,9 @@ namespace osu.Game.Screens.RankingV2
 
         [Resolved]
         private IAPIProvider api { get; set; } = null!;
+
+        [Resolved]
+        private ReplayVideoExporter? replayVideoExporter { get; set; }
 
         [Resolved]
         private IBindable<WorkingBeatmap> beatmap { get; set; } = null!;
@@ -583,6 +587,29 @@ namespace osu.Game.Screens.RankingV2
                         buttons.Add(new FavouriteButton(beatmapInfo.BeatmapSet) { ShowCount = true, Width = 90 });
 
                     buttons.Add(new CollectionButton(beatmapInfo));
+
+                    if (scoreInfo != null && replayVideoExporter != null)
+                    {
+                        bool isAutoplay = scoreInfo.BeatmapInfo != null && scoreInfo.Mods.OfType<ModAutoplay>().Any();
+                        if (isAutoplay || scoreInfo.HasOnlineReplay || !string.IsNullOrEmpty(scoreInfo.Hash))
+                        {
+                            buttons.Add(new ShearedButton
+                            {
+                                Width = 180,
+                                Height = 30,
+                                Text = isAutoplay ? VideoRecordingStrings.ExportAutoplay : VideoRecordingStrings.ExportReplay,
+                                DarkerColour = colours.Blue3,
+                                LighterColour = colours.Blue1,
+                                Action = () =>
+                                {
+                                    if (isAutoplay)
+                                        replayVideoExporter.ExportAutoplay(scoreInfo.BeatmapInfo!, scoreInfo.Ruleset, scoreInfo.Mods);
+                                    else
+                                        replayVideoExporter.Export(scoreInfo);
+                                },
+                            });
+                        }
+                    }
 
                     bodyContent = new OsuScrollContainer
                     {

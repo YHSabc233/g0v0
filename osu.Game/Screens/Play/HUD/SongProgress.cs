@@ -1,8 +1,9 @@
-// Copyright (c) ppy Pty Ltd <contact@ppy.sh>. Licensed under the MIT Licence.
-// See the LICENCE-OSU file in the repository root for full licence text.
+// Copyright (c) ppy Pty Ltd <contact@ppy.sh> & GooGuTeam. Licensed under the MIT Licence.
+// See the LICENCE & LICENCE-OSU file in the repository root for full licence text.
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using osu.Framework.Allocation;
 using osu.Framework.Bindables;
 using osu.Framework.Graphics;
@@ -54,9 +55,8 @@ namespace osu.Game.Screens.Play.HUD
             {
                 objects = value;
 
-                (FirstHitTime, LastHitTime) = BeatmapExtensions.CalculatePlayableBounds(objects);
-
-                UpdateObjects(objects);
+                if (IsLoaded)
+                    updateObjects();
             }
         }
 
@@ -64,7 +64,22 @@ namespace osu.Game.Screens.Play.HUD
         {
             base.LoadComplete();
 
+            updateObjects();
             Show();
+        }
+
+        private void updateObjects()
+        {
+            if (objects == null)
+                return;
+
+            var objectList = objects as IReadOnlyList<HitObject> ?? objects.ToArray();
+            double maximumEnd = BeatmapExtensions.GetLegacyCompletionTime(objectList) ?? double.PositiveInfinity;
+
+            // Legacy maps can contain decorative objects before playback begins, or with
+            var timelineObjects = objectList.Where(h => h.StartTime >= GameplayClock.StartTime && h.StartTime <= maximumEnd && h.GetEndTime() < int.MaxValue).ToArray();
+            (FirstHitTime, LastHitTime) = BeatmapExtensions.CalculatePlayableBounds(timelineObjects);
+            UpdateObjects(timelineObjects);
         }
 
         protected double FirstHitTime { get; private set; }

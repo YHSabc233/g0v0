@@ -1,5 +1,5 @@
-// Copyright (c) ppy Pty Ltd <contact@ppy.sh>. Licensed under the MIT Licence.
-// See the LICENCE-OSU file in the repository root for full licence text.
+// Copyright (c) ppy Pty Ltd <contact@ppy.sh> & GooGuTeam. Licensed under the MIT Licence.
+// See the LICENCE & LICENCE-OSU file in the repository root for full licence text.
 
 using System;
 using osu.Framework.Allocation;
@@ -11,6 +11,7 @@ using osu.Framework.Graphics.Shapes;
 using osu.Framework.Input.Events;
 using osu.Framework.Localisation;
 using osu.Framework.Utils;
+using osu.Game.Extensions;
 using osu.Game.Graphics;
 using osuTK;
 
@@ -44,12 +45,13 @@ namespace osu.Game.Screens.Play.HUD
                 if (!Interactive)
                     return default;
 
-                double progress = Math.Clamp(lastMouseX, 0, DrawWidth) / DrawWidth;
+                double progress = DrawWidth <= 0 ? 0 : Math.Clamp(lastMouseX, 0, DrawWidth) / DrawWidth;
 
-                TimeSpan currentSpan = TimeSpan.FromMilliseconds(Math.Round((EndTime - StartTime) * progress));
+                TimeSpan currentSpan = Math.Round((EndTime - StartTime) * progress).ToClampedTimeSpan();
+                TimeSpan duration = currentSpan == TimeSpan.MinValue ? TimeSpan.MaxValue : currentSpan.Duration();
 
-                int seconds = currentSpan.Duration().Seconds;
-                int minutes = (int)Math.Floor(currentSpan.Duration().TotalMinutes);
+                int seconds = duration.Seconds;
+                long minutes = (long)Math.Floor(duration.TotalMinutes);
 
                 return $"{minutes}:{seconds:D2} ({progress:P0})";
             }
@@ -140,12 +142,11 @@ namespace osu.Game.Screens.Play.HUD
             else
                 ChangeInternalChildDepth(audioBar, 1);
 
-            float timeDelta = (float)Math.Abs(AudioTime - trackTime);
-
-            const float colour_transition_threshold = 20000;
+            const double colour_transition_threshold = 20000;
+            double timeDelta = Math.Min(Math.Abs(AudioTime - trackTime), colour_transition_threshold);
 
             audioBar.AccentColour = Interpolation.ValueAt(
-                Math.Min(timeDelta, colour_transition_threshold),
+                timeDelta,
                 mainColour,
                 catchUpColour,
                 0, colour_transition_threshold,
