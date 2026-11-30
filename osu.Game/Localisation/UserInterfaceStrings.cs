@@ -349,6 +349,77 @@ namespace osu.Game.Localisation
         /// </summary>
         public static LocalisableString LegacyOptionsRestartRequired => new TranslatableString(getKey(@"legacy_options_restart_required"), @"Restart the game to apply this change.");
 
+        /// <summary>
+        /// "Legacy gameplay screens"
+        /// </summary>
+        public static LocalisableString LegacyGameplayScreens => new TranslatableString(getKey(@"legacy_gameplay_screens"), @"Legacy gameplay screens");
+
+        /// <summary>
+        /// "Show the loading, pause and fail screens as legacy draws them, using the skin's pause and fail textures. Applies from the next play."
+        /// </summary>
+        public static LocalisableString LegacyGameplayScreensDescription => new TranslatableString(getKey(@"legacy_gameplay_screens_description"),
+            @"Show the loading, pause and fail screens as legacy draws them, using the skin's pause and fail textures. Applies from the next play.");
+
+        /// <summary>
+        /// "Background dim:"
+        /// </summary>
+        public static LocalisableString LegacyVisualSettingsBackgroundDim => new TranslatableString(getKey(@"legacy_visual_settings_background_dim"), @"Background dim:");
+
+        /// <summary>
+        /// "{0}% dimmed"
+        /// </summary>
+        public static LocalisableString LegacyVisualSettingsDimTooltip(int percent) => new TranslatableString(getKey(@"legacy_visual_settings_dim_tooltip"), @"{0}% dimmed", percent);
+
+        /// <summary>
+        /// "Toggles"
+        /// </summary>
+        public static LocalisableString LegacyVisualSettingsToggles => new TranslatableString(getKey(@"legacy_visual_settings_toggles"), @"Toggles");
+
+        /// <summary>
+        /// "Disable storyboard"
+        /// </summary>
+        public static LocalisableString LegacyVisualSettingsDisableStoryboard => new TranslatableString(getKey(@"legacy_visual_settings_disable_storyboard"), @"Disable storyboard");
+
+        /// <summary>
+        /// "Ignore beatmap skin"
+        /// </summary>
+        public static LocalisableString LegacyVisualSettingsIgnoreBeatmapSkin => new TranslatableString(getKey(@"legacy_visual_settings_ignore_beatmap_skin"), @"Ignore beatmap skin");
+
+        /// <summary>
+        /// "Ignore beatmap hitsounds"
+        /// </summary>
+        public static LocalisableString LegacyVisualSettingsIgnoreBeatmapHitsounds => new TranslatableString(getKey(@"legacy_visual_settings_ignore_beatmap_hitsounds"), @"Ignore beatmap hitsounds");
+
+        /// <summary>
+        /// "Press F1 to view replay"
+        /// </summary>
+        public static LocalisableString LegacyFailViewReplay => new TranslatableString(getKey(@"legacy_fail_view_replay"), @"Press F1 to view replay");
+
+        /// <summary>
+        /// "Skip"
+        /// </summary>
+        public static LocalisableString LegacySkip => new TranslatableString(getKey(@"legacy_skip"), @"Skip");
+
+        /// <summary>
+        /// "Legacy FPS counter"
+        /// </summary>
+        public static LocalisableString LegacyFpsCounter => new TranslatableString(getKey(@"legacy_fps_counter"), @"Legacy FPS counter");
+
+        /// <summary>
+        /// "Show the frame rate counter as legacy draws it."
+        /// </summary>
+        public static LocalisableString LegacyFpsCounterDescription => new TranslatableString(getKey(@"legacy_fps_counter_description"), @"Show the frame rate counter as legacy draws it.");
+
+        /// <summary>
+        /// "Legacy notifications"
+        /// </summary>
+        public static LocalisableString LegacyNotifications => new TranslatableString(getKey(@"legacy_notifications"), @"Legacy notifications");
+
+        /// <summary>
+        /// "Show notifications as legacy toasts in the bottom right corner. They are still kept in the notification panel."
+        /// </summary>
+        public static LocalisableString LegacyNotificationsDescription => new TranslatableString(getKey(@"legacy_notifications_description"), @"Show notifications as legacy toasts in the bottom right corner. They are still kept in the notification panel.");
+
         private static string getKey(string key) => $@"{prefix}:{key}";
     }
 }

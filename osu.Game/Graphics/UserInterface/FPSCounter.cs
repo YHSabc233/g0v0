@@ -1,9 +1,10 @@
-// Copyright (c) ppy Pty Ltd <contact@ppy.sh>. Licensed under the MIT Licence.
-// See the LICENCE-OSU file in the repository root for full licence text.
+// Copyright (c) ppy Pty Ltd <contact@ppy.sh> & GooGuTeam. Licensed under the MIT Licence.
+// See the LICENCE & LICENCE-OSU file in the repository root for full licence text.
 
 using System;
 using osu.Framework.Allocation;
 using osu.Framework.Bindables;
+using osu.Framework.Configuration;
 using osu.Framework.Graphics;
 using osu.Framework.Graphics.Colour;
 using osu.Framework.Graphics.Containers;
@@ -37,6 +38,7 @@ namespace osu.Game.Graphics.UserInterface
         private const float idle_background_alpha = 0.4f;
 
         private readonly BindableBool showFpsDisplay = new BindableBool(true);
+        private readonly Bindable<FrameSync> frameSync = new Bindable<FrameSync>(FrameSync.Unlimited);
 
         private double displayedFpsCount;
         private double displayedFrameTime;
@@ -45,6 +47,7 @@ namespace osu.Game.Graphics.UserInterface
 
         private double aimDrawFPS;
         private double aimUpdateFPS;
+        private FrameSync lastFrameSync;
 
         private double lastUpdate;
         private ThrottledFrameClock drawClock = null!;
@@ -59,13 +62,15 @@ namespace osu.Game.Graphics.UserInterface
         [Resolved]
         private OsuColour colours { get; set; } = null!;
 
+        private GameHost host = null!;
+
         public FPSCounter()
         {
             AutoSizeAxes = Axes.Both;
         }
 
         [BackgroundDependencyLoader]
-        private void load(OsuConfigManager config, GameHost gameHost)
+        private void load(OsuConfigManager config, GameHost gameHost, FrameworkConfigManager? frameworkConfig)
         {
             InternalChildren = new Drawable[]
             {
@@ -123,6 +128,18 @@ namespace osu.Game.Graphics.UserInterface
             };
 
             config.BindWith(OsuSetting.ShowFpsDisplay, showFpsDisplay);
+            frameworkConfig?.BindWith(FrameworkSetting.FrameSync, frameSync);
+
+            showFpsDisplay.BindValueChanged(showFps =>
+            {
+                State.Value = showFps.NewValue ? Visibility.Visible : Visibility.Hidden;
+                if (IsLoaded && showFps.NewValue)
+                    requestDisplay();
+            }, true);
+
+            State.BindValueChanged(state => showFpsDisplay.Value = state.NewValue == Visibility.Visible);
+
+            host = gameHost;
 
             drawClock = gameHost.DrawThread.Clock;
             updateClock = gameHost.UpdateThread.Clock;
@@ -134,15 +151,6 @@ namespace osu.Game.Graphics.UserInterface
             base.LoadComplete();
 
             requestDisplay();
-
-            showFpsDisplay.BindValueChanged(showFps =>
-            {
-                State.Value = showFps.NewValue ? Visibility.Visible : Visibility.Hidden;
-                if (showFps.NewValue)
-                    requestDisplay();
-            }, true);
-
-            State.BindValueChanged(state => showFpsDisplay.Value = state.NewValue == Visibility.Visible);
         }
 
         protected override void PopIn() => this.FadeIn(100);
@@ -206,8 +214,8 @@ namespace osu.Game.Graphics.UserInterface
             bool hasSignificantChanges = aimRatesChanged
                                          || hasDrawSpike
                                          || hasUpdateSpike
-                                         || displayedFpsCount < aimDrawFPS * 0.8
-                                         || 1000 / displayedFrameTime < aimUpdateFPS * 0.8;
+                                         || displayedFpsCount < effectiveAimDrawFPS * 0.8
+                                         || 1000 / displayedFrameTime < effectiveAimUpdateFPS * 0.8;
 
             if (hasSignificantChanges)
                 requestDisplay();
@@ -231,7 +239,7 @@ namespace osu.Game.Graphics.UserInterface
 
         private void updateFpsDisplay()
         {
-            counterDrawFPS.Colour = getColour(displayedFpsCount / aimDrawFPS);
+            counterDrawFPS.Colour = getColour(displayedFpsCount / effectiveAimDrawFPS);
             counterDrawFPS.Text = $"{displayedFpsCount:#,0} fps";
         }
 
@@ -241,11 +249,19 @@ namespace osu.Game.Graphics.UserInterface
                 ? $"{displayedFrameTime:N1} ms"
                 : $"{displayedFrameTime:N0} ms";
 
-            counterUpdateFrameTime.Colour = getColour((1000 / displayedFrameTime) / aimUpdateFPS);
+            counterUpdateFrameTime.Colour = getColour((1000 / displayedFrameTime) / effectiveAimUpdateFPS);
         }
+
+        // does; against the limiter itself, any frame rate was a tiny fraction of it and showed red.
+        private double effectiveAimDrawFPS => FrameRateTarget.Effective(aimDrawFPS, host, frameSync.Value);
+
+        private double effectiveAimUpdateFPS => FrameRateTarget.Effective(aimUpdateFPS, host, frameSync.Value);
 
         private bool updateAimFPS()
         {
+            bool changed = lastFrameSync != frameSync.Value;
+            lastFrameSync = frameSync.Value;
+
             if (updateClock.Throttling)
             {
                 double newAimDrawFPS = drawClock.MaximumUpdateHz;
@@ -269,7 +285,7 @@ namespace osu.Game.Graphics.UserInterface
                 }
             }
 
-            return false;
+            return changed;
         }
 
         private ColourInfo getColour(double performanceRatio)

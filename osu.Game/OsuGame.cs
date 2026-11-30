@@ -230,6 +230,8 @@ namespace osu.Game
 
         private FPSCounter fpsCounter;
 
+        private readonly BindableBool legacyFpsCounter = new BindableBool();
+
         private VolumeOverlay volume;
 
         private OsuLogo osuLogo;
@@ -1301,12 +1303,22 @@ namespace osu.Game
             ScreenStack.ScreenPushed += screenPushed;
             ScreenStack.ScreenExited += screenExited;
 
+            // lazer's counter steps aside while is chosen; both follow the same show/hide setting.
+            var modernFpsCounterHolder = new Container { RelativeSizeAxes = Axes.Both };
+            topMostOverlayContent.Add(modernFpsCounterHolder);
+
             loadComponentSingleFile(fpsCounter = new FPSCounter
             {
                 Anchor = Anchor.BottomRight,
                 Origin = Anchor.BottomRight,
                 Margin = new MarginPadding(5),
-            }, topMostOverlayContent.Add);
+            }, modernFpsCounterHolder.Add);
+
+            loadComponentSingleFile(new LegacyFpsDisplay(), topMostOverlayContent.Add);
+
+            // kept in a field: config bindings are weak, and a bound copy nothing holds stops reacting once it is collected.
+            LocalConfig.BindWith(OsuSetting.LegacyFpsCounter, legacyFpsCounter);
+            legacyFpsCounter.BindValueChanged(legacy => modernFpsCounterHolder.Alpha = legacy.NewValue ? 0 : 1, true);
 
             if (!IsDeployedBuild)
                 loadComponentSingleFile(devBuildBanner = new DevBuildBanner(), ScreenContainer.Add);
@@ -1365,6 +1377,9 @@ namespace osu.Game
             onScreenDisplay.BeginTracking(this, LocalConfig);
 
             loadComponentSingleFile(onScreenDisplay, Add, true);
+
+            // Notification toasts, cached before the notification overlay so it can hand its toasts over.
+            loadComponentSingleFile(new LegacyNotificationToasts(), topMostOverlayContent.Add, true);
 
             loadComponentSingleFile<INotificationOverlay>(Notifications.With(d =>
             {
