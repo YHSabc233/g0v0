@@ -410,6 +410,16 @@ namespace osu.Game.Localisation
         /// </summary>
         public static LocalisableString LegacyFpsCounterDescription => new TranslatableString(getKey(@"legacy_fps_counter_description"), @"Show the frame rate counter as legacy draws it.");
 
+        /// <summary>
+        /// "Legacy notifications"
+        /// </summary>
+        public static LocalisableString LegacyNotifications => new TranslatableString(getKey(@"legacy_notifications"), @"Legacy notifications");
+
+        /// <summary>
+        /// "Show notifications as legacy toasts in the bottom right corner. They are still kept in the notification panel."
+        /// </summary>
+        public static LocalisableString LegacyNotificationsDescription => new TranslatableString(getKey(@"legacy_notifications_description"), @"Show notifications as legacy toasts in the bottom right corner. They are still kept in the notification panel.");
+
         private static string getKey(string key) => $@"{prefix}:{key}";
     }
 }

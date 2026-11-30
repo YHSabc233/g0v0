@@ -1378,6 +1378,9 @@ namespace osu.Game
 
             loadComponentSingleFile(onScreenDisplay, Add, true);
 
+            // Notification toasts, cached before the notification overlay so it can hand its toasts over.
+            loadComponentSingleFile(new LegacyNotificationToasts(), topMostOverlayContent.Add, true);
+
             loadComponentSingleFile<INotificationOverlay>(Notifications.With(d =>
             {
                 d.Anchor = Anchor.TopRight;

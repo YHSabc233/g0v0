@@ -66,6 +66,15 @@ namespace osu.Game.Overlays.Settings.Sections.UserInterface
                 {
                     Keywords = new[] { @"options", @"settings", @"legacy", @"legacy", @"sidebar", @"dialog" },
                 },
+                new SettingsItemV2(new FormCheckBox
+                {
+                    Caption = UserInterfaceStrings.LegacyNotifications,
+                    Current = config.GetBindable<bool>(OsuSetting.LegacyNotifications),
+                    HintText = UserInterfaceStrings.LegacyNotificationsDescription,
+                })
+                {
+                    Keywords = new[] { @"notification", @"notifications", @"toast", @"popup", @"legacy", @"legacy" },
+                },
             };
 
             // the settings panels pick their style once, when the game starts.

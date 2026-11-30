@@ -1,5 +1,5 @@
-﻿// Copyright (c) ppy Pty Ltd <contact@ppy.sh>. Licensed under the MIT Licence.
-// See the LICENCE-OSU file in the repository root for full licence text.
+﻿// Copyright (c) ppy Pty Ltd <contact@ppy.sh> & GooGuTeam. Licensed under the MIT Licence.
+// See the LICENCE & LICENCE-OSU file in the repository root for full licence text.
 
 using System;
 using System.Collections.Generic;
@@ -67,6 +67,9 @@ namespace osu.Game.Overlays
         public override bool PropagatePositionalInputSubTree => base.PropagatePositionalInputSubTree || toastTray.IsDisplayingToasts;
 
         private NotificationOverlayToastTray toastTray = null!;
+
+        [Resolved]
+        private LegacyNotificationToasts? legacyToasts { get; set; }
 
         private Container mainContent = null!;
 
@@ -142,6 +145,7 @@ namespace osu.Game.Overlays
             {
                 processingPosts = false;
                 toastTray.FlushAllToasts();
+                legacyToasts?.FlushAll();
             }
         }
 
@@ -193,8 +197,17 @@ namespace osu.Game.Overlays
 
             if (State.Value == Visibility.Hidden)
             {
-                notification.IsInToastTray = true;
-                toastTray.Post(notification);
+                // a transient notification goes away with its legacy toast; any other stays in the panel, as a toast forwarded from the tray would.
+                if (legacyToasts?.TryShow(notification, notification.Transient ? () => notification.Close(false) : null) == true)
+                {
+                    if (!notification.Transient)
+                        addPermanently(notification);
+                }
+                else
+                {
+                    notification.IsInToastTray = true;
+                    toastTray.Post(notification);
+                }
             }
             else
                 addPermanently(notification);
