@@ -3,7 +3,10 @@
 
 using System;
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
+using System.Linq;
 using osu.Framework.Allocation;
+using osu.Framework.Bindables;
 using osu.Framework.Extensions.ObjectExtensions;
 using osu.Framework.Graphics;
 using osu.Framework.Graphics.Colour;
@@ -15,12 +18,14 @@ using osu.Framework.Localisation;
 using osu.Game.Graphics.Sprites;
 using osu.Game.Graphics.UserInterface;
 using osu.Game.Overlays;
+using osu.Game.Overlays.Settings;
+using osu.Game.Overlays.Settings.Templates;
 using osu.Game.Resources.Localisation.Web;
 using osuTK;
 
 namespace osu.Game.Graphics.UserInterfaceV2
 {
-    public partial class FormDropdown<T> : OsuDropdown<T>, IFormControl
+    public partial class FormDropdown<T> : OsuDropdown<T>, IFormControl, ISettingsControlTemplateTarget
     {
         /// <summary>
         /// Caption describing this slider bar, displayed on top of the controls.
@@ -34,6 +39,73 @@ namespace osu.Game.Graphics.UserInterfaceV2
         {
             get => header.HintText;
             set => header.HintText = value;
+        }
+
+        private BindableList<T>? mirroredItemSource;
+        private IBindableList<T>? explicitItemSource;
+
+        internal event Action<IBindableList<T>>? ItemSourceAssigned;
+        internal event Action<Bindable<T>>? CurrentAssigned;
+
+        public new Bindable<T> Current
+        {
+            get => base.Current;
+            set
+            {
+                base.Current = value;
+                CurrentAssigned?.Invoke(value);
+            }
+        }
+
+        [AllowNull]
+        public new IEnumerable<T> Items
+        {
+            get => base.Items;
+            set
+            {
+                base.Items = value;
+                syncMirroredItems(value);
+            }
+        }
+
+        public new IBindableList<T> ItemSource
+        {
+            get => base.ItemSource;
+            set
+            {
+                explicitItemSource = value;
+                base.ItemSource = value;
+                ItemSourceAssigned?.Invoke(value);
+            }
+        }
+
+        public new void AddDropdownItem(T value)
+        {
+            base.AddDropdownItem(value);
+            mirroredItemSource?.Add(value);
+        }
+
+        public new bool RemoveDropdownItem(T value)
+        {
+            bool removed = base.RemoveDropdownItem(value);
+            if (removed)
+                mirroredItemSource?.Remove(value);
+            return removed;
+        }
+
+        public new void ClearItems()
+        {
+            base.ClearItems();
+            mirroredItemSource?.Clear();
+        }
+
+        private void syncMirroredItems(IEnumerable<T>? value)
+        {
+            if (mirroredItemSource == null)
+                return;
+
+            var list = value?.ToList() ?? new List<T>();
+            mirroredItemSource.ReplaceRange(0, mirroredItemSource.Count, list);
         }
 
         /// <summary>
@@ -81,6 +153,21 @@ namespace osu.Game.Graphics.UserInterfaceV2
         public bool IsDisabled => Current.Disabled;
 
         public float MainDrawHeight => header.DrawHeight;
+
+        internal IBindableList<T> GetTemplateItemSource() => explicitItemSource ?? (mirroredItemSource ??= new BindableList<T>(base.Items));
+
+        internal LocalisableString GenerateTemplateItemText(T item) => GenerateItemText(item);
+
+        bool ISettingsControlTemplateTarget.RequiresControlLifecycle
+        {
+            get
+            {
+                var type = GetType();
+                return type != typeof(FormDropdown<T>) && (!type.IsGenericType || type.GetGenericTypeDefinition() != typeof(FormEnumDropdown<>));
+            }
+        }
+
+        Drawable ISettingsControlTemplateTarget.AcceptTemplateVisitor(SettingsItemV2 item, ISettingsControlVisitor visitor) => visitor.VisitDropdown(item, this);
 
         protected override DropdownHeader CreateHeader() => header = new FormDropdownHeader
         {

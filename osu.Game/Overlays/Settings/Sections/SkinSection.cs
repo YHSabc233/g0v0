@@ -58,7 +58,7 @@ namespace osu.Game.Overlays.Settings.Sections
         [BackgroundDependencyLoader(permitNulls: true)]
         private void load([CanBeNull] SkinEditorOverlay skinEditor, OsuConfigManager config)
         {
-            Children = new Drawable[]
+            var children = new List<Drawable>
             {
                 new SettingsItemV2(new FormCheckBox
                 {
@@ -72,7 +72,17 @@ namespace osu.Game.Overlays.Settings.Sections
                     Caption = SkinSettingsStrings.CurrentSkin,
                     Current = skins.CurrentSkinInfo,
                 }),
-                new FillFlowContainer
+            };
+
+            if (Template.UseStableLayouts)
+            {
+                children.Add(new RenameSkinButton());
+                children.Add(new ExportSkinButton());
+                children.Add(new DeleteSkinButton());
+            }
+            else
+            {
+                children.Add(new FillFlowContainer
                 {
                     RelativeSizeAxes = Axes.X,
                     AutoSizeAxes = Axes.Y,
@@ -85,13 +95,16 @@ namespace osu.Game.Overlays.Settings.Sections
                         new ExportSkinButton { Padding = new MarginPadding { Horizontal = 2.5f }, RelativeSizeAxes = Axes.X, Width = 1 / 3f },
                         new DeleteSkinButton { Padding = new MarginPadding { Left = 2.5f }, RelativeSizeAxes = Axes.X, Width = 1 / 3f },
                     }
-                },
-                new SettingsButtonV2
-                {
-                    Text = SkinSettingsStrings.SkinLayoutEditor,
-                    Action = () => skinEditor?.ToggleVisibility(),
-                },
-            };
+                });
+            }
+
+            children.Add(new SettingsButtonV2
+            {
+                Text = SkinSettingsStrings.SkinLayoutEditor,
+                Action = () => skinEditor?.ToggleVisibility(),
+            });
+
+            Children = children;
         }
 
         protected override void LoadComplete()

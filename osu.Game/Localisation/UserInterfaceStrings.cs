@@ -334,6 +334,21 @@ namespace osu.Game.Localisation
         /// </summary>
         public static LocalisableString BackgroundExportFailed => new TranslatableString(getKey(@"background_export_failed"), @"Failed to save the current background.");
 
+        /// <summary>
+        /// "Legacy options menu"
+        /// </summary>
+        public static LocalisableString LegacyOptions => new TranslatableString(getKey(@"legacy_options"), @"Legacy options menu");
+
+        /// <summary>
+        /// "Restore legacy classic sliding options sidebar appearance and styling."
+        /// </summary>
+        public static LocalisableString LegacyOptionsDescription => new TranslatableString(getKey(@"legacy_options_description"), @"Restore legacy classic sliding options sidebar appearance and styling.");
+
+        /// <summary>
+        /// "Restart the game to apply this change."
+        /// </summary>
+        public static LocalisableString LegacyOptionsRestartRequired => new TranslatableString(getKey(@"legacy_options_restart_required"), @"Restart the game to apply this change.");
+
         private static string getKey(string key) => $@"{prefix}:{key}";
     }
 }

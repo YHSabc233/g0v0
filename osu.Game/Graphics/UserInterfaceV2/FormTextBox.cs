@@ -1,5 +1,5 @@
-// Copyright (c) ppy Pty Ltd <contact@ppy.sh>. Licensed under the MIT Licence.
-// See the LICENCE-OSU file in the repository root for full licence text.
+// Copyright (c) ppy Pty Ltd <contact@ppy.sh> & GooGuTeam. Licensed under the MIT Licence.
+// See the LICENCE & LICENCE-OSU file in the repository root for full licence text.
 
 using System;
 using System.Collections.Generic;
@@ -15,11 +15,13 @@ using osu.Framework.Input.Events;
 using osu.Framework.Localisation;
 using osu.Game.Graphics.UserInterface;
 using osu.Game.Overlays;
+using osu.Game.Overlays.Settings;
+using osu.Game.Overlays.Settings.Templates;
 using osuTK;
 
 namespace osu.Game.Graphics.UserInterfaceV2
 {
-    public partial class FormTextBox : CompositeDrawable, IHasCurrentValue<string>, IFormControl
+    public partial class FormTextBox : CompositeDrawable, IHasCurrentValue<string>, IFormControl, ISettingsControlTemplateTarget
     {
         public Bindable<string> Current
         {
@@ -256,5 +258,18 @@ namespace osu.Game.Graphics.UserInterfaceV2
         public IEnumerable<LocalisableString> FilterTerms => new[] { Caption, HintText };
 
         public float MainDrawHeight => DrawHeight;
+
+        // Commit handlers receive the inner text box as their sender, which only exists once this control has loaded.
+        bool ISettingsControlTemplateTarget.RequiresControlLifecycle => GetType() != typeof(FormTextBox) || OnCommit != null;
+
+        Drawable ISettingsControlTemplateTarget.AcceptTemplateVisitor(SettingsItemV2 item, ISettingsControlVisitor visitor) => visitor.VisitTextBox(item, this);
+
+        internal bool HasCommitHandler => OnCommit != null;
+
+        internal void TriggerCommit()
+        {
+            if (textBox.IsNotNull())
+                OnCommit?.Invoke(textBox, true);
+        }
     }
 }

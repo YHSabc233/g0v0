@@ -29,7 +29,6 @@ namespace osu.Game.Overlays.Settings.Sections
                 new ThemeMusicSettings(),
                 new LegacySongSelectSettings(),
                 new SongSelectSettings(),
-                new ResultsSettings()
             };
         }
     }

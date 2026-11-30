@@ -8,12 +8,16 @@ using osu.Framework.Localisation;
 using osu.Game.Configuration;
 using osu.Game.Graphics.UserInterfaceV2;
 using osu.Game.Localisation;
+using osu.Game.Overlays.Settings.Templates;
 
 namespace osu.Game.Overlays.Settings.Sections.UserInterface
 {
     public partial class GeneralSettings : SettingsSubsection
     {
         protected override LocalisableString Header => CommonStrings.General;
+
+        private FormCheckBox legacyOptionsCheckbox = null!;
+        private SettingsItemV2 legacyOptionsItem = null!;
 
         [BackgroundDependencyLoader]
         private void load(OsuConfigManager config)
@@ -53,7 +57,22 @@ namespace osu.Game.Overlays.Settings.Sections.UserInterface
                     Keywords = [@"delay"],
                     ApplyClassicDefault = c => ((IHasCurrentValue<double>)c).Current.Value = 0,
                 },
+                legacyOptionsItem = new SettingsItemV2(legacyOptionsCheckbox = new FormCheckBox
+                {
+                    Caption = UserInterfaceStrings.LegacyOptions,
+                    Current = config.GetBindable<bool>(OsuSetting.LegacyOptions),
+                    HintText = UserInterfaceStrings.LegacyOptionsDescription,
+                })
+                {
+                    Keywords = new[] { @"options", @"settings", @"legacy", @"legacy", @"sidebar", @"dialog" },
+                },
             };
+
+            // the settings panels pick their style once, when the game starts.
+            bool stableOptionsShown = Template is StableSettingsTemplate;
+            legacyOptionsCheckbox.Current.BindValueChanged(e => legacyOptionsItem.Note.Value = e.NewValue != stableOptionsShown
+                ? new SettingsNote.Data(UserInterfaceStrings.LegacyOptionsRestartRequired, SettingsNote.Type.Informational)
+                : null, true);
         }
     }
 }

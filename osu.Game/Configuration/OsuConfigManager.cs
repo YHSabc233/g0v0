@@ -76,6 +76,7 @@ namespace osu.Game.Configuration
             SetDefault(OsuSetting.LegacySongSelectFooter, false);
             SetDefault(OsuSetting.LegacyStableResults, false);
             SetDefault(OsuSetting.LegacyFont, false);
+            SetDefault(OsuSetting.LegacyOptions, false);
 
             // Online settings
             SetDefault(OsuSetting.Username, string.Empty);
@@ -528,6 +529,7 @@ namespace osu.Game.Configuration
         LegacySongSelectFooter,
         LegacyStableResults,
         LegacyFont,
+        LegacyOptions,
 
         /// <summary>
         /// Uses the mod-specific difficulty and performance algorithms of rulesets which provide them (for example Relax in osu!).

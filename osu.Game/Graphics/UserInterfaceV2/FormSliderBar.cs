@@ -1,5 +1,5 @@
-// Copyright (c) ppy Pty Ltd <contact@ppy.sh>. Licensed under the MIT Licence.
-// See the LICENCE-OSU file in the repository root for full licence text.
+// Copyright (c) ppy Pty Ltd <contact@ppy.sh> & GooGuTeam. Licensed under the MIT Licence.
+// See the LICENCE & LICENCE-OSU file in the repository root for full licence text.
 
 using System;
 using System.Collections.Generic;
@@ -21,12 +21,14 @@ using osu.Game.Graphics.Sprites;
 using osu.Game.Graphics.UserInterface;
 using osu.Game.Localisation;
 using osu.Game.Overlays;
+using osu.Game.Overlays.Settings;
+using osu.Game.Overlays.Settings.Templates;
 using osuTK.Graphics;
 using Vector2 = osuTK.Vector2;
 
 namespace osu.Game.Graphics.UserInterfaceV2
 {
-    public partial class FormSliderBar<T> : CompositeDrawable, IHasCurrentValue<T>, IFormControl
+    public partial class FormSliderBar<T> : CompositeDrawable, IHasCurrentValue<T>, IFormControl, ISettingsControlTemplateTarget
         where T : struct, INumber<T>, IMinMaxValue<T>
     {
         public Bindable<T> Current
@@ -47,14 +49,24 @@ namespace osu.Game.Graphics.UserInterfaceV2
 
         private readonly BindableNumberWithCurrent<T> current = new BindableNumberWithCurrent<T>();
 
+        internal BindableNumber<T> CurrentNumber => current;
+
         private readonly BindableNumber<T> currentNumberInstantaneous = new BindableNumber<T>();
         private readonly InnerSlider slider;
+
+        private readonly BindableBool transferValueOnCommit = new BindableBool();
+
+        internal IBindable<bool> TransferValueOnCommitBindable => transferValueOnCommit;
 
         /// <summary>
         /// Whether changes to the value should instantaneously transfer to outside bindables.
         /// If <see langword="false"/>, the transfer will happen on text box commit (explicit, or implicit via focus loss), or on slider commit.
         /// </summary>
-        public bool TransferValueOnCommit { get; set; }
+        public bool TransferValueOnCommit
+        {
+            get => transferValueOnCommit.Value;
+            set => transferValueOnCommit.Value = value;
+        }
 
         private CompositeDrawable? tabbableContentContainer;
 
@@ -71,6 +83,10 @@ namespace osu.Game.Graphics.UserInterfaceV2
 
         private LocalisableString caption;
 
+        private readonly Bindable<LocalisableString> captionBindable = new Bindable<LocalisableString>();
+
+        internal IBindable<LocalisableString> CaptionBindable => captionBindable;
+
         /// <summary>
         /// Caption describing this control, displayed on top of the controls.
         /// </summary>
@@ -83,6 +99,8 @@ namespace osu.Game.Graphics.UserInterfaceV2
 
                 if (IsLoaded)
                     captionText.Caption = value;
+
+                captionBindable.Value = value;
             }
         }
 
@@ -676,5 +694,9 @@ namespace osu.Game.Graphics.UserInterfaceV2
         public bool IsDisabled => Current.Disabled;
 
         public float MainDrawHeight => DrawHeight;
+
+        bool ISettingsControlTemplateTarget.RequiresControlLifecycle => GetType() != typeof(FormSliderBar<T>);
+
+        Drawable ISettingsControlTemplateTarget.AcceptTemplateVisitor(SettingsItemV2 item, ISettingsControlVisitor visitor) => visitor.VisitSlider(item, this);
     }
 }

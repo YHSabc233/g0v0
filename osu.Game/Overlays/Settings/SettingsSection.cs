@@ -9,11 +9,9 @@ using osu.Framework.Allocation;
 using osu.Framework.Bindables;
 using osu.Framework.Graphics;
 using osu.Framework.Graphics.Containers;
-using osu.Framework.Graphics.Shapes;
 using osu.Framework.Input.Events;
 using osu.Framework.Localisation;
-using osu.Game.Graphics;
-using osu.Game.Graphics.Sprites;
+using osu.Game.Overlays.Settings.Templates;
 using osuTK;
 
 namespace osu.Game.Overlays.Settings
@@ -25,9 +23,7 @@ namespace osu.Game.Overlays.Settings
 
         private IBindable<SettingsSection> selectedSection;
 
-        private Box dim;
-
-        private const float inactive_alpha = 0.8f;
+        private ISettingsSectionFrame frame;
 
         public abstract Drawable CreateIcon();
         public abstract LocalisableString Header { get; }
@@ -39,8 +35,6 @@ namespace osu.Game.Overlays.Settings
         public const int ITEM_SPACING = 14;
         public const int ITEM_SPACING_V2 = 4;
 
-        private const int header_size = 30;
-        private const int border_size = 2;
 
         private bool matchingFilter = true;
 
@@ -65,6 +59,14 @@ namespace osu.Game.Overlays.Settings
         [Resolved(canBeNull: true)]
         private SettingsPanel settingsPanel { get; set; }
 
+        [Resolved(canBeNull: true)]
+        private ISettingsTemplate template { get; set; }
+
+        /// <summary>
+        /// The template used for controls and chrome in this section, as chosen by the containing <see cref="SettingsPanel"/>.
+        /// </summary>
+        protected ISettingsTemplate Template => template ?? LazerSettingsTemplate.DEFAULT;
+
         protected SettingsSection()
         {
             AutoSizeAxes = Axes.Y;
@@ -72,10 +74,6 @@ namespace osu.Game.Overlays.Settings
 
             FlowContent = new FillFlowContainer
             {
-                Margin = new MarginPadding
-                {
-                    Top = header_size + 6,
-                },
                 Spacing = new Vector2(0, ITEM_SPACING_V2),
                 Direction = FillDirection.Vertical,
                 AutoSizeAxes = Axes.Y,
@@ -84,53 +82,9 @@ namespace osu.Game.Overlays.Settings
         }
 
         [BackgroundDependencyLoader]
-        private void load(OverlayColourProvider colourProvider)
+        private void load()
         {
-            AddRangeInternal(new Drawable[]
-            {
-                new Box
-                {
-                    Name = "separator",
-                    Colour = colourProvider.Background6,
-                    RelativeSizeAxes = Axes.X,
-                    Height = border_size,
-                },
-                new Container
-                {
-                    Padding = new MarginPadding { Top = border_size },
-                    RelativeSizeAxes = Axes.X,
-                    AutoSizeAxes = Axes.Y,
-                    Children = new Drawable[]
-                    {
-                        new Container
-                        {
-                            RelativeSizeAxes = Axes.X,
-                            AutoSizeAxes = Axes.Y,
-                            Padding = new MarginPadding
-                            {
-                                Top = 24,
-                                Bottom = 40,
-                            },
-                            Children = new Drawable[]
-                            {
-                                new OsuSpriteText
-                                {
-                                    Font = OsuFont.UI.With(size: header_size),
-                                    Text = Header,
-                                    Margin = SettingsPanel.CONTENT_PADDING,
-                                },
-                                FlowContent
-                            }
-                        },
-                        dim = new Box
-                        {
-                            RelativeSizeAxes = Axes.Both,
-                            Colour = colourProvider.Background5,
-                            Alpha = inactive_alpha,
-                        },
-                    }
-                },
-            });
+            AddInternal((Drawable)(frame = Template.CreateSectionFrame(Header, FlowContent)));
 
             selectedSection = settingsPanel?.CurrentSection.GetBoundCopy() ?? new Bindable<SettingsSection>(this);
             selectedSection.BindValueChanged(_ => updateContentFade(), true);
@@ -152,7 +106,7 @@ namespace osu.Game.Overlays.Settings
 
         protected override bool OnClick(ClickEvent e)
         {
-            if (!isCurrentSection)
+            if (!isCurrentSection && frame.RequiresSelectionForInput)
             {
                 Debug.Assert(settingsPanel != null);
                 settingsPanel.SectionsContainer.ScrollTo(this);
@@ -162,20 +116,10 @@ namespace osu.Game.Overlays.Settings
         }
 
         protected override bool ShouldBeConsideredForInput(Drawable child) =>
-            // only the current section should accept input.
+            // only the current section should accept input (when the frame asks for it).
             // this provides the behaviour of the first click scrolling the target section to the centre of the screen.
-            isCurrentSection;
+            isCurrentSection || !frame.RequiresSelectionForInput;
 
-        private void updateContentFade()
-        {
-            float dimFade = 0;
-
-            if (!isCurrentSection)
-            {
-                dimFade = IsHovered ? 0.5f : inactive_alpha;
-            }
-
-            dim.FadeTo(dimFade, 300, Easing.OutQuint);
-        }
+        private void updateContentFade() => frame.UpdateState(isCurrentSection, IsHovered);
     }
 }

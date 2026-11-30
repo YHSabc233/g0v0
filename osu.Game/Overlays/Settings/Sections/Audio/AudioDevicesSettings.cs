@@ -12,6 +12,7 @@ using osu.Framework.Bindables;
 using osu.Framework.Development;
 using osu.Framework.Extensions.ObjectExtensions;
 using osu.Framework.Localisation;
+using osu.Framework.Threading;
 using osu.Game.Graphics.UserInterfaceV2;
 using osu.Game.Localisation;
 using osuTK;
@@ -30,6 +31,7 @@ namespace osu.Game.Overlays.Settings.Sections.Audio
         private FormCheckBox? legacyAudio;
         private FormCheckBox? autoSharedOnBackground;
         private FillFlowContainer? wasapiSettings;
+        private ScheduledDelegate? wasapiUnmaskDelegate;
 
         [BackgroundDependencyLoader]
         private void load()
@@ -68,7 +70,6 @@ namespace osu.Game.Overlays.Settings.Sections.Audio
                     AutoSizeAxes = Axes.Y,
                     Direction = FillDirection.Vertical,
                     Spacing = new Vector2(0, SettingsSection.ITEM_SPACING_V2),
-                    Masking = true,
                     Children = new Drawable[]
                     {
                         new SettingsItemV2(new FormCheckBox
@@ -140,10 +141,12 @@ namespace osu.Game.Overlays.Settings.Sections.Audio
 
         private void updateWasapiVisibility(ValueChangedEvent<bool> state)
         {
+            wasapiUnmaskDelegate?.Cancel();
             wasapiSettings!.ClearTransforms();
 
             if (!state.NewValue)
             {
+                wasapiSettings.Masking = true;
                 wasapiSettings.AutoSizeAxes = Axes.None;
                 if (state.NewValue == state.OldValue)
                     wasapiSettings.Height = 0;
@@ -152,11 +155,16 @@ namespace osu.Game.Overlays.Settings.Sections.Audio
             }
             else
             {
-                wasapiSettings.AutoSizeDuration = state.NewValue == state.OldValue ? 0 : 300;
+                bool animate = state.NewValue != state.OldValue;
+                wasapiSettings.Masking = animate;
+                wasapiSettings.AutoSizeDuration = animate ? 300 : 0;
                 wasapiSettings.AutoSizeEasing = Easing.OutQuint;
                 wasapiSettings.AutoSizeAxes = Axes.Y;
 
                 ScheduleAfterChildren(() => wasapiSettings.AutoSizeDuration = 0);
+
+                if (animate)
+                    wasapiUnmaskDelegate = Scheduler.AddDelayed(() => wasapiSettings.Masking = false, 300);
             }
         }
 
@@ -216,6 +224,8 @@ namespace osu.Game.Overlays.Settings.Sections.Audio
         private void load(AudioManager audio)
         {
             configExperimentalAudio = audio.UseWasapi.GetBoundCopy();
+            Current.Default = !configExperimentalAudio.Default;
+            configExperimentalAudio.DefaultChanged += d => Current.Default = !d.NewValue;
         }
 
         protected override void LoadComplete()

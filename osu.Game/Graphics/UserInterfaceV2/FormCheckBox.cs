@@ -12,10 +12,12 @@ using osu.Framework.Graphics.UserInterface;
 using osu.Framework.Input.Events;
 using osu.Framework.Localisation;
 using osu.Game.Overlays;
+using osu.Game.Overlays.Settings;
+using osu.Game.Overlays.Settings.Templates;
 
 namespace osu.Game.Graphics.UserInterfaceV2
 {
-    public partial class FormCheckBox : CompositeDrawable, IHasCurrentValue<bool>, IFormControl
+    public partial class FormCheckBox : CompositeDrawable, IHasCurrentValue<bool>, IFormControl, ISettingsControlTemplateTarget
     {
         public Bindable<bool> Current
         {
@@ -154,6 +156,10 @@ namespace osu.Game.Graphics.UserInterfaceV2
         public bool IsDisabled => Current.Disabled;
 
         public float MainDrawHeight => DrawHeight;
+
+        bool ISettingsControlTemplateTarget.RequiresControlLifecycle => GetType() != typeof(FormCheckBox);
+
+        Drawable ISettingsControlTemplateTarget.AcceptTemplateVisitor(SettingsItemV2 item, ISettingsControlVisitor visitor) => visitor.VisitCheckBox(item, this);
 
         protected override void Dispose(bool isDisposing)
         {
