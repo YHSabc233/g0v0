@@ -1,4 +1,4 @@
-﻿// Copyright (c) ppy Pty Ltd <contact@ppy.sh> & GooGuTeam. Licensed under the MIT Licence.
+// Copyright (c) ppy Pty Ltd <contact@ppy.sh> & GooGuTeam. Licensed under the MIT Licence.
 // See the LICENCE & LICENCE-OSU file in the repository root for full licence text.
 
 using System;
@@ -11,11 +11,15 @@ using osu.Framework.Extensions.Color4Extensions;
 using osu.Framework.Graphics;
 using osu.Framework.Graphics.Containers;
 using osu.Framework.Graphics.Shapes;
+using osu.Framework.Graphics.Sprites;
 using osu.Framework.Input.Events;
 using osu.Game.Graphics.Containers;
 using osu.Game.Graphics.UserInterface;
 using osu.Game.Localisation;
+using osu.Game.Online;
 using osu.Game.Online.Placeholders;
+using osu.Game.Recording.Export;
+using osu.Game.Rulesets.Mods;
 using osu.Game.Scoring;
 using osu.Game.Screens.Ranking.Statistics;
 using osu.Game.Screens.RankingV2;
@@ -143,7 +147,7 @@ namespace osu.Game.Screens.Ranking
         }
 
         [BackgroundDependencyLoader]
-        private void load()
+        private void load(ReplayVideoExporter? replayVideoExporter)
         {
             var score = results.PlayedScore;
             bool allowWatchingReplay = results.AllowWatchingReplay.Value;
@@ -154,6 +158,14 @@ namespace osu.Game.Screens.Ranking
                 {
                     Score = { BindTarget = selectedScore },
                     Width = 300
+                });
+            }
+
+            if (replayVideoExporter != null)
+            {
+                buttons.Add(new ReplayVideoExportButton(allowWatchingReplay, score)
+                {
+                    Score = { BindTarget = selectedScore },
                 });
             }
 
@@ -327,6 +339,112 @@ namespace osu.Game.Screens.Ranking
             {
                 base.Update();
                 content.Height = Math.Max(screen_height, DrawHeight);
+            }
+        }
+
+        private partial class ReplayVideoExportButton : GrayButton
+        {
+            public readonly Bindable<ScoreInfo?> Score = new Bindable<ScoreInfo?>();
+
+            private readonly bool allowWatchingReplay;
+            private readonly ScoreInfo? initialScore;
+            private readonly Bindable<DownloadState> replayState = new Bindable<DownloadState>();
+            private ScoreDownloadTracker? downloadTracker;
+            private bool exportWhenDownloaded;
+
+            [Resolved]
+            private ReplayVideoExporter? videoExporter { get; set; }
+
+            [Resolved]
+            private ScoreModelDownloader scoreDownloader { get; set; } = null!;
+
+            public ReplayVideoExportButton(bool allowWatchingReplay, ScoreInfo? initialScore)
+                : base(FontAwesome.Solid.Video)
+            {
+                this.allowWatchingReplay = allowWatchingReplay;
+                this.initialScore = initialScore;
+
+                Size = new Vector2(75, 30);
+            }
+
+            protected override void LoadComplete()
+            {
+                base.LoadComplete();
+
+                Action = exportVideo;
+                replayState.BindValueChanged(_ => updateState());
+                Score.BindValueChanged(onScoreChanged, true);
+            }
+
+            private void onScoreChanged(ValueChangedEvent<ScoreInfo?> scoreChanged)
+            {
+                exportWhenDownloaded = false;
+
+                if (downloadTracker != null)
+                {
+                    replayState.UnbindFrom(downloadTracker.State);
+                    RemoveInternal(downloadTracker, true);
+                    downloadTracker = null;
+                }
+
+                replayState.Value = DownloadState.Unknown;
+
+                bool canWatch = allowWatchingReplay || (initialScore != null && scoreChanged.NewValue != null && !scoreChanged.NewValue.Equals(initialScore));
+
+                if (scoreChanged.NewValue != null && canWatch)
+                {
+                    AddInternal(downloadTracker = new ScoreDownloadTracker(scoreChanged.NewValue));
+                    ((IBindable<DownloadState>)replayState).BindTo(downloadTracker.State);
+                }
+
+                updateState();
+            }
+
+            private bool isAutoplay => Score.Value?.BeatmapInfo != null && Score.Value.Mods.OfType<ModAutoplay>().Any();
+
+            private void updateState()
+            {
+                var current = Score.Value;
+                bool canWatch = allowWatchingReplay || (initialScore != null && current != null && !current.Equals(initialScore));
+                bool local = replayState.Value == DownloadState.LocallyAvailable;
+                bool busy = replayState.Value is DownloadState.Downloading or DownloadState.Importing;
+                bool replayAvailable = canWatch && current != null && (local || current.HasOnlineReplay);
+                bool videoAvailable = isAutoplay || replayAvailable;
+
+                if (replayState.Value == DownloadState.NotDownloaded)
+                    exportWhenDownloaded = false;
+
+                Enabled.Value = videoAvailable && !busy && videoExporter != null;
+                TooltipText = busy
+                    ? ResultsScreenStrings.DownloadingReplay
+                    : isAutoplay
+                        ? VideoRecordingStrings.ExportAutoplay
+                        : videoAvailable
+                            ? VideoRecordingStrings.ExportReplay
+                            : ResultsScreenStrings.ReplayUnavailable;
+
+                if (local && exportWhenDownloaded && current != null)
+                {
+                    exportWhenDownloaded = false;
+                    videoExporter?.Export(current);
+                }
+            }
+
+            private void exportVideo()
+            {
+                var current = Score.Value;
+                if (!Enabled.Value || current == null || videoExporter == null)
+                    return;
+
+                if (isAutoplay)
+                    videoExporter.ExportAutoplay(current.BeatmapInfo!, current.Ruleset, current.Mods);
+                else if (replayState.Value == DownloadState.LocallyAvailable)
+                    videoExporter.Export(current);
+                else if (current.HasOnlineReplay)
+                {
+                    exportWhenDownloaded = true;
+                    scoreDownloader.Download(current);
+                }
             }
         }
     }
