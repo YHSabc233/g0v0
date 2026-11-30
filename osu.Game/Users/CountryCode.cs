@@ -1,5 +1,5 @@
-﻿// Copyright (c) ppy Pty Ltd <contact@ppy.sh>. Licensed under the MIT Licence.
-// See the LICENCE-OSU file in the repository root for full licence text.
+﻿// Copyright (c) ppy Pty Ltd <contact@ppy.sh> & GooGuTeam. Licensed under the MIT Licence.
+// See the LICENCE & LICENCE-OSU file in the repository root for full licence text.
 
 using System.ComponentModel;
 using System.Diagnostics.CodeAnalysis;
@@ -320,7 +320,7 @@ namespace osu.Game.Users
         [Description("Guyana")]
         GY,
 
-        [Description("Hong Kong")]
+        [Description("Hong Kong, China")]
         HK,
 
         [Description("Heard Island and McDonald Islands")]
@@ -479,7 +479,7 @@ namespace osu.Game.Users
         [Description("Mongolia")]
         MN,
 
-        [Description("Macau")]
+        [Description("Macau, China")]
         MO,
 
         [Description("Northern Mariana Islands")]
@@ -719,7 +719,7 @@ namespace osu.Game.Users
         [Description("Tuvalu")]
         TV,
 
-        [Description("Taiwan")]
+        [Description("Taiwan, China")]
         TW,
 
         [Description("United Republic of Tanzania")]
