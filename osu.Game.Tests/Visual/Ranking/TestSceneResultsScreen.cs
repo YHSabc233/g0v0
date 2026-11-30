@@ -19,8 +19,6 @@ using osu.Framework.Testing;
 using osu.Framework.Utils;
 using osu.Game.Beatmaps;
 using osu.Game.Database;
-using osu.Game.Configuration;
-using osu.Game.Graphics.Containers;
 using osu.Game.Graphics.Sprites;
 using osu.Game.Graphics.UserInterface;
 using osu.Game.Online;
@@ -66,9 +64,6 @@ namespace osu.Game.Tests.Visual.Ranking
 
         [Resolved]
         private SkinManager skins { get; set; }
-
-        [Resolved]
-        private OsuConfigManager config { get; set; }
 
         private DummyAPIAccess dummyAPI => (DummyAPIAccess)API;
 
@@ -146,7 +141,6 @@ namespace osu.Game.Tests.Visual.Ranking
         [Test]
         public void TestLegacyReplaySlotAndHeader()
         {
-            TestResultsScreen screen = null;
             AddStep("use classic skin", () => skins.CurrentSkinInfo.Value = skins.DefaultClassicSkin.SkinInfo);
             AddStep("load results without a player", () =>
             {
@@ -155,7 +149,7 @@ namespace osu.Game.Tests.Visual.Ranking
 
                 var stack = new OsuScreenStack { RelativeSizeAxes = Axes.Both };
                 Child = stack;
-                stack.Push(screen = createResultsScreen(score));
+                stack.Push(createResultsScreen(score));
             });
             AddUntilStep("legacy panel loaded", () => this.ChildrenOfType<LegacyRankingPanel>().Any(p => p.IsLoaded));
             AddAssert("retry hidden", () => !this.ChildrenOfType<LegacyRankingRetryButton>().Single().IsShown);
@@ -249,7 +243,7 @@ namespace osu.Game.Tests.Visual.Ranking
                 score = TestResources.CreateTestScoreInfo();
                 score.User = API.LocalUser.Value;
                 score.OnlineID = 1234;
-                score.BeatmapInfo.Status = BeatmapOnlineStatus.Ranked;
+                score.BeatmapInfo!.Status = BeatmapOnlineStatus.Ranked;
                 score.BeatmapInfo.OnlineID = Math.Max(1, score.BeatmapInfo.OnlineID);
 
                 dummyAPI.AddHandler(request =>
@@ -497,7 +491,7 @@ namespace osu.Game.Tests.Visual.Ranking
             AddUntilStep("scores fetched", () => ((IResultsScreenV2)screen).Scores.Count > 1);
             AddStep("select another score", () => ((IResultsScreenV2)screen).SelectScore(((IResultsScreenV2)screen).Scores.Last()));
             AddUntilStep("panel follows the selection", () => screen.ChildrenOfType<V2ResultsPanel>().SingleOrDefault()?.IsLoaded == true
-                                                                && !ReferenceEquals(screen.SelectedScore.Value, score));
+                                                              && !ReferenceEquals(screen.SelectedScore.Value, score));
             AddAssert("back exits", () => !screen.OnBackButton());
         }
 
@@ -788,7 +782,7 @@ namespace osu.Game.Tests.Visual.Ranking
             Mod[] initialGlobalMods = null;
 
             // The previous test's results screen still holds the mods lease until it is disposed.
-            AddStep("clear previous results", () => Clear());
+            AddStep("clear previous results", Clear);
             AddUntilStep("mods lease returned", () => !SelectedMods.Disabled);
             AddStep("set global mods", () =>
             {
@@ -816,7 +810,7 @@ namespace osu.Game.Tests.Visual.Ranking
             AddAssert("online ranking overlay active", () => ((IResultsScreenV2)screen).ActiveOverlay.Value == ResultsV2OverlayMode.OnlineRanking);
             AddStep("close online ranking", () => screen.OnBackButton());
 
-            AddStep("clear results", () => Clear());
+            AddStep("clear results", Clear);
             AddUntilStep("mods lease returned", () => !SelectedMods.Disabled);
             AddStep("reset mods", () => SelectedMods.SetDefault());
         }
@@ -854,7 +848,7 @@ namespace osu.Game.Tests.Visual.Ranking
 
         private static SkinnableResultsView view(ResultsScreen screen) => screen.ChildrenOfType<SkinnableResultsView>().Single();
 
-        private TestResultsScreen createResultsScreen(ScoreInfo score = null) =>new TestResultsScreen(score ?? TestResources.CreateTestScoreInfo());
+        private TestResultsScreen createResultsScreen(ScoreInfo score = null) => new TestResultsScreen(score ?? TestResources.CreateTestScoreInfo());
 
         private UnrankedSoloResultsScreen createUnrankedSoloResultsScreen() => new UnrankedSoloResultsScreen(TestResources.CreateTestScoreInfo());
 
