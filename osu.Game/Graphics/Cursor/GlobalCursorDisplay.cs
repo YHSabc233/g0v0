@@ -28,9 +28,28 @@ namespace osu.Game.Graphics.Cursor
 
         CursorContainer IProvideCursor.Cursor => UseGameplayCursor && gameplayCursor != null ? gameplayCursor : MenuCursor;
 
-        internal bool UseGameplayCursor;
+        internal bool UseGameplayCursor
+        {
+            get => useGameplayCursor;
+            set
+            {
+                if (useGameplayCursor == value)
+                    return;
+
+                useGameplayCursor = value;
+
+                if (value)
+                    Schedule(ensureGameplayCursor);
+            }
+        }
+
+        private bool useGameplayCursor;
+
         private CursorContainer? gameplayCursor;
         private CursorContainer? displayedCursor;
+
+        private RulesetInfo? gameplayRuleset;
+        private ScreenshotManager? screenshotManager;
 
         public MenuCursorContainer MenuCursor { get; }
 
@@ -62,9 +81,25 @@ namespace osu.Game.Graphics.Cursor
             if (skinSource == null)
                 return;
 
-            var ruleset = rulesets.GetRuleset(0)?.CreateInstance();
-            gameplayCursor = ruleset?.CreateMenuCursor();
-            if (gameplayCursor == null || ruleset == null)
+            gameplayRuleset = rulesets.GetRuleset(0);
+            this.screenshotManager = screenshotManager;
+
+            if (useGameplayCursor)
+                ensureGameplayCursor();
+        }
+
+        /// <summary>
+        /// Builds the gameplay cursor the first time it is needed, rather than for every screen.
+        /// </summary>
+        private void ensureGameplayCursor()
+        {
+            if (gameplayCursor != null || gameplayRuleset == null)
+                return;
+
+            var ruleset = gameplayRuleset.CreateInstance();
+            gameplayCursor = ruleset.CreateMenuCursor();
+
+            if (gameplayCursor == null)
                 return;
 
             gameplayCursor.Hide();
