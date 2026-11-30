@@ -12,9 +12,12 @@ using osu.Game.Beatmaps.ControlPoints;
 using osu.Game.Beatmaps.Formats;
 using osu.Game.IO;
 using osu.Game.Rulesets.Mods;
+using osu.Game.Rulesets.Objects.Legacy;
 using osu.Game.Rulesets.Osu.Beatmaps;
 using osu.Game.Rulesets.Osu.Objects;
 using osu.Game.Rulesets.Osu.Objects.Drawables;
+using osu.Game.Screens.Play;
+using osu.Game.Skinning;
 using osuTK;
 using Decoder = osu.Game.Beatmaps.Formats.Decoder;
 
@@ -233,6 +236,16 @@ SliderTickRate:1
             Assert.That(sliders.Select(s => s.LegacyBodyDrawStateIgnoringNegativeSpinners), Is.All.Null);
         }
 
+        [TestCase(-2147481848, 450, true)]
+        [TestCase(-2147481847, 450, false)]
+        [TestCase(-2147481847, 1801, true)]
+        [TestCase(-165385, 450, false)]
+        [TestCase(0, 1800, false)]
+        public void TestLeadInOverflow(double startTime, double preempt, bool overflows)
+        {
+            Assert.That(MasterGameplayClockContainer.OverflowsLegacyLeadIn(startTime, preempt), Is.EqualTo(overflows));
+        }
+
         [Test]
         public void TestPreV5HoldAppliesOffsetOnce()
         {
@@ -387,6 +400,24 @@ Mode: 0
 
             Assert.That(modernSpinner.SpinsRequired, Is.GreaterThan(0));
             Assert.That(modernSpinner.NestedHitObjects.Count, Is.LessThanOrEqualTo(5000));
+        }
+
+        [TestCase(HitSampleInfo.HIT_NORMAL, false, 0.8)]
+        [TestCase(HitSampleInfo.HIT_WHISTLE, false, 0.85)]
+        [TestCase(HitSampleInfo.HIT_CLAP, false, 0.85)]
+        [TestCase(HitSampleInfo.HIT_FINISH, false, 1.0)]
+        [TestCase(HitSampleInfo.HIT_NORMAL, true, 1.0)]
+        public void TestHitSampleVolumeWeights(string sampleName, bool fileSample, double expectedWeight)
+        {
+            ISampleInfo info = fileSample
+                ? new ConvertHitObjectParser.FileHitSampleInfo("custom.wav", 50)
+                : new HitSampleInfo(sampleName, volume: 50);
+
+            var sample = new PoolableSkinnableSample(info);
+            Assert.That(sample.AggregateVolume.Value, Is.EqualTo(0.5 * expectedWeight).Within(1e-12));
+
+            var uiSample = new PoolableSkinnableSample(new SampleInfo("menuhit"));
+            Assert.That(uiSample.AggregateVolume.Value, Is.EqualTo(1.0).Within(1e-12));
         }
 
         private static OsuHitObject[] convert(string text = beatmap_text)
