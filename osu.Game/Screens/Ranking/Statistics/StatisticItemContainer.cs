@@ -95,6 +95,11 @@ namespace osu.Game.Screens.Ranking.Statistics
                         : new StatisticItemHeader
                         {
                             Text = item.Name,
+                            Margin = new MarginPadding
+                            {
+                                Horizontal = 12,
+                                Top = 8,
+                            }
                         },
                 }
             };

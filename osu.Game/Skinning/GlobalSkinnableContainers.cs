@@ -1,7 +1,8 @@
 // Copyright (c) ppy Pty Ltd <contact@ppy.sh> & GooGuTeam. Licensed under the MIT Licence.
 // See the LICENCE & LICENCE-OSU file in the repository root for full licence text.
 
-using System.ComponentModel;
+using osu.Framework.Localisation;
+using osu.Game.Localisation;
 
 namespace osu.Game.Skinning
 {
@@ -10,28 +11,28 @@ namespace osu.Game.Skinning
     /// </summary>
     public enum GlobalSkinnableContainers
     {
-        [Description("HUD")]
+        [LocalisableDescription(typeof(SkinEditorStrings), nameof(SkinEditorStrings.MainHUDComponents))]
         MainHUDComponents,
 
-        [Description("Song select")]
+        [LocalisableDescription(typeof(SkinEditorStrings), nameof(SkinEditorStrings.SongSelect))]
         SongSelect,
 
-        [Description("Playfield")]
+        [LocalisableDescription(typeof(SkinEditorStrings), nameof(SkinEditorStrings.Playfield))]
         Playfield,
 
-        [Description("Results")]
+        [LocalisableDescription(typeof(SkinEditorStrings), nameof(SkinEditorStrings.Results))]
         Results,
 
         /// <summary>
         /// Results components drawn behind the scrolling <see cref="Results"/> page, which stay in place while it scrolls.
         /// </summary>
-        [Description("Results (background)")]
+        [LocalisableDescription(typeof(SkinEditorStrings), nameof(SkinEditorStrings.ResultsBackground))]
         ResultsBackground,
 
         /// <summary>
         /// Results components drawn over the scrolling <see cref="Results"/> page, which stay in place while it scrolls.
         /// </summary>
-        [Description("Results (foreground)")]
+        [LocalisableDescription(typeof(SkinEditorStrings), nameof(SkinEditorStrings.ResultsForeground))]
         ResultsForeground,
     }
 }

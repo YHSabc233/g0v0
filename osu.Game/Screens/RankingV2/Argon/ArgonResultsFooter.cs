@@ -207,7 +207,7 @@ namespace osu.Game.Screens.RankingV2.Argon
                     Icon = OsuIcon.Reel,
                     Action = () => results?.WatchReplay(),
                     DarkerColour = colours.Lime3,
-                    LighterColour = colours.Lime1,
+                    LighterColour = colours.Lime4,
                 },
                 playAgainButton = new ShearedButtonWithIcon
                 {
@@ -216,7 +216,7 @@ namespace osu.Game.Screens.RankingV2.Argon
                     Icon = OsuIcon.ArrowCycle,
                     Action = () => results?.Retry(),
                     DarkerColour = colours.Blue3,
-                    LighterColour = colours.Blue1,
+                    LighterColour = colours.Blue4,
                 }
             ];
 

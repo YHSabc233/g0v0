@@ -5,7 +5,9 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
+using osu.Framework.Bindables;
 using osu.Framework.Localisation;
+using osu.Game.Configuration;
 using osu.Game.Localisation.Osu;
 using osu.Game.Rulesets.Mods;
 using osu.Game.Rulesets.Objects.Types;
@@ -21,6 +23,9 @@ namespace osu.Game.Rulesets.Osu.Mods
 {
     public class OsuModRelax : ModRelax, IUpdatableByPlayfield, IApplicableToDrawableRuleset<OsuHitObject>, IApplicableToPlayer, IHasNoTimedInputs
     {
+        [SettingSource(typeof(ModsStrings), nameof(ModsStrings.RelaxPerfectTimingLabel), nameof(ModsStrings.RelaxPerfectTimingDescription))]
+        public Bindable<bool> PerfectTiming { get; } = new BindableBool();
+
         public override LocalisableString Description => ModsStrings.RelaxDescription;
 
         public override Type[] IncompatibleMods =>
@@ -33,6 +38,7 @@ namespace osu.Game.Rulesets.Osu.Mods
 
         private bool isDownState;
         private bool wasLeft;
+        private double lastProcessTime;
 
         private OsuInputManager osuInputManager = null!;
 
@@ -102,7 +108,7 @@ namespace osu.Game.Rulesets.Osu.Mods
                         if (!slider.HeadCircle.IsHit)
                             handleHitCircle(slider.HeadCircle);
 
-                        requiresHold |= slider.SliderInputManager.IsMouseInFollowArea(slider.Tracking.Value);
+                        requiresHold |= PerfectTiming.Value || slider.SliderInputManager.IsMouseInFollowArea(slider.Tracking.Value);
                         break;
 
                     case DrawableSpinner spinner:
@@ -122,16 +128,28 @@ namespace osu.Game.Rulesets.Osu.Mods
             else if (isDownState && time - lastStateChangeTime > AutoGenerator.KEY_UP_DELAY)
                 changeState(false);
 
+            lastProcessTime = time;
+
             void handleHitCircle(DrawableHitCircle circle)
             {
-                if (!circle.HitArea.IsHovered)
-                    return;
-
-                if (circle.HitObject is HitCircle { LegacyHoldEndTime: not null })
-                    return;
-
                 Debug.Assert(circle.HitObject.HitWindows != null);
-                requiresHit |= circle.HitObject.HitWindows.CanBeHit(time - circle.HitObject.StartTime);
+
+                if (PerfectTiming.Value)
+                {
+                    // Trigger a click only when crossing the start time value.
+                    requiresHit |= lastProcessTime < circle.HitObject.StartTime && time >= circle.HitObject.StartTime;
+                }
+                else
+                {
+                    // Wait until the cursor is hovering over the circle before we click.
+                    if (!circle.HitArea.IsHovered)
+                        return;
+
+                    if (circle.HitObject is HitCircle { LegacyHoldEndTime: not null })
+                        return;
+
+                    requiresHit |= circle.HitObject.HitWindows.CanBeHit(time - circle.HitObject.StartTime);
+                }
             }
 
             void changeState(bool down)

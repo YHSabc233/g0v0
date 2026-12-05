@@ -40,6 +40,7 @@ namespace osu.Game.Online
             (typeof(ForceGameplayStartCountdown), typeof(MultiplayerCountdown)),
             (typeof(ServerShuttingDownCountdown), typeof(MultiplayerCountdown)),
             (typeof(ReminderCountdown), typeof(MultiplayerCountdown)),
+            (typeof(TournamentCountdown), typeof(MultiplayerCountdown)),
 
             // metadata
             (typeof(UserActivity.ChoosingBeatmap), typeof(UserActivity)),

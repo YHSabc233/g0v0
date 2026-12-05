@@ -112,8 +112,9 @@ namespace osu.Game.Database
         /// 50   2025-07-11    Add UserTags to BeatmapMetadata.
         /// 51   2025-07-22    Add ScoreInfo.Pauses.
         /// 52   2026-07-28    Add RealmOnlineAsset.
+        /// 53   2026-11-27    Add BeatmapSetInfo.OnlineOffset.
         /// </summary>
-        public const int SCHEMA_VERSION = 52;
+        public const int SCHEMA_VERSION = 53;
 
         /// <summary>
         /// Lock object which is held during <see cref="BlockAllOperations"/> sections, blocking realm retrieval during blocking periods.

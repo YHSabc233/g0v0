@@ -12,10 +12,10 @@ using osu.Framework.Extensions.IEnumerableExtensions;
 using osu.Framework.Graphics;
 using osu.Framework.Graphics.Containers;
 using osu.Framework.Graphics.Shapes;
+using osu.Framework.Localisation;
 using osu.Game.Configuration;
 using osu.Game.Extensions;
 using osu.Game.Graphics.UserInterfaceV2;
-using osu.Framework.Localisation;
 using osu.Game.Localisation;
 using osu.Game.Overlays.Settings.Templates;
 using osu.Game.Screens.Play.PlayerSettings;
@@ -26,6 +26,15 @@ namespace osu.Game.Overlays.Settings.Sections.Audio
     public partial class AudioOffsetAdjustControl : CompositeDrawable, IFilterable
     {
         private const int notch_container_height = 10;
+
+        public IEnumerable<LocalisableString> FilterTerms => filterableGroup.FilterTerms;
+
+        public bool MatchingFilter
+        {
+            set => this.FadeTo(value ? 1 : 0);
+        }
+
+        public bool FilteringActive { get; set; }
 
         public Bindable<double> Current
         {
@@ -39,41 +48,10 @@ namespace osu.Game.Overlays.Settings.Sections.Audio
 
         public readonly Bindable<double?> SuggestedOffset = new Bindable<double?>();
 
+        private SettingsFilterableGroup filterableGroup = null!;
         private Container<Circle> notchContainer = null!;
         private SettingsNote hintNote = null!;
         private RoundedButton applySuggestion = null!;
-
-        public IEnumerable<LocalisableString> FilterTerms
-        {
-            get
-            {
-                yield return AudioSettingsStrings.AudioOffset;
-                yield return AudioSettingsStrings.ApplySuggestedOffset;
-                yield return AudioSettingsStrings.SuggestedOffsetNote;
-
-                if (hintNote?.Current.Value is SettingsNote.Data lazerData && lazerData.Text != default)
-                    yield return lazerData.Text;
-            }
-        }
-
-        private bool matchingFilter = true;
-
-        public bool MatchingFilter
-        {
-            get => matchingFilter;
-            set
-            {
-                bool wasPresent = IsPresent;
-                matchingFilter = value;
-
-                if (IsPresent != wasPresent)
-                    Invalidate(Invalidation.Presence);
-            }
-        }
-
-        public override bool IsPresent => base.IsPresent && MatchingFilter;
-
-        public bool FilteringActive { get; set; }
 
         [Resolved(canBeNull: true)]
         private ISettingsTemplate? template { get; set; }
@@ -93,7 +71,7 @@ namespace osu.Game.Overlays.Settings.Sections.Audio
 
             if (template?.UseStableLayouts == true)
             {
-                InternalChild = new FillFlowContainer
+                InternalChild = filterableGroup = new SettingsFilterableGroup
                 {
                     RelativeSizeAxes = Axes.X,
                     AutoSizeAxes = Axes.Y,
@@ -123,10 +101,11 @@ namespace osu.Game.Overlays.Settings.Sections.Audio
                         }
                     }
                 };
+
                 return;
             }
 
-            InternalChild = new FillFlowContainer
+            InternalChild = filterableGroup = new SettingsFilterableGroup
             {
                 RelativeSizeAxes = Axes.X,
                 AutoSizeAxes = Axes.Y,

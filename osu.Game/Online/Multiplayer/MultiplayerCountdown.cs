@@ -19,6 +19,7 @@ namespace osu.Game.Online.Multiplayer
     [Union(3, typeof(MatchmakingStageCountdown))]
     [Union(4, typeof(RankedPlayStageCountdown))]
     [Union(5, typeof(ReminderCountdown))]
+    [Union(6, typeof(TournamentCountdown))]
     public abstract class MultiplayerCountdown
     {
         /// <summary>

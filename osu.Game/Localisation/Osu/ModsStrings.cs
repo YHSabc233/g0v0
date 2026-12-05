@@ -85,6 +85,16 @@ namespace osu.Game.Localisation.Osu
         public static LocalisableString RelaxDescription => new TranslatableString(getKey(@"relax_description"), @"You don't need to click. Give your clicking/tapping fingers a break from the heat of things.");
 
         /// <summary>
+        /// "Perfect timing"
+        /// </summary>
+        public static LocalisableString RelaxPerfectTimingLabel => new TranslatableString(getKey(@"relax_perfect_timing_label"), @"Perfect timing");
+
+        /// <summary>
+        /// "Make things harder by only triggering hits precisely at objects' start times."
+        /// </summary>
+        public static LocalisableString RelaxPerfectTimingDescription => new TranslatableString(getKey(@"relax_perfect_timing_description"), @"Make things harder by only triggering hits precisely at objects' start times.");
+
+        /// <summary>
         /// "You must only use one key!"
         /// </summary>
         public static LocalisableString SingleTapDescription => new TranslatableString(getKey(@"single_tap_description"), @"You must only use one key!");

@@ -394,13 +394,17 @@ namespace osu.Game.Graphics.UserInterfaceV2
             {
                 this.colourProvider = colourProvider;
 
-                ItemsContainer.Padding = new MarginPadding(9);
+                ItemsContainer.Padding = new MarginPadding { Horizontal = 9, Vertical = 9 - FormControlBackground.BORDER_THICKNESS };
 
                 MaskingContainer.BorderThickness = FormControlBackground.BORDER_THICKNESS;
                 MaskingContainer.CornerExponent = FormControlBackground.CORNER_EXPONENT;
                 MaskingContainer.BorderColour = colourProvider.Highlight1;
 
                 colourProvider.ColoursChanged += updateTheme;
+
+                ContentContainer.Masking = true;
+                ContentContainer.RelativeSizeAxes = Axes.X;
+                ContentContainer.Margin = new MarginPadding { Top = FormControlBackground.BORDER_THICKNESS };
             }
 
             protected override void AnimateOpen()
@@ -420,6 +424,21 @@ namespace osu.Game.Graphics.UserInterfaceV2
             }
 
             private void updateTheme() => MaskingContainer.BorderColour = colourProvider.Highlight1;
+
+            protected override void Update()
+            {
+                base.Update();
+
+                ContentContainer.Height = Math.Max(DrawHeight - FormControlBackground.BORDER_THICKNESS * 2.0f, 0.0f);
+            }
+
+            protected override void UpdateSize(Vector2 newSize)
+            {
+                if (newSize.Y > 0)
+                    newSize.Y = Math.Min(newSize.Y + FormControlBackground.BORDER_THICKNESS * 2.0f, MaxHeight);
+
+                base.UpdateSize(newSize);
+            }
 
             protected override void Dispose(bool isDisposing)
             {

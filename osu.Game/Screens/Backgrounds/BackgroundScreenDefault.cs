@@ -119,6 +119,9 @@ namespace osu.Game.Screens.Backgrounds
         /// <returns>Whether a new background was queued for load. May return false if the current background is still valid.</returns>
         public virtual bool Next()
         {
+            cancellationTokenSource?.Cancel();
+            nextTask?.Cancel();
+
             var nextBackground = createBackground();
 
             // in the case that the background hasn't changed, we want to avoid cancelling any tasks that could still be loading.
@@ -136,10 +139,9 @@ namespace osu.Game.Screens.Backgrounds
                 return false;
             }
 
-            Logger.Log(@"🌅 Global background change queued");
-
-            cancellationTokenSource?.Cancel();
             cancellationTokenSource = new CancellationTokenSource();
+
+            Logger.Log(@"🌅 Global background change queued");
 
             nextTask?.Cancel();
             pendingBackground = nextBackground;

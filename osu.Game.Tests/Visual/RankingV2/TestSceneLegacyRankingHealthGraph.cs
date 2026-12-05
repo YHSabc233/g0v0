@@ -8,7 +8,6 @@ using osu.Framework.Allocation;
 using osu.Framework.Bindables;
 using osu.Framework.Graphics.Lines;
 using osu.Framework.Testing;
-using osu.Framework.Utils;
 using osu.Game.Rulesets;
 using osu.Game.Rulesets.Osu;
 using osu.Game.Rulesets.Osu.Objects;
@@ -87,7 +86,7 @@ namespace osu.Game.Tests.Visual.RankingV2
             var graph = new List<HealthValue>();
 
             for (int i = 0; i < healthPoints; ++i)
-                graph.Add(new HealthValue(1500 * i, RNG.NextDouble()));
+                graph.Add(new HealthValue(1500 * i, 1));
 
             var score = new ScoreInfo
             {
