@@ -1,5 +1,5 @@
-// Copyright (c) ppy Pty Ltd <contact@ppy.sh>. Licensed under the MIT Licence.
-// See the LICENCE-OSU file in the repository root for full licence text.
+// Copyright (c) ppy Pty Ltd <contact@ppy.sh> & GooGuTeam. Licensed under the MIT Licence.
+// See the LICENCE & LICENCE-OSU file in the repository root for full licence text.
 
 using System;
 using System.Collections.Generic;
@@ -228,7 +228,7 @@ namespace osu.Game.Screens.Select
                 }
 
                 private void updateAbsoluteDate()
-                    => absoluteDate.Text = score.Date.ToLocalTime().ToLocalisableString(prefer24HourTime.Value ? @"d MMMM yyyy HH:mm" : @"d MMMM yyyy h:mm tt");
+                    => absoluteDate.Text = new LocalisableString(new LocalisedDate(score.Date.ToLocalTime(), DateFormatStyle.DateTime, prefer24HourTime.Value));
             }
 
             public partial class StatisticRow : CompositeDrawable

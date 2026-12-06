@@ -1,5 +1,5 @@
-// Copyright (c) ppy Pty Ltd <contact@ppy.sh>. Licensed under the MIT Licence.
-// See the LICENCE-OSU file in the repository root for full licence text.
+// Copyright (c) ppy Pty Ltd <contact@ppy.sh> & GooGuTeam. Licensed under the MIT Licence.
+// See the LICENCE & LICENCE-OSU file in the repository root for full licence text.
 
 using System.Collections.Generic;
 using System.Linq;
@@ -42,8 +42,9 @@ namespace osu.Game.Online.Rooms
         /// <summary>
         /// Returns the total duration from the <see cref="PlaylistItem"/> in playlist order from the supplied <paramref name="playlist"/>,
         /// </summary>
-        public static string GetTotalDuration(this IReadOnlyList<PlaylistItem> playlist, RulesetStore rulesetStore) =>
-            playlist.Select(p =>
+        public static string GetTotalDuration(this IReadOnlyList<PlaylistItem> playlist, RulesetStore rulesetStore)
+        {
+            double totalMilliseconds = playlist.Select(p =>
             {
                 double rate = 1;
 
@@ -54,6 +55,9 @@ namespace osu.Game.Online.Rooms
                 }
 
                 return p.Beatmap.Length / rate;
-            }).Sum().Milliseconds().Humanize(minUnit: TimeUnit.Second, maxUnit: TimeUnit.Hour, precision: 2);
+            }).Sum();
+
+            return HumanizerUtils.Humanize(totalMilliseconds.Milliseconds(), minUnit: TimeUnit.Second, maxUnit: TimeUnit.Hour, precision: 2);
+        }
     }
 }

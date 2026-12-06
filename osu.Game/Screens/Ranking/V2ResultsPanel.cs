@@ -427,7 +427,7 @@ namespace osu.Game.Screens.Ranking
                     {
                         Position = new Vector2(106, 593),
                         MaxWidth = 190,
-                        Text = ResultsScreenStrings.AchievedOn(score.Date.ToLocalTime().ToString("yyyy/MM/dd HH:mm")),
+                        Text = ResultsScreenStrings.AchievedOnDate(score.Date.ToLocalTime()),
                         Font = OsuFont.Default.With(size: 10),
                         Shadow = false,
                     },

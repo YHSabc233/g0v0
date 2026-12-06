@@ -18,6 +18,7 @@ using osu.Game.Rulesets.Mods;
 using osu.Game.Rulesets.UI;
 using osu.Framework.Bindables;
 using osu.Game.Configuration;
+using osu.Game.Utils;
 
 namespace osu.Game.Online.Leaderboards
 {
@@ -138,7 +139,7 @@ namespace osu.Game.Online.Leaderboards
             if (displayedScore != null)
             {
                 timestampLabel.Text = LocalisableString.Format("Played on {0}",
-                    displayedScore.Date.ToLocalTime().ToLocalisableString(prefer24HourTime.Value ? @"d MMMM yyyy HH:mm" : @"d MMMM yyyy h:mm tt"));
+                    new LocalisedDate(displayedScore.Date.ToLocalTime(), DateFormatStyle.DateTime, prefer24HourTime.Value));
             }
         }
 

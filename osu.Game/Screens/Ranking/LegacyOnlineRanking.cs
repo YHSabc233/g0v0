@@ -37,6 +37,7 @@ using osu.Game.Screens.RankingV2;
 using osu.Game.Screens.Select;
 using osu.Game.Skinning;
 using osu.Game.Skinning.Select;
+using osu.Game.Utils;
 using osuTK;
 using osuTK.Graphics;
 using Realms;
@@ -663,7 +664,9 @@ namespace osu.Game.Screens.Ranking
                 var metadata = score.BeatmapInfo!.BeatmapSet?.Metadata ?? score.BeatmapInfo.Metadata;
                 var artist = new RomanisableString(metadata.ArtistUnicode, metadata.Artist);
                 var title = new RomanisableString(metadata.TitleUnicode, metadata.Title);
-                string since = beatmap.BeatmapSet?.Ranked?.ToString(@"MMM, yyyy") ?? @"unknown";
+                string since = beatmap.BeatmapSet?.Ranked is DateTimeOffset ranked
+                    ? new LocalisedDate(ranked, DateFormatStyle.MonthYear).ToString()
+                    : @"unknown";
                 int passRate = (int)(beatmap.PassCount * 100f / beatmap.PlayCount);
 
                 beatmapInfo.Children = new Drawable[]

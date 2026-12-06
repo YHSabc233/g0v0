@@ -1,9 +1,8 @@
-// Copyright (c) ppy Pty Ltd <contact@ppy.sh>. Licensed under the MIT Licence.
-// See the LICENCE-OSU file in the repository root for full licence text.
+// Copyright (c) ppy Pty Ltd <contact@ppy.sh> & GooGuTeam. Licensed under the MIT Licence.
+// See the LICENCE & LICENCE-OSU file in the repository root for full licence text.
 
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.Linq;
 using Humanizer;
 using osu.Framework.Allocation;
@@ -37,6 +36,7 @@ using osu.Game.Resources.Localisation.Web;
 using osu.Game.Screens.OnlinePlay.Matchmaking.Match.Results;
 using osu.Game.Screens.Play;
 using osu.Game.Users;
+using osu.Game.Utils;
 using osuTK;
 
 namespace osu.Game.Screens.OnlinePlay.Matchmaking.Match
@@ -459,7 +459,7 @@ namespace osu.Game.Screens.OnlinePlay.Matchmaking.Match
             if (userScore.Placement == null)
                 return;
 
-            rankText.Text = userScore.Placement.Value.Ordinalize(CultureInfo.CurrentCulture);
+            rankText.Text = userScore.Placement.Value.Ordinalize(HumanizerUtils.Culture);
             rankText.FadeColour(SubScreenResults.ColourForPlacement(userScore.Placement.Value));
             scoreText.Text = $"{userScore.Points} pts";
         });

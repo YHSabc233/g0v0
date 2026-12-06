@@ -21,6 +21,7 @@ using osu.Game.Online.Rooms;
 using osu.Game.Overlays;
 using osu.Game.Rulesets;
 using osu.Game.Screens.OnlinePlay.Match.Components;
+using osu.Game.Utils;
 using osuTK;
 using Container = osu.Framework.Graphics.Containers.Container;
 
@@ -484,7 +485,7 @@ namespace osu.Game.Screens.OnlinePlay.Playlists
                 Menu.MaxHeight = 100;
             }
 
-            protected override LocalisableString GenerateItemText(TimeSpan item) => item.Humanize(maxUnit: TimeUnit.Month);
+            protected override LocalisableString GenerateItemText(TimeSpan item) => HumanizerUtils.Humanize(item, maxUnit: TimeUnit.Month);
         }
     }
 }

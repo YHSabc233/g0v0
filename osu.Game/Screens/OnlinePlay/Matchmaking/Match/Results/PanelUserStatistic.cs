@@ -1,7 +1,6 @@
-// Copyright (c) ppy Pty Ltd <contact@ppy.sh>. Licensed under the MIT Licence.
-// See the LICENCE-OSU file in the repository root for full licence text.
+// Copyright (c) ppy Pty Ltd <contact@ppy.sh> & GooGuTeam. Licensed under the MIT Licence.
+// See the LICENCE & LICENCE-OSU file in the repository root for full licence text.
 
-using System.Globalization;
 using Humanizer;
 using osu.Framework.Allocation;
 using osu.Framework.Graphics;
@@ -10,6 +9,7 @@ using osu.Framework.Graphics.Shapes;
 using osu.Game.Graphics;
 using osu.Game.Graphics.Sprites;
 using osu.Game.Overlays;
+using osu.Game.Utils;
 using osuTK;
 
 namespace osu.Game.Screens.OnlinePlay.Matchmaking.Match.Results
@@ -67,7 +67,7 @@ namespace osu.Game.Screens.OnlinePlay.Matchmaking.Match.Results
                                         Anchor = Anchor.Centre,
                                         Origin = Anchor.Centre,
                                         Font = OsuFont.Default.With(weight: FontWeight.Bold),
-                                        Text = position.Ordinalize(CultureInfo.CurrentCulture),
+                                        Text = position.Ordinalize(HumanizerUtils.Culture),
                                         Colour = colourProvider.Background4,
                                     },
                                 }
