@@ -1,5 +1,5 @@
-// Copyright (c) ppy Pty Ltd <contact@ppy.sh>. Licensed under the MIT Licence.
-// See the LICENCE-OSU file in the repository root for full licence text.
+// Copyright (c) ppy Pty Ltd <contact@ppy.sh> & GooGuTeam. Licensed under the MIT Licence.
+// See the LICENCE & LICENCE-OSU file in the repository root for full licence text.
 
 using System;
 using System.Diagnostics;
@@ -19,6 +19,8 @@ namespace osu.Game.Rulesets.Osu.Objects.Drawables.Connections
         // Todo: These shouldn't be constants
         public const int SPACING = 32;
         public const double PREEMPT = 800;
+
+        public const float MAX_DISTANCE = 10000;
 
         public DrawablePool<FollowPoint>? Pool { private get; set; }
 
@@ -61,6 +63,14 @@ namespace osu.Game.Rulesets.Osu.Objects.Drawables.Connections
             Vector2 endPosition = end.StackedPosition;
 
             Vector2 distanceVector = endPosition - startPosition;
+
+            // To avoid NaN.
+            if (!(distanceVector.Length <= MAX_DISTANCE))
+            {
+                entry.LifetimeEnd = startTime;
+                return;
+            }
+
             int distance = (int)distanceVector.Length;
             float rotation = (float)(Math.Atan2(distanceVector.Y, distanceVector.X) * (180 / Math.PI));
 

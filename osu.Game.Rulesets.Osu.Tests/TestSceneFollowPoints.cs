@@ -1,5 +1,5 @@
-// Copyright (c) ppy Pty Ltd <contact@ppy.sh>. Licensed under the MIT Licence.
-// See the LICENCE-OSU file in the repository root for full licence text.
+// Copyright (c) ppy Pty Ltd <contact@ppy.sh> & GooGuTeam. Licensed under the MIT Licence.
+// See the LICENCE & LICENCE-OSU file in the repository root for full licence text.
 
 #nullable disable
 
@@ -127,6 +127,20 @@ namespace osu.Game.Rulesets.Osu.Tests
 
             reorderObjectStep(startIndex, endIndex);
 
+            assertGroups();
+        }
+
+        [Test]
+        public void TestExtremeDistanceHasNoPoints()
+        {
+            addObjectsStep(() => new OsuHitObject[]
+            {
+                new HitCircle { Position = new Vector2(20000, 100) },
+                new HitCircle { Position = new Vector2(300, 100) },
+            });
+
+            // The connection otherwise lasts until its last point has faded out.
+            AddUntilStep("no points", () => getEntry(0).LifetimeEnd, () => Is.EqualTo(getObject(0).HitObject.StartTime));
             assertGroups();
         }
 
