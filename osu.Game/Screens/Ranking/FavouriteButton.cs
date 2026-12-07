@@ -148,7 +148,7 @@ namespace osu.Game.Screens.Ranking
             {
                 notifications?.Post(new SimpleErrorNotification
                 {
-                    Text = e.Message,
+                    Text = e.GetDisplayMessage(),
                     Icon = FontAwesome.Solid.Times,
                 });
 

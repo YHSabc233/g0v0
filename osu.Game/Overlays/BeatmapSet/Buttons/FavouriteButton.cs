@@ -81,7 +81,7 @@ namespace osu.Game.Overlays.BeatmapSet.Buttons
                 {
                     notifications?.Post(new SimpleErrorNotification
                     {
-                        Text = e.Message,
+                        Text = e.GetDisplayMessage(),
                         Icon = FontAwesome.Solid.Times,
                     });
 

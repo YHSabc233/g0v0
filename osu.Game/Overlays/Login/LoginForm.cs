@@ -133,10 +133,10 @@ namespace osu.Game.Overlays.Login
 
             password.OnCommit += (_, _) => performLogin();
 
-            if (api.LastLoginError?.Message is string error)
+            if (api.LastLoginError is { Message.Length: > 0 } loginError)
             {
                 errorText.Alpha = 1;
-                errorText.AddErrors(new[] { error });
+                errorText.AddErrors(new[] { loginError.GetDisplayMessage() });
             }
         }
 

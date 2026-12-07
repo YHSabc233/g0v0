@@ -250,7 +250,7 @@ namespace osu.Game.Screens.Select
                 {
                     notifications?.Post(new SimpleErrorNotification
                     {
-                        Text = e.Message,
+                        Text = e.GetDisplayMessage(),
                         Icon = FontAwesome.Solid.Times,
                     });
 

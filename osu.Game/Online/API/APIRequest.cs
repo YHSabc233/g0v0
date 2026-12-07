@@ -1,5 +1,5 @@
-﻿// Copyright (c) ppy Pty Ltd <contact@ppy.sh>. Licensed under the MIT Licence.
-// See the LICENCE-OSU file in the repository root for full licence text.
+﻿// Copyright (c) ppy Pty Ltd <contact@ppy.sh> & GooGuTeam. Licensed under the MIT Licence.
+// See the LICENCE & LICENCE-OSU file in the repository root for full licence text.
 
 using System;
 using System.Diagnostics;
@@ -220,22 +220,9 @@ namespace osu.Game.Online.API
                 // in the case of a cancellation we don't care about whether there's an error in the response.
                 if (!(e is OperationCanceledException))
                 {
-                    string? responseString = WebRequest?.GetResponseString();
-
-                    // naive check whether there's an error in the response to avoid unnecessary JSON deserialisation.
-                    if (!string.IsNullOrEmpty(responseString) && responseString.Contains(@"""error"""))
-                    {
-                        try
-                        {
-                            // attempt to decode a displayable error string.
-                            var error = JsonConvert.DeserializeObject<DisplayableError>(responseString);
-                            if (error != null)
-                                e = new APIException(error.ErrorMessage, e, WebRequest?.ResponseStatusCode);
-                        }
-                        catch
-                        {
-                        }
-                    }
+                    // attempt to decode a displayable error, including a localisable message keyed by `msg_key`.
+                    if (ServerErrorResponse.TryParse(WebRequest?.GetResponseString(), out var error))
+                        e = new APIException(error.DisplayText, e, WebRequest?.ResponseStatusCode, error.LocalisedMessage);
                 }
 
                 Logger.Log($@"Failing request {this} ({e})", LoggingTarget.Network);
@@ -253,12 +240,6 @@ namespace osu.Game.Online.API
                 lock (completionStateLock)
                     return CompletionState == APIRequestCompletionState.Failed;
             }
-        }
-
-        private class DisplayableError
-        {
-            [JsonProperty("error")]
-            public string ErrorMessage { get; set; } = string.Empty;
         }
     }
 

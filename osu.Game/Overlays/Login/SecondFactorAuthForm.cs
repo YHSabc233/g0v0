@@ -81,10 +81,10 @@ namespace osu.Game.Overlays.Login
 
         private void updateLastError()
         {
-            if (api.LastLoginError?.Message is string error)
+            if (api.LastLoginError is { Message.Length: > 0 } loginError)
             {
                 errorText.Alpha = 1;
-                errorText.AddErrors(new[] { error });
+                errorText.AddErrors(new[] { loginError.GetDisplayMessage() });
             }
         }
 
@@ -224,7 +224,7 @@ namespace osu.Game.Overlays.Login
             {
                 var fallbackRequest = new VerificationMailFallbackRequest();
                 fallbackRequest.Success += showEmailVerification;
-                fallbackRequest.Failure += ex => errorText.Text = ex.Message;
+                fallbackRequest.Failure += ex => errorText.Text = ex.GetDisplayMessage();
                 Task.Run(() => api.Perform(fallbackRequest));
             });
             explainText.AddText(". You can also ");

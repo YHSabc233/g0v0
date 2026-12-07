@@ -4,6 +4,7 @@
 using System;
 using System.Net;
 using osu.Framework.IO.Network;
+using osu.Framework.Localisation;
 
 namespace osu.Game.Online.API
 {
@@ -19,5 +20,15 @@ namespace osu.Game.Online.API
                 WebRequestException requestException => requestException.StatusCode == statusCode,
                 _ => false,
             };
+
+        /// <summary>
+        /// The message to show to the user for a failed request.
+        /// </summary>
+        /// <remarks>
+        /// Prefers the translation of the server's <c>msg_key</c>, and falls back to the exception's own message
+        /// (which is the server's English text for API errors, or a framework message otherwise).
+        /// </remarks>
+        public static LocalisableString GetDisplayMessage(this Exception exception)
+            => exception is APIException { LocalisedMessage: { } localised } ? localised : exception.Message;
     }
 }

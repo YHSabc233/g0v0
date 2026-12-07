@@ -80,6 +80,9 @@ namespace osu.Game.Overlays
 
         private static LocalisableString getDescription(Exception? exception, LocalisableString fallback)
         {
+            if (exception is APIException { LocalisedMessage: { } localised })
+                return localised;
+
             if (exception is APIException { Message.Length: > 0 } apiException)
                 return apiException.Message;
 

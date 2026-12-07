@@ -109,7 +109,7 @@ namespace osu.Game.Overlays.Profile.Header.Components
                 {
                     notifications?.Post(new SimpleErrorNotification
                     {
-                        Text = e.Message,
+                        Text = e.GetDisplayMessage(),
                         Icon = FontAwesome.Solid.Times,
                     });
 

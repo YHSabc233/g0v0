@@ -1,8 +1,10 @@
-﻿// Copyright (c) ppy Pty Ltd <contact@ppy.sh>. Licensed under the MIT Licence.
-// See the LICENCE-OSU file in the repository root for full licence text.
+﻿// Copyright (c) ppy Pty Ltd <contact@ppy.sh> & GooGuTeam. Licensed under the MIT Licence.
+// See the LICENCE & LICENCE-OSU file in the repository root for full licence text.
 
+using System;
 using System.Collections.Generic;
 using osu.Framework.Graphics.Containers;
+using osu.Framework.Localisation;
 using osu.Game.Graphics.Containers;
 using osuTK.Graphics;
 
@@ -24,12 +26,15 @@ namespace osu.Game.Graphics
         }
 
         public void AddErrors(string[]? errors)
+            => AddErrors(errors == null ? null : Array.ConvertAll(errors, error => (LocalisableString)error));
+
+        public void AddErrors(LocalisableString[]? errors)
         {
             ClearErrors();
 
             if (errors == null) return;
 
-            foreach (string error in errors)
+            foreach (var error in errors)
                 errorTextParts.Add(AddParagraph(error, cp => cp.Colour = Color4.Red));
         }
     }

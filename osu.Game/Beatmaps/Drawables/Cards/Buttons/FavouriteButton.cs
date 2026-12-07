@@ -70,7 +70,7 @@ namespace osu.Game.Beatmaps.Drawables.Cards.Buttons
             {
                 notifications?.Post(new SimpleErrorNotification
                 {
-                    Text = e.Message,
+                    Text = e.GetDisplayMessage(),
                     Icon = FontAwesome.Solid.Times,
                 });
 
