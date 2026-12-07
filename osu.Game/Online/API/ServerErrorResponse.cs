@@ -19,8 +19,20 @@ namespace osu.Game.Online.API
     /// <param name="MessageKey">The <c>msg_key</c>, or <see langword="null"/> if the server did not send one.</param>
     /// <param name="Argument">The single format argument sent alongside the key, if any.</param>
     /// <param name="LocalisedMessage">The message translated into the current language, or <see langword="null"/> if the key is unknown.</param>
-    public readonly record struct ServerErrorResponse(string Message, string? MessageKey, string? Argument, LocalisableString? LocalisedMessage)
+    /// <param name="ErrorDescription">The <c>error_description</c> of an OAuth-style body, if any.</param>
+    /// <param name="Hint">The <c>hint</c> of an OAuth-style body, if any.</param>
+    public readonly record struct ServerErrorResponse(string Message, string? MessageKey, string? Argument, LocalisableString? LocalisedMessage, string? ErrorDescription, string? Hint)
     {
+        /// <summary>
+        /// The most descriptive text the server sent: <c>hint</c>, then <c>error_description</c>, then <c>error</c>.
+        /// </summary>
+        /// <remarks>
+        /// OAuth-style bodies (the token endpoint) carry a machine-readable code in <c>error</c> — <c>invalid_client</c>,
+        /// <c>invalid_grant</c> and friends — and put the human-readable text in <c>error_description</c> / <c>hint</c>,
+        /// so <see cref="Message"/> on its own would surface a bare code.
+        /// </remarks>
+        public string DisplayText => Hint ?? ErrorDescription ?? Message;
+
         /// <summary>
         /// Parses a response body.
         /// </summary>
@@ -49,7 +61,8 @@ namespace osu.Game.Online.API
                 string? argument = body[@"args"]?.ToString()
                                    ?? (body[@"required"] is JArray required ? string.Join(@", ", required) : null);
 
-                response = new ServerErrorResponse(message, messageKey, argument, ServerErrorStrings.TryCreate(messageKey, argument));
+                response = new ServerErrorResponse(message, messageKey, argument, ServerErrorStrings.TryCreate(messageKey, argument),
+                    (string?)body[@"error_description"], (string?)body[@"hint"]);
                 return true;
             }
             catch

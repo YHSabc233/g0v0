@@ -49,6 +49,56 @@ namespace osu.Game.Tests.Online.API
         }
 
         [Test]
+        public void TestOAuthBodyUsesDescription()
+        {
+            // the token endpoint puts a machine-readable code in `error` and the human-readable text in
+            // `error_description`, so the code must not be what the user ends up seeing.
+            const string body = @"{
+                ""msg_key"": ""invalid_auth_client"",
+                ""error"": ""invalid_client"",
+                ""error_description"": ""Invalid client credentials"",
+                ""hint"": null
+            }";
+
+            Assert.That(ServerErrorResponse.TryParse(body, out var response), Is.True);
+
+            Assert.That(response.Message, Is.EqualTo(@"invalid_client"));
+            Assert.That(response.ErrorDescription, Is.EqualTo(@"Invalid client credentials"));
+            Assert.That(response.Hint, Is.Null);
+            Assert.That(response.DisplayText, Is.EqualTo(@"Invalid client credentials"));
+
+            LocalisableString expected = new TranslatableString($@"{prefix}:invalid_auth_client", @"Invalid client credentials");
+
+            Assert.That(response.LocalisedMessage, Is.EqualTo(expected));
+        }
+
+        [Test]
+        public void TestOAuthHintIsPreferred()
+        {
+            const string body = @"{
+                ""msg_key"": ""incorrect_signin"",
+                ""error"": ""invalid_grant"",
+                ""error_description"": ""Incorrect sign-in"",
+                ""hint"": ""Your password is incorrect""
+            }";
+
+            Assert.That(ServerErrorResponse.TryParse(body, out var response), Is.True);
+            Assert.That(response.DisplayText, Is.EqualTo(@"Your password is incorrect"));
+        }
+
+        [Test]
+        public void TestOAuthBodyWithoutDescriptionFallsBackToCode()
+        {
+            // some server errors are raised without a hint, leaving only the RFC 6749 code; that is all we can show
+            // when the key is unknown, but the localised message must still take over when the key is known.
+            const string body = @"{""msg_key"":""some_future_error"",""error"":""invalid_grant""}";
+
+            Assert.That(ServerErrorResponse.TryParse(body, out var response), Is.True);
+            Assert.That(response.DisplayText, Is.EqualTo(@"invalid_grant"));
+            Assert.That(response.LocalisedMessage, Is.Null);
+        }
+
+        [Test]
         public void TestPlainKey()
         {
             const string body = @"{""error"":""User not found"",""msg_key"":""user_not_found""}";

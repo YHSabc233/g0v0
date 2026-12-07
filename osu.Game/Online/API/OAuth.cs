@@ -1,5 +1,5 @@
-﻿// Copyright (c) ppy Pty Ltd <contact@ppy.sh>. Licensed under the MIT Licence.
-// See the LICENCE-OSU file in the repository root for full licence text.
+﻿// Copyright (c) ppy Pty Ltd <contact@ppy.sh> & GooGuTeam. Licensed under the MIT Licence.
+// See the LICENCE & LICENCE-OSU file in the repository root for full licence text.
 
 #nullable disable
 
@@ -8,7 +8,6 @@ using System.Diagnostics;
 using System.Net.Http;
 using System.Net.Sockets;
 using System.Threading;
-using Newtonsoft.Json;
 using osu.Framework.Bindables;
 using osu.Framework.IO.Network;
 
@@ -64,16 +63,10 @@ namespace osu.Game.Online.API
 
                     var throwableException = ex;
 
-                    try
-                    {
-                        // attempt to decode a displayable error string.
-                        var error = JsonConvert.DeserializeObject<OAuthError>(accessTokenRequest.GetResponseString() ?? string.Empty);
-                        if (error != null)
-                            throwableException = new APIException(error.UserDisplayableError, ex, accessTokenRequest.ResponseStatusCode);
-                    }
-                    catch
-                    {
-                    }
+                    // the token endpoint answers with an OAuth-style error body, which carries the localisable `msg_key`
+                    // alongside the machine-readable `error` code; decode it the same way regular API requests do.
+                    if (ServerErrorResponse.TryParse(accessTokenRequest.GetResponseString(), out var error))
+                        throwableException = new APIException(error.DisplayText, ex, accessTokenRequest.ResponseStatusCode, error.LocalisedMessage);
 
                     throw throwableException;
                 }
@@ -218,20 +211,6 @@ namespace osu.Game.Online.API
 
                 base.PrePerform();
             }
-        }
-
-        private class OAuthError
-        {
-            public string UserDisplayableError => !string.IsNullOrEmpty(Hint) ? Hint : ErrorIdentifier;
-
-            [JsonProperty("error")]
-            public string ErrorIdentifier { get; set; }
-
-            [JsonProperty("hint")]
-            public string Hint { get; set; }
-
-            [JsonProperty("message")]
-            public string Message { get; set; }
         }
     }
 }
