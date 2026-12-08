@@ -43,7 +43,7 @@ namespace osu.Game.Graphics.Containers.Markdown
 
             protected override SpriteText CreateSpriteText()
             {
-                return base.CreateSpriteText().With(t => t.Font = OsuFont.UI.With(size: t.Font.Size));
+                return base.CreateSpriteText().With(t => t.Font = OsuFont.MapleMono.With(size: t.Font.Size));
             }
         }
     }

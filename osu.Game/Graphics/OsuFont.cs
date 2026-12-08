@@ -81,7 +81,6 @@ namespace osu.Game.Graphics
         /// </summary>
         public static FontUsage UI => GetFont(Typeface.Figtree, weight: FontWeight.Regular);
 
-        [System.Obsolete("Use OsuFont.UI instead.")]
         public static FontUsage MapleMono => GetFont(Typeface.MapleMono, weight: FontWeight.Regular);
 
         public static FontUsage Inter => GetFont(Typeface.Inter, weight: FontWeight.Regular);
