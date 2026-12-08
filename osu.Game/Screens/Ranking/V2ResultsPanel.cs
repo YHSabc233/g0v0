@@ -579,7 +579,7 @@ namespace osu.Game.Screens.Ranking
                     Position = new Vector2(66, 35),
                     MaxWidth = 480,
                     Text = new RomanisableString(metadata.TitleUnicode, metadata.Title),
-                    Font = OsuFont.TorusAlternate.With(size: 32, weight: FontWeight.SemiBold),
+                    Font = OsuFont.UI.With(size: 32, weight: FontWeight.SemiBold),
                     Shadow = false,
                 },
                 new TruncatingSpriteText

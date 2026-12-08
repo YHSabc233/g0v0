@@ -3,6 +3,7 @@
 
 #nullable disable
 
+using System;
 using System.ComponentModel;
 using osu.Framework.Graphics.Sprites;
 
@@ -21,37 +22,37 @@ namespace osu.Game.Graphics
         public static class Style
         {
             /// <summary>
-            /// Equivalent to Torus with 32px size and semi-bold weight.
+            /// Equivalent to UI font with 32px size and semi-bold weight.
             /// </summary>
             public static FontUsage Title => GetFont(Typeface.Figtree, size: 32, weight: FontWeight.Regular);
 
             /// <summary>
-            /// Torus with 28px size and semi-bold weight.
+            /// UI font with 28px size and semi-bold weight.
             /// </summary>
             public static FontUsage Subtitle => GetFont(size: 28, weight: FontWeight.Regular);
 
             /// <summary>
-            /// Torus with 22px size and bold weight.
+            /// UI font with 22px size and bold weight.
             /// </summary>
             public static FontUsage Heading1 => GetFont(size: 22, weight: FontWeight.Bold);
 
             /// <summary>
-            /// Torus with 18px size and semi-bold weight.
+            /// UI font with 18px size and semi-bold weight.
             /// </summary>
             public static FontUsage Heading2 => GetFont(size: 18, weight: FontWeight.SemiBold);
 
             /// <summary>
-            /// Torus with 16px size and regular weight.
+            /// UI font with 16px size and regular weight.
             /// </summary>
             public static FontUsage Body => GetFont(size: DEFAULT_FONT_SIZE, weight: FontWeight.Regular);
 
             /// <summary>
-            /// Torus with 14px size and regular weight.
+            /// UI font with 14px size and regular weight.
             /// </summary>
             public static FontUsage Caption1 => GetFont(size: 14, weight: FontWeight.Regular);
 
             /// <summary>
-            /// Torus with 12px size and regular weight.
+            /// UI font with 12px size and regular weight.
             /// </summary>
             public static FontUsage Caption2 => GetFont(size: 12, weight: FontWeight.Regular);
         }
@@ -69,11 +70,13 @@ namespace osu.Game.Graphics
         /// <summary>
         /// Default font face for UI and game elements. (Compatibility with rulesets)
         /// </summary>
+        [Obsolete("Preserved for compatibility only, g0v0! no longer ships it. Use Default or UI fonts instead.")]
         public static FontUsage Torus => GetFont(Typeface.Torus, weight: FontWeight.Regular);
 
         /// <summary>
         /// Default font face with alternate character set for headings and flair text. (Compatibility with rulesets)
         /// </summary>
+        [Obsolete("Preserved for compatibility only, g0v0! no longer ships it. Use Default or UI fonts instead.")]
         public static FontUsage TorusAlternate => GetFont(Typeface.TorusAlternate, weight: FontWeight.Regular);
 
         /// <summary>

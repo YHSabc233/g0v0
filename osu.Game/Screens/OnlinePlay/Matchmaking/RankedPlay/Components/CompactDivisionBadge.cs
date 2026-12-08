@@ -76,7 +76,7 @@ namespace osu.Game.Screens.OnlinePlay.Matchmaking.RankedPlay.Components
                 {
                     Anchor = Anchor.Centre,
                     Origin = Anchor.Centre,
-                    Font = OsuFont.Torus.With(size: 18, weight: FontWeight.Bold),
+                    Font = OsuFont.UI.With(size: 18, weight: FontWeight.Bold),
                     Colour = Colour4.Black.Opacity(0.75f),
                     Text = rank.ToLocalisableString(@"N0"),
                 });

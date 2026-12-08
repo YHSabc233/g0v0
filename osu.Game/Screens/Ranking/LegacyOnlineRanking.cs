@@ -1047,7 +1047,7 @@ namespace osu.Game.Screens.Ranking
                                 Origin = Anchor.BottomLeft,
                                 X = 2,
                                 Y = 14,
-                                Font = OsuFont.Torus.With(size: 72, weight: FontWeight.Light),
+                                Font = OsuFont.UI.With(size: 72, weight: FontWeight.Light),
                                 Colour = Color4.White.Opacity(0.3f),
                                 Text = label,
                             },

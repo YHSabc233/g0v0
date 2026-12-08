@@ -244,7 +244,7 @@ namespace osu.Game.Screens.Ranking
                                                 Anchor = Anchor.CentreLeft,
                                                 Origin = Anchor.CentreLeft,
                                                 Text = SongSelectStrings.Ranking,
-                                                Font = OsuFont.Torus.With(size: 16, weight: FontWeight.Bold),
+                                                Font = OsuFont.UI.With(size: 16, weight: FontWeight.Bold),
                                                 Colour = Colour4.White,
                                             },
                                         }
