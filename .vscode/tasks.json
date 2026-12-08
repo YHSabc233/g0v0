@@ -4,7 +4,7 @@
     "version": "2.0.0",
     "tasks": [
         {
-            "label": "Build osu! (Debug)",
+            "label": "Build g0v0! (Debug)",
             "type": "shell",
             "command": "dotnet",
             "args": [
@@ -18,7 +18,7 @@
             "problemMatcher": "$msCompile"
         },
         {
-            "label": "Build osu! (Release)",
+            "label": "Build g0v0! (Release)",
             "type": "shell",
             "command": "dotnet",
             "args": [

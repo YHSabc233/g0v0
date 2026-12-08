@@ -2,7 +2,7 @@
     "version": "0.2.0",
     "configurations": [
         {
-            "name": "osu! (Debug)",
+            "name": "g0v0! (Debug)",
             "type": "coreclr",
             "request": "launch",
             "program": "dotnet",
@@ -10,11 +10,11 @@
                 "${workspaceRoot}/osu.Desktop/bin/Debug/net10.0/g0v0!.dll"
             ],
             "cwd": "${workspaceRoot}",
-            "preLaunchTask": "Build osu! (Debug)",
+            "preLaunchTask": "Build g0v0! (Debug)",
             "console": "internalConsole"
         },
         {
-            "name": "osu! (Debug, Second Client)",
+            "name": "g0v0! (Debug, Second Client)",
             "type": "coreclr",
             "request": "launch",
             "program": "dotnet",
@@ -23,11 +23,11 @@
                 "--debug-client-id=1"
             ],
             "cwd": "${workspaceRoot}",
-            "preLaunchTask": "Build osu! (Debug)",
+            "preLaunchTask": "Build g0v0! (Debug)",
             "console": "internalConsole"
         },
         {
-            "name": "osu! (Release)",
+            "name": "g0v0! (Release)",
             "type": "coreclr",
             "request": "launch",
             "program": "dotnet",
@@ -35,11 +35,11 @@
                 "${workspaceRoot}/osu.Desktop/bin/Release/net10.0/g0v0!.dll"
             ],
             "cwd": "${workspaceRoot}",
-            "preLaunchTask": "Build osu! (Release)",
+            "preLaunchTask": "Build g0v0! (Release)",
             "console": "internalConsole"
         },
         {
-            "name": "osu! (Tests, Debug)",
+            "name": "g0v0! (Tests, Debug)",
             "type": "coreclr",
             "request": "launch",
             "program": "dotnet",
@@ -51,7 +51,7 @@
             "console": "internalConsole"
         },
         {
-            "name": "osu! (Tests, Release)",
+            "name": "g0v0! (Tests, Release)",
             "type": "coreclr",
             "request": "launch",
             "program": "dotnet",
@@ -72,7 +72,7 @@
                 "--tournament"
             ],
             "cwd": "${workspaceRoot}",
-            "preLaunchTask": "Build osu! (Debug)",
+            "preLaunchTask": "Build g0v0! (Debug)",
             "console": "internalConsole"
         },
         {
@@ -85,7 +85,7 @@
                 "--tournament"
             ],
             "cwd": "${workspaceRoot}",
-            "preLaunchTask": "Build osu! (Release)",
+            "preLaunchTask": "Build g0v0! (Release)",
             "console": "internalConsole"
         },
         {
