@@ -82,7 +82,7 @@ namespace osu.Game.Localisation
         /// <summary>
         /// "{0:#,0} plays since {1}"
         /// </summary>
-        public static LocalisableString PlaysSince(int plays, string since) => new TranslatableString(getKey(@"plays_since"), @"{0:#,0} plays since {1}", plays, since);
+        public static LocalisableString PlaysSince(int plays, LocalisableString since) => new TranslatableString(getKey(@"plays_since"), @"{0:#,0} plays since {1}", plays, since);
 
         /// <summary>
         /// "{0}% pass rate"

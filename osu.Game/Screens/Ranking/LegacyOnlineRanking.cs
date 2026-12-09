@@ -664,8 +664,8 @@ namespace osu.Game.Screens.Ranking
                 var metadata = score.BeatmapInfo!.BeatmapSet?.Metadata ?? score.BeatmapInfo.Metadata;
                 var artist = new RomanisableString(metadata.ArtistUnicode, metadata.Artist);
                 var title = new RomanisableString(metadata.TitleUnicode, metadata.Title);
-                string since = beatmap.BeatmapSet?.Ranked is DateTimeOffset ranked
-                    ? new LocalisedDate(ranked, DateFormatStyle.MonthYear).ToString()
+                LocalisableString since = beatmap.BeatmapSet?.Ranked is DateTimeOffset ranked
+                    ? new LocalisableString(new LocalisedDate(ranked.ToLocalTime(), DateFormatStyle.MonthYear))
                     : @"unknown";
                 int passRate = (int)(beatmap.PassCount * 100f / beatmap.PlayCount);
 
