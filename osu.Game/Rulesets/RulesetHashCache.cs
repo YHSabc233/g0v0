@@ -1,9 +1,11 @@
 // Copyright (c) GooGuTeam. Licensed under the MIT Licence.
 // See the LICENCE file in the repository root for full licence text.
 
+using System;
 using System.Collections.Generic;
 using System.IO;
 using osu.Framework.Extensions;
+using osu.Framework.Logging;
 
 namespace osu.Game.Rulesets
 {
@@ -18,9 +20,23 @@ namespace osu.Game.Rulesets
                 if (rulesetInfo.OnlineID >= 0 && rulesetInfo.OnlineID <= 3)
                     continue;
 
-                Ruleset instance = rulesetInfo.CreateInstance();
-                using var str = File.OpenRead(instance.GetType().Assembly.Location);
-                RulesetsHashes[instance.ShortName] = str.ComputeMD5Hash();
+                try
+                {
+                    Ruleset instance = rulesetInfo.CreateInstance();
+                    string location = instance.GetType().Assembly.Location;
+
+                    // assemblies loaded from memory or bundled into a single-file host have no location on disk.
+                    if (string.IsNullOrEmpty(location))
+                        continue;
+
+                    using var str = File.OpenRead(location);
+                    RulesetsHashes[instance.ShortName] = str.ComputeMD5Hash();
+                }
+                catch (Exception e)
+                {
+                    // a single unreadable ruleset assembly should not prevent the game from starting.
+                    Logger.Error(e, $"Failed to compute the hash of ruleset {rulesetInfo.ShortName}.");
+                }
             }
         }
 
