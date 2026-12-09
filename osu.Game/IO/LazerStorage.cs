@@ -117,26 +117,50 @@ namespace osu.Game.IO
             // that properties/classes only known to the other client are dropped.
             ulong targetVersion = Math.Max(RealmAccess.SCHEMA_VERSION, schemaVersion + 1);
 
-            temporaryDirectory = Path.Combine(Path.GetTempPath(), $@"g0v0-import-{Guid.NewGuid():N}");
-            Directory.CreateDirectory(temporaryDirectory);
+            string directory = Path.Combine(Path.GetTempPath(), $@"g0v0-import-{Guid.NewGuid():N}");
+            Directory.CreateDirectory(directory);
 
-            string temporaryDatabase = Path.Combine(temporaryDirectory, OsuGameBase.CLIENT_DATABASE_FILENAME);
+            string temporaryDatabase = Path.Combine(directory, OsuGameBase.CLIENT_DATABASE_FILENAME);
 
             try
             {
-                File.Copy(DatabasePath, temporaryDatabase, true);
+                try
+                {
+                    File.Copy(DatabasePath, temporaryDatabase, true);
+                }
+                catch (Exception e)
+                {
+                    throw new IOException($@"Could not copy the database from {DatabasePath}.", e);
+                }
+
+                Logger.Log($@"Upgrading a copy of the database of installation at {InstallPath} (schema version {schemaVersion} -> {targetVersion}).", LoggingTarget.Database);
+
+                if (!canOpenRealm(temporaryDatabase, readOnly: false, ref targetVersion))
+                    throw new InvalidOperationException(@"The database of the selected installation could not be read, as it was created by an incompatible version.");
+            }
+            catch
+            {
+                // the configuration is not cached on failure, so every later attempt makes a new copy.
+                // remove this one now, as Dispose() only knows about the copy which ended up being used.
+                tryDeleteDirectory(directory);
+                throw;
+            }
+
+            temporaryDirectory = directory;
+            return createConfiguration(temporaryDatabase, readOnly: false, targetVersion);
+        }
+
+        private static void tryDeleteDirectory(string directory)
+        {
+            try
+            {
+                Directory.Delete(directory, true);
             }
             catch (Exception e)
             {
-                throw new IOException($@"Could not copy the database from {DatabasePath}.", e);
+                // Realms which are still open keep the files locked on some platforms.
+                Logger.Log($@"Could not clean up temporary migration directory {directory}: {e.Message}", LoggingTarget.Database);
             }
-
-            Logger.Log($@"Upgrading a copy of the database of installation at {InstallPath} (schema version {schemaVersion} -> {targetVersion}).", LoggingTarget.Database);
-
-            if (!canOpenRealm(temporaryDatabase, readOnly: false, ref targetVersion))
-                throw new InvalidOperationException(@"The database of the selected installation could not be read, as it was created by an incompatible version.");
-
-            return createConfiguration(temporaryDatabase, readOnly: false, targetVersion);
         }
 
         private static RealmConfiguration createConfiguration(string databasePath, bool readOnly, ulong schemaVersion) => new RealmConfiguration(databasePath)
@@ -204,18 +228,8 @@ namespace osu.Game.IO
                 temporaryDirectory = null;
             }
 
-            if (directory == null)
-                return;
-
-            try
-            {
-                Directory.Delete(directory, true);
-            }
-            catch (Exception e)
-            {
-                // Realms which are still open keep the files locked on some platforms.
-                Logger.Log($@"Could not clean up temporary migration directory {directory}: {e.Message}", LoggingTarget.Database);
-            }
+            if (directory != null)
+                tryDeleteDirectory(directory);
         }
     }
 }
