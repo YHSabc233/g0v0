@@ -1,5 +1,5 @@
-// Copyright (c) ppy Pty Ltd <contact@ppy.sh>. Licensed under the MIT Licence.
-// See the LICENCE file in the repository root for full licence text.
+// Copyright (c) ppy Pty Ltd <contact@ppy.sh> & GooGuTeam. Licensed under the MIT Licence.
+// See the LICENCE & LICENCE-OSU file in the repository root for full licence text.
 
 using System.Collections.Generic;
 using System.Linq;
@@ -105,6 +105,7 @@ namespace osu.Game.Screens.RankingV2.Extended
 
             double minTime = hpGraph.Min(hv => hv.Time);
             double maxTime = hpGraph.Max(hv => hv.Time);
+            // a graph with a single sample (or all samples at the same time) has no time span; avoid producing NaN vertices.
             double timeRange = maxTime - minTime;
 
             graphContainer.Add(path = new SmoothPath
@@ -116,7 +117,7 @@ namespace osu.Game.Screens.RankingV2.Extended
             for (int i = 0; i < hpGraph.Count; ++i)
             {
                 var point = hpGraph[i];
-                vertices.Add(new Vector2((float)((point.Time - minTime) / timeRange), 1 - (float)point.Health));
+                vertices.Add(new Vector2((timeRange > 0 ? (float)((point.Time - minTime) / timeRange) : 0), 1 - (float)point.Health));
             }
         }
 
