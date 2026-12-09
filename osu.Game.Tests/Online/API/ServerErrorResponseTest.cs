@@ -87,6 +87,35 @@ namespace osu.Game.Tests.Online.API
         }
 
         [Test]
+        public void TestOAuthEmptyHintIsIgnored()
+        {
+            const string body = @"{
+                ""msg_key"": ""incorrect_signin"",
+                ""error"": ""invalid_grant"",
+                ""error_description"": ""Incorrect sign-in"",
+                ""hint"": """"
+            }";
+
+            Assert.That(ServerErrorResponse.TryParse(body, out var response), Is.True);
+            Assert.That(response.Hint, Is.Null);
+            Assert.That(response.DisplayText, Is.EqualTo(@"Incorrect sign-in"));
+        }
+
+        [Test]
+        public void TestNullArgumentFallsBackToRequired()
+        {
+            const string body = @"{
+                ""error"": ""The following fields are required: ['score']"",
+                ""msg_key"": ""fields_missing"",
+                ""args"": null,
+                ""required"": [""score""]
+            }";
+
+            Assert.That(ServerErrorResponse.TryParse(body, out var response), Is.True);
+            Assert.That(response.Argument, Is.EqualTo(@"score"));
+        }
+
+        [Test]
         public void TestOAuthBodyWithoutDescriptionFallsBackToCode()
         {
             // some server errors are raised without a hint, leaving only the RFC 6749 code; that is all we can show

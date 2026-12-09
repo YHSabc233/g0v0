@@ -58,11 +58,15 @@ namespace osu.Game.Online.API
 
                 // every parameterised error carries exactly one value: `args`, or the `required` list, which is
                 // joined here because the localised string has no way of iterating an array on its own.
-                string? argument = body[@"args"]?.ToString()
-                                   ?? (body[@"required"] is JArray required ? string.Join(@", ", required) : null);
+                string? argument = body[@"args"] is JToken { Type: not JTokenType.Null } args
+                    ? args.ToString()
+                    : body[@"required"] is JArray required
+                        ? string.Join(@", ", required)
+                        : null;
 
+                // an empty `hint` / `error_description` must not win over the other texts in DisplayText.
                 response = new ServerErrorResponse(message, messageKey, argument, ServerErrorStrings.TryCreate(messageKey, argument),
-                    (string?)body[@"error_description"], (string?)body[@"hint"]);
+                    nullIfEmpty((string?)body[@"error_description"]), nullIfEmpty((string?)body[@"hint"]));
                 return true;
             }
             catch
@@ -71,5 +75,7 @@ namespace osu.Game.Online.API
                 return false;
             }
         }
+
+        private static string? nullIfEmpty(string? value) => string.IsNullOrEmpty(value) ? null : value;
     }
 }
