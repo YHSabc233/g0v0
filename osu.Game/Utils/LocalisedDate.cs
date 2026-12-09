@@ -90,7 +90,7 @@ namespace osu.Game.Utils
             => other is LocalisedDate otherDate
                && otherDate.style == style
                && otherDate.prefer24Hour == prefer24Hour
-               && otherDate.date.Equals(date);
+               && otherDate.date.EqualsExact(date);
 
         public override string ToString() => GetLocalised(LocalisationParameters.DEFAULT);
 
