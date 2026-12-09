@@ -1,5 +1,5 @@
-// Copyright (c) ppy Pty Ltd <contact@ppy.sh>. Licensed under the MIT Licence.
-// See the LICENCE-OSU file in the repository root for full licence text.
+// Copyright (c) ppy Pty Ltd <contact@ppy.sh> & GooGuTeam. Licensed under the MIT Licence.
+// See the LICENCE & LICENCE-OSU file in the repository root for full licence text.
 
 #nullable disable
 
@@ -182,9 +182,14 @@ namespace osu.Game.Scoring.Legacy
 
                 string[] values = point.Split('|');
 
-                result.Add(new HealthValue(
-                    (float)decimal.Parse(values[0], CultureInfo.InvariantCulture),
-                    (float)decimal.Parse(values[1], CultureInfo.InvariantCulture)));
+                // stable writes these with float.ToString(), which produces exponent notation for values close to zero (e.g. "1E-05").
+                // the graph is supplementary, so a malformed point is skipped rather than failing the whole replay.
+                if (values.Length < 2
+                    || !decimal.TryParse(values[0], NumberStyles.Float, CultureInfo.InvariantCulture, out decimal time)
+                    || !decimal.TryParse(values[1], NumberStyles.Float, CultureInfo.InvariantCulture, out decimal health))
+                    continue;
+
+                result.Add(new HealthValue((float)time, (float)health));
             }
 
             return result;
