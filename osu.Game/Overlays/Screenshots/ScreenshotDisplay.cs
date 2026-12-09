@@ -65,6 +65,11 @@ namespace osu.Game.Overlays.Screenshots
         {
             foreach (var item in items)
             {
+                // pages are requested by offset, so a screenshot uploaded while the listing is open shifts the next page
+                // and its first entries repeat ones which are already shown.
+                if (screenshots.Any(s => s.Id == item.Id))
+                    continue;
+
                 screenshots.Add(item);
 
                 // a page appended to the display is laid out at the size the existing tiles use, as the layout pass
