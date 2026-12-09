@@ -81,11 +81,13 @@ namespace osu.Game.Medals
                 return;
             }
 
-            HashSet<int> ownedMedals = (localUser.Value.Achievements ?? Array.Empty<APIUserAchievement>()).Select(a => a.ID).ToHashSet();
+            HashSet<int> ownedMedals = getOwnedMedals();
 
             foreach (IMedalAwarder awarder in awarders)
                 awarder.Enabled = !ownedMedals.Contains(awarder.MedalId);
         }
+
+        private HashSet<int> getOwnedMedals() => (localUser.Value.Achievements ?? Array.Empty<APIUserAchievement>()).Select(a => a.ID).ToHashSet();
 
         private void disableAllAwarders()
         {
@@ -124,6 +126,8 @@ namespace osu.Game.Medals
 
         private void requestMedalUnlock(IMedalAwarder awarder)
         {
+            int userId = localUser.Value.OnlineID;
+
             UnlockMedalRequest request = new UnlockMedalRequest(awarder.MedalId);
 
             request.Success += () => failureCount.Value = 0;
@@ -135,7 +139,12 @@ namespace osu.Game.Medals
                     failureCount.Value++;
                     Scheduler.AddDelayed(() =>
                     {
-                        if (failureCount.Value < max_failures)
+                        // the user may have logged out or switched accounts while waiting, in which case
+                        // refreshAwarderStates() has already decided whether this awarder should be running.
+                        if (failureCount.Value < max_failures
+                            && apiState.Value != APIState.Offline
+                            && localUser.Value.OnlineID == userId
+                            && !getOwnedMedals().Contains(awarder.MedalId))
                             awarder.Enabled = true;
                     }, retry_delay);
                 }
