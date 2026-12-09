@@ -112,9 +112,10 @@ namespace osu.Game
         {
             EndpointConfiguration config = UseDevelopmentServer ? new DevelopmentEndpointConfiguration() : new ProductionEndpointConfiguration();
 
-            string customUrl = LocalConfig?.Get<string>(OsuSetting.CustomApiUrl);
+            string customUrl = LocalConfig?.Get<string>(OsuSetting.CustomApiUrl)?.Trim();
 
-            if (!string.IsNullOrEmpty(customUrl))
+            // must match the check in TrustedDomainOnlineStore, otherwise a whitespace-only value would produce an unusable endpoint.
+            if (!string.IsNullOrWhiteSpace(customUrl))
             {
                 customUrl = customUrl.TrimEnd('/');
 
