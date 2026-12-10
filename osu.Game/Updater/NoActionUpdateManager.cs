@@ -28,7 +28,7 @@ namespace osu.Game.Updater
         [BackgroundDependencyLoader]
         private void load(OsuGameBase game)
         {
-            version = game.Version.Split('-').First();
+            version = game.Version.TrimStart('v').Split('-').First();
         }
 
         protected override async Task<bool> PerformUpdateCheck(CancellationToken cancellationToken)
@@ -47,7 +47,8 @@ namespace osu.Game.Updater
                 if (latest == null)
                     return false;
 
-                string latestTagName = latest.TagName.Split('-').First();
+                // release tags carry a "v" prefix (e.g. v2026.1205.0-g0v0) which the game version does not.
+                string latestTagName = latest.TagName.TrimStart('v').Split('-').First();
 
                 if (latestTagName != version)
                 {
