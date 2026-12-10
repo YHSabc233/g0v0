@@ -86,6 +86,10 @@ namespace osu.Game.Database
                                                                    .GroupBy(b => b.Hash)
                                                                    .ToDictionary(g => g.Key, g => g.First());
 
+            // the same play may already be present under a different ID (e.g. imported from a replay file or downloaded from online).
+            var existingHashes = new HashSet<string>(target.All<ScoreInfo>().AsEnumerable().Select(s => s.Hash).Where(h => !string.IsNullOrEmpty(h)));
+            var existingOnlineIds = new HashSet<long>(target.All<ScoreInfo>().AsEnumerable().Select(s => s.OnlineID).Where(id => id > 0));
+
             int imported = 0;
 
             for (int i = 0; i < importableScores.Length; i++)
@@ -96,8 +100,23 @@ namespace osu.Game.Database
                     notification.Progress = (float)i / importableScores.Length;
                 }
 
-                if (importScore(importableScores[i], storage, target, beatmapsByHash))
+                ScoreInfo source = importableScores[i];
+
+                if ((!string.IsNullOrEmpty(source.Hash) && existingHashes.Contains(source.Hash)) || (source.OnlineID > 0 && existingOnlineIds.Contains(source.OnlineID)))
+                {
+                    Logger.Log($"Score #{source.ID} is already present locally, skipping.");
+                    continue;
+                }
+
+                if (importScore(source, storage, target, beatmapsByHash))
+                {
                     imported++;
+
+                    if (!string.IsNullOrEmpty(source.Hash))
+                        existingHashes.Add(source.Hash);
+                    if (source.OnlineID > 0)
+                        existingOnlineIds.Add(source.OnlineID);
+                }
             }
 
             return imported;
