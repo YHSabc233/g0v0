@@ -82,6 +82,8 @@ namespace osu.Game.Screens.Ranking
         private OsuSpriteText positionText = null!;
         private Container scoreArea = null!;
         private readonly BindableBool isPersonalBest = new BindableBool();
+
+        private Container personalBest = null!;
         private FillFlowContainer mods = null!;
         private ClickableUsername username = null!;
         private Drawable featuredArtist = null!;
@@ -199,13 +201,6 @@ namespace osu.Game.Screens.Ranking
                 ((IBindable<bool>)isPersonalBest).BindTo(resultsScreen.IsPersonalBest);
                 ((IBindable<ScoreInfo?>)ComparisonScore).BindTo(resultsScreen.ComparisonScore);
             }
-
-            DetailsVisible.BindValueChanged(v => setDetailsVisible(v.NewValue));
-            LeaderboardVisible.BindValueChanged(v =>
-            {
-                if (v.NewValue)
-                    CloseDetails();
-            });
 
             var beatmap = score.BeatmapInfo!;
             var metadata = beatmap.BeatmapSet?.Metadata ?? beatmap.Metadata;
@@ -685,7 +680,7 @@ namespace osu.Game.Screens.Ranking
                 footerStrip,
             });
 
-            var personalBest = new Container
+            personalBest = new Container
             {
                 Position = new Vector2(470, 149),
                 Size = new Vector2(178, 27),
@@ -713,7 +708,6 @@ namespace osu.Game.Screens.Ranking
                 },
             };
             leftColumn.Add(personalBest);
-            isPersonalBest.BindValueChanged(v => personalBest.FadeTo(v.NewValue ? 1 : 0, 150), true);
 
             if (beatmap.BeatmapSet != null)
             {
@@ -859,6 +853,18 @@ namespace osu.Game.Screens.Ranking
         protected override void LoadComplete()
         {
             base.LoadComplete();
+
+            // these are bound to bindables changed on the update thread, which may happen while this panel is still loading asynchronously.
+            // their callbacks apply transforms, so they must only be registered once loading has completed.
+            DetailsVisible.BindValueChanged(v => setDetailsVisible(v.NewValue));
+            LeaderboardVisible.BindValueChanged(v =>
+            {
+                if (v.NewValue)
+                    CloseDetails();
+            });
+
+            isPersonalBest.BindValueChanged(v => personalBest.FadeTo(v.NewValue ? 1 : 0, 150), true);
+            personalBest.FinishTransforms();
 
             // TrackId is not stored in the local Realm model. Only reveal the badge after an online lookup confirms it.
             if (score.BeatmapInfo?.BeatmapSet is { OnlineID: > 0 } beatmapSet)
