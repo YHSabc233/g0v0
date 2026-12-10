@@ -1,5 +1,5 @@
-// Copyright (c) ppy Pty Ltd <contact@ppy.sh>. Licensed under the MIT Licence.
-// See the LICENCE-OSU file in the repository root for full licence text.
+// Copyright (c) ppy Pty Ltd <contact@ppy.sh> & GooGuTeam. Licensed under the MIT Licence.
+// See the LICENCE & LICENCE-OSU file in the repository root for full licence text.
 
 using System.Linq;
 using NUnit.Framework;
@@ -66,5 +66,34 @@ namespace osu.Game.Tests.Visual.Mods
                 },
                 PassCondition = () => Player.GameplayState.HasFailed && Player.ScoreProcessor.JudgedHits >= 1
             });
+
+        [Test]
+        public void TestRewindingPastFailureAndReplaying()
+        {
+            TestStandardAccuracy();
+
+            AddUntilStep("wait for failure", () => Player.GameplayState.HasFailed);
+
+            AddStep("rewind and replay all judgements", () =>
+            {
+                // mirrors the order the player applies and reverts results in.
+                var results = Player.Results.ToList();
+
+                foreach (var result in Enumerable.Reverse(results))
+                {
+                    Player.HealthProcessor.RevertResult(result);
+                    Player.ScoreProcessor.RevertResult(result);
+                }
+
+                foreach (var result in results)
+                {
+                    Player.HealthProcessor.ApplyResult(result);
+                    Player.ScoreProcessor.ApplyResult(result);
+                }
+            });
+
+            AddAssert("health processor failed again", () => Player.HealthProcessor.HasFailed);
+            AddAssert("player still failed", () => Player.GameplayState.HasFailed);
+        }
     }
 }

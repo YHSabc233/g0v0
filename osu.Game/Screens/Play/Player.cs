@@ -1025,6 +1025,11 @@ namespace osu.Game.Screens.Play
             if (GameplayState.HasQuit)
                 return false;
 
+            // Rewinding can revert the judgement which caused the failure, which resets the health processor's failed state
+            // while the player stays failed. Reapplying that judgement then requests the failure again.
+            if (GameplayState.HasFailed)
+                return true;
+
             if (!CheckModsAllowFailure())
                 return false;
 
