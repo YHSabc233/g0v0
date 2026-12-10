@@ -69,9 +69,11 @@ namespace osu.Game.Tests.Visual.Gameplay
 
             // These samples are timeline clips rather than fire-and-forget events, so the one covering
             // the position the skip landed on keeps playing from inside its clip instead of being restarted.
-            AddAssert("only the sample covering the seek position plays", () => allStoryboardSamples.Count(s => s.IsPlaying), () => Is.EqualTo(1));
-            AddAssert("resumed from inside its clip", () => playingSample().CurrentPlaybackTime, () => Is.GreaterThan(4000));
-            AddAssert("samples the seek passed are stopped", () => allStoryboardSamples.Where(s => !s.IsPlaying).All(s => s.CurrentPlaybackTime == 0));
+            // The gameplay clock keeps running after the skip, so the sample starting at 0 may legitimately have started by the time these are checked.
+            AddAssert("sample covering the seek position plays", () => sampleAt(-5000).IsPlaying);
+            AddAssert("resumed from inside its clip", () => sampleAt(-5000).CurrentPlaybackTime, () => Is.GreaterThan(4000));
+            AddAssert("sample the seek passed is stopped", () => !sampleAt(-7000).IsPlaying && sampleAt(-7000).CurrentPlaybackTime == 0);
+            AddAssert("samples not yet reached are stopped", () => allStoryboardSamples.Where(s => startTimeOf(s) > Player.GameplayClockContainer.CurrentTime).All(s => !s.IsPlaying));
 
             waitUntilStoryboardSamplesPlay();
         }
@@ -137,7 +139,9 @@ namespace osu.Game.Tests.Visual.Gameplay
 
         private void allStoryboardSamplesStopped() => AddAssert("all storyboard samples stopped immediately", () => allStoryboardSamples.All(sound => !sound.IsPlaying));
 
-        private DrawableStoryboardSample playingSample() => allStoryboardSamples.Single(sound => sound.IsPlaying);
+        private DrawableStoryboardSample sampleAt(double startTime) => allStoryboardSamples.Single(sound => startTimeOf(sound) == startTime);
+
+        private static double startTimeOf(DrawableStoryboardSample sound) => ((StoryboardSampleInfo)sound.Samples.Single()).StartTime;
 
         private void skipIntro() => AddStep("skip intro", () => InputManager.Key(Key.Space));
 

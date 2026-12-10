@@ -42,17 +42,21 @@ namespace osu.Game.Screens.RankingV2.Legacy
             };
 
             if (results != null && skinEditor == null)
-            {
                 hasOnlineRanking.BindTo(results.HasOnlineRanking);
-                hasOnlineRanking.BindValueChanged(_ => updateVisibility(false), true);
-            }
 
             // like the, the button goes away as soon as the page scrolls, and comes back once it is scrolled all the way up.
             if (view != null && skinEditor == null)
-            {
                 scrolledDown.BindTo(view.IsScrolledDown);
-                scrolledDown.BindValueChanged(_ => updateVisibility(true));
-            }
+        }
+
+        protected override void LoadComplete()
+        {
+            base.LoadComplete();
+
+            // the source bindables are changed on the update thread, which may happen while this component is still loading asynchronously.
+            // value change callbacks mutate transforms, so they must only be registered once loading has completed.
+            hasOnlineRanking.BindValueChanged(_ => updateVisibility(false), true);
+            scrolledDown.BindValueChanged(_ => updateVisibility(true));
         }
 
         private void updateVisibility(bool animate)
