@@ -33,9 +33,16 @@ namespace osu.Game.Screens.OnlinePlay
         public readonly Bindable<WinCondition> CurrentCondition = new Bindable<WinCondition>();
         public readonly Bindable<bool> Freestyle = new Bindable<bool>();
 
-        private List<WinCondition> availableConditions => Freestyle.Value
-            ? [WinCondition.Score, WinCondition.Accuracy]
-            : Enum.GetValues<WinCondition>().ToList();
+        private List<WinCondition> availableConditions => Enum.GetValues<WinCondition>().Where(c => IsAvailable(c, Freestyle.Value)).ToList();
+
+        /// <summary>
+        /// Whether <paramref name="condition"/> can be used for a playlist item.
+        /// </summary>
+        /// <remarks>
+        /// With freestyle, players may be on different rulesets and mods, so only conditions which compare across them are allowed.
+        /// </remarks>
+        public static bool IsAvailable(WinCondition condition, bool freestyle)
+            => !freestyle || condition is WinCondition.Score or WinCondition.Accuracy;
 
         private Container conditionWedge = null!;
         private OsuSpriteText conditionText = null!;
@@ -97,6 +104,13 @@ namespace osu.Game.Screens.OnlinePlay
         protected override void LoadComplete()
         {
             base.LoadComplete();
+
+            // enabling freestyle must not leave a condition selected which it does not allow, whether or not the popover is open.
+            Freestyle.BindValueChanged(f =>
+            {
+                if (!IsAvailable(CurrentCondition.Value, f.NewValue))
+                    CurrentCondition.Value = WinCondition.Score;
+            }, true);
 
             CurrentCondition.BindValueChanged(c =>
             {

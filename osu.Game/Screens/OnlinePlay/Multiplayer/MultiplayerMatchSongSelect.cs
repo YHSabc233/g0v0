@@ -136,6 +136,9 @@ namespace osu.Game.Screens.OnlinePlay.Multiplayer
                 }
 
                 freestyle.Value = initialItem.Freestyle;
+
+                // editing an item must keep its win condition unless the user changes it.
+                winCondition.Value = initialItem.WinCondition ?? WinCondition.Score;
             }
 
             Mods.BindValueChanged(_ => updateValidMods());

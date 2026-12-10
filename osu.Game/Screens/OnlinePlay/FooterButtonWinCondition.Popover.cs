@@ -27,19 +27,16 @@ namespace osu.Game.Screens.OnlinePlay
 
             private BindableBool reversedFreestyle { get; } = new BindableBool(true);
 
+            // a copy owned by the popover, so that it is unbound when the popover is disposed rather than
+            // leaving a handler on the button for every time the popover was opened.
+            private readonly IBindable<bool> freestyle;
+
             public Popover(FooterButtonWinCondition footerButton)
             {
                 this.footerButton = footerButton;
 
-                reversedFreestyle.Value = !footerButton.Freestyle.Value;
-
-                footerButton.Freestyle.BindValueChanged(e =>
-                    {
-                        reversedFreestyle.Value = !e.NewValue;
-                        if (footerButton.CurrentCondition.Value is not WinCondition.Score and not WinCondition.Accuracy)
-                            footerButton.CurrentCondition.Value = WinCondition.Score;
-                    }
-                );
+                freestyle = footerButton.Freestyle.GetBoundCopy();
+                freestyle.BindValueChanged(e => reversedFreestyle.Value = !e.NewValue, true);
             }
 
             [BackgroundDependencyLoader]

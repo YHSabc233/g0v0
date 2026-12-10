@@ -17,6 +17,7 @@ using osu.Game.Beatmaps;
 using osu.Game.Configuration;
 using osu.Game.Database;
 using osu.Game.Online.API;
+using osu.Game.Online.Multiplayer;
 using osu.Game.Online.Rooms;
 using osu.Game.Overlays.Mods;
 using osu.Game.Rulesets;
@@ -200,6 +201,36 @@ namespace osu.Game.Tests.Visual.Multiplayer
             AddAssert("beatmap is taiko", () => Beatmap.Value.BeatmapInfo.Ruleset.OnlineID, () => Is.EqualTo(1));
             AddAssert("ruleset is taiko", () => Ruleset.Value.OnlineID, () => Is.EqualTo(1));
         }
+
+        [Test]
+        public void TestEditingItemKeepsWinCondition()
+        {
+            AddStep("create song select for item with accuracy condition", () =>
+            {
+                Ruleset.Value = new OsuRuleset().RulesetInfo;
+                Beatmap.SetDefault();
+                SelectedMods.SetDefault();
+
+                room.Playlist.Single().WinCondition = WinCondition.Accuracy;
+                LoadScreen(songSelect = new TestMultiplayerMatchSongSelect(room, room.Playlist.Single()));
+            });
+
+            AddUntilStep("wait for present", () => songSelect.IsCurrentScreen() && !songSelect.IsFiltering);
+            AddUntilStep("win condition is accuracy", () => winConditionButton.CurrentCondition.Value, () => Is.EqualTo(WinCondition.Accuracy));
+        }
+
+        [Test]
+        public void TestEnablingFreestyleResetsUnsupportedWinCondition()
+        {
+            setUp();
+
+            AddStep("disable freestyle", () => winConditionButton.Freestyle.Value = false);
+            AddStep("select combo condition", () => winConditionButton.CurrentCondition.Value = WinCondition.Combo);
+            AddStep("enable freestyle", () => winConditionButton.Freestyle.Value = true);
+            AddAssert("win condition is score", () => winConditionButton.CurrentCondition.Value, () => Is.EqualTo(WinCondition.Score));
+        }
+
+        private FooterButtonWinCondition winConditionButton => this.ChildrenOfType<FooterButtonWinCondition>().Single();
 
         private void assertFreeModShown(Type type)
         {
