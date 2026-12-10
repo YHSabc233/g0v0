@@ -40,6 +40,29 @@ namespace osu.Game.Tests.Visual.SongSelect
         [Resolved]
         private SkinManager skins { get; set; } = null!;
 
+        /// <summary>
+        /// A point left of the carousel, where no element handles the mouse.
+        /// </summary>
+        /// <remarks>
+        /// A fixed fraction of the screen is not reliable, as carousel panels slide left when selected or hovered.
+        /// </remarks>
+        private Vector2 emptySpacePosition()
+        {
+            var quad = SongSelect.ScreenSpaceDrawQuad;
+            float x = quad.TopLeft.X + quad.Width * 0.45f;
+            float y = quad.TopLeft.Y + quad.Height * 0.5f;
+
+            // stay clear of any panel at this height, as a hovered or selected panel slides further left.
+            var panelsAtHeight = Carousel.ChildrenOfType<Panel>()
+                                         .Where(p => p.IsPresent && p.ScreenSpaceDrawQuad.AABBFloat.Top <= y && p.ScreenSpaceDrawQuad.AABBFloat.Bottom >= y)
+                                         .ToArray();
+
+            if (panelsAtHeight.Length > 0)
+                x = Math.Min(x, panelsAtHeight.Min(p => p.ScreenSpaceDrawQuad.AABBFloat.Left) - 60);
+
+            return new Vector2(x, y);
+        }
+
         private void loadLegacySongSelect()
         {
             AddStep("load user statistics", () =>
@@ -94,10 +117,10 @@ namespace osu.Game.Tests.Visual.SongSelect
             AddWaitStep("let panels settle", 5);
             AddStep("hold on empty space", () =>
             {
-                var quad = SongSelect.ScreenSpaceDrawQuad;
-                InputManager.MoveMouseTo(quad.TopLeft + new Vector2(quad.Width * 0.45f, quad.Height * 0.5f));
+                InputManager.MoveMouseTo(emptySpacePosition());
                 InputManager.PressButton(MouseButton.Left);
             });
+            AddAssert("no panel under cursor", () => !Carousel.ChildrenOfType<Panel>().Any(p => p.ScreenSpaceDrawQuad.Contains(InputManager.CurrentState.Mouse.Position)));
             AddUntilStep("legacy chrome hidden", () => SongSelect.ChildrenOfType<LegacySongSelectTop>().Single().FindClosestParent<DrawSizePreservingFillContainer>()!.Alpha == 0);
             AddStep("release", () => InputManager.ReleaseButton(MouseButton.Left));
             AddUntilStep("legacy chrome restored", () => SongSelect.ChildrenOfType<LegacySongSelectTop>().Single().FindClosestParent<DrawSizePreservingFillContainer>()!.Alpha == 1);
@@ -346,8 +369,7 @@ namespace osu.Game.Tests.Visual.SongSelect
 
             AddStep("right-press in empty space", () =>
             {
-                var quad = SongSelect.ScreenSpaceDrawQuad;
-                InputManager.MoveMouseTo(quad.TopLeft + new Vector2(quad.Width * 0.45f, quad.Height * 0.5f));
+                InputManager.MoveMouseTo(emptySpacePosition());
                 InputManager.PressButton(MouseButton.Right);
             });
             AddAssert("absolute scrolling activated", () => Carousel.AbsoluteScrolling);
@@ -374,7 +396,17 @@ namespace osu.Game.Tests.Visual.SongSelect
 
             LoadSongSelect();
             AddUntilStep("a difficulty is selected", () => Carousel.CurrentBeatmap != null);
-            AddStep("collapse all groups", () => Carousel.CollapseAllGroups());
+
+            // the selection is applied after a debounce, and applying it expands the group containing it again.
+            // collapsing before it has settled would race with that, leaving the first group open.
+            AddUntilStep("selection applied", () => Beatmap.Value.BeatmapInfo.Equals(Carousel.CurrentBeatmap));
+            AddWaitStep("wait for selection to settle", 5);
+
+            // go through the same path as the legacy grouping tabs: the groups are collapsed once the re-filter completes,
+            // after which the panel positions are recomputed. calling CollapseAllGroups() directly would leave stale positions.
+            AddStep("collapse all groups on next filter", () => Carousel.CollapseGroupsOnNextFilter = true);
+            SortBy(SortMode.Artist);
+            AddUntilStep("wait for filtering", () => !Carousel.IsFiltering && !Carousel.CollapseGroupsOnNextFilter);
             AddWaitStep("let group panels settle", 15);
 
             AddAssert("group headers overlap in legacy mode", () =>
