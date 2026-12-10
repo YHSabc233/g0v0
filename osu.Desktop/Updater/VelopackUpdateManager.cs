@@ -32,6 +32,9 @@ namespace osu.Desktop.Updater
         [Resolved]
         private OsuConfigManager config { get; set; } = null!;
 
+        // only automatic checks are suppressed, so that the user can still update by checking manually from the settings.
+        protected override bool AutomaticUpdateChecksEnabled => !config.Get<bool>(OsuSetting.DisableAutomaticUpdates);
+
         private bool isInGameplay => localUserInfo?.PlayingState.Value != LocalUserPlayingState.NotPlaying;
 
         private ScheduledDelegate? scheduledBackgroundCheck;
@@ -49,13 +52,6 @@ namespace osu.Desktop.Updater
         protected override async Task<bool> PerformUpdateCheck(CancellationToken cancellationToken)
         {
             scheduledBackgroundCheck?.Cancel();
-
-            // Check if automatic updates are disabled in GU settings
-            if (config.Get<bool>(OsuSetting.DisableAutomaticUpdates))
-            {
-                log("Automatic updates are disabled in settings");
-                return false;
-            }
 
             if (isInGameplay)
             {

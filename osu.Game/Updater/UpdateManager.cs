@@ -1,5 +1,5 @@
-// Copyright (c) ppy Pty Ltd <contact@ppy.sh>. Licensed under the MIT Licence.
-// See the LICENCE-OSU file in the repository root for full licence text.
+// Copyright (c) ppy Pty Ltd <contact@ppy.sh> & GooGuTeam. Licensed under the MIT Licence.
+// See the LICENCE & LICENCE-OSU file in the repository root for full licence text.
 
 using System;
 using System.Reflection;
@@ -82,10 +82,26 @@ namespace osu.Game.Updater
         /// <summary>
         /// Immediately checks for any available update.
         /// </summary>
+        /// <remarks>
+        /// This is used for checks the game starts by itself (on startup, periodically, or when the release stream changes),
+        /// and does nothing when <see cref="AutomaticUpdateChecksEnabled"/> is <c>false</c>.
+        /// A check explicitly requested by the user goes through <see cref="CheckForUpdateAsync"/> instead.
+        /// </remarks>
         public void CheckForUpdate()
         {
+            if (!AutomaticUpdateChecksEnabled)
+            {
+                Logger.Log("Skipping automatic update check, as automatic updates are disabled.");
+                return;
+            }
+
             CheckForUpdateAsync().FireAndForget();
         }
+
+        /// <summary>
+        /// Whether update checks may be started without the user asking for one.
+        /// </summary>
+        protected virtual bool AutomaticUpdateChecksEnabled => true;
 
         /// <summary>
         /// Immediately checks for any available update.
