@@ -118,28 +118,33 @@ namespace osu.Game.Graphics
             if (filename == null)
                 return;
 
-            Stream stream;
+            byte[] data;
 
             switch (screenshotFormat.Value)
             {
                 case ScreenshotFormat.Jpg:
-                    stream = storage.GetStream(filename, FileAccess.Read, FileMode.Open);
+                    // the file is only read here; keeping it open would leave the screenshot locked until finalisation.
+                    using (Stream fileStream = storage.GetStream(filename, FileAccess.Read, FileMode.Open))
+                        data = await fileStream.ReadAllBytesToArrayAsync().ConfigureAwait(false);
                     break;
 
                 case ScreenshotFormat.Png:
                     // Convert the taken screenshot to JPEG (to save storage) before uploading if user set their screenshots to
                     // save in a different format.
-                    var image = await Image.LoadAsync(storage.GetFullPath(filename)).ConfigureAwait(false);
+                    using (var image = await Image.LoadAsync(storage.GetFullPath(filename)).ConfigureAwait(false))
+                    using (var memoryStream = new MemoryStream())
+                    {
+                        await image.SaveAsJpegAsync(memoryStream, jpeg_quality).ConfigureAwait(false);
+                        data = memoryStream.ToArray();
+                    }
 
-                    stream = new MemoryStream();
-                    await image.SaveAsJpegAsync(stream, jpeg_quality).ConfigureAwait(false);
                     break;
 
                 default:
                     throw new ArgumentOutOfRangeException();
             }
 
-            var uploadRequest = new UploadScreenshot(await stream.ReadAllBytesToArrayAsync().ConfigureAwait(false));
+            var uploadRequest = new UploadScreenshot(data);
 
             var notification = new ProgressNotification
             {
