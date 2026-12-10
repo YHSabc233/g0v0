@@ -83,6 +83,36 @@ namespace osu.Game.Tests.NonVisual
             Assert.That(a.Equals(new LocalisedDate(sample, DateFormatStyle.LongDate, true)), Is.False);
         }
 
+        [Test]
+        public void TestEveryCultureFormats()
+        {
+            // patterns are derived by editing the culture's own ones, which must never produce an invalid format string.
+            var failures = new System.Collections.Generic.List<string>();
+
+            foreach (var culture in CultureInfo.GetCultures(CultureTypes.AllCultures))
+            {
+                runWithCulture(culture.Name, () =>
+                {
+                    foreach (DateFormatStyle style in Enum.GetValues<DateFormatStyle>())
+                    {
+                        foreach (bool? prefer24Hour in new bool?[] { null, true, false })
+                        {
+                            try
+                            {
+                                new LocalisedDate(sample, style, prefer24Hour).ToString();
+                            }
+                            catch (Exception e)
+                            {
+                                failures.Add($"{culture.Name} {style} {prefer24Hour}: {e.GetType().Name}");
+                            }
+                        }
+                    }
+                });
+            }
+
+            Assert.That(failures, Is.Empty);
+        }
+
         private static void runWithCulture(string cultureName, Action action)
         {
             CultureInfo originalCulture = CultureInfo.CurrentCulture;
