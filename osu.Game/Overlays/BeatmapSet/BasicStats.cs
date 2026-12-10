@@ -1,9 +1,8 @@
-﻿// Copyright (c) ppy Pty Ltd <contact@ppy.sh>. Licensed under the MIT Licence.
-// See the LICENCE-OSU file in the repository root for full licence text.
+﻿// Copyright (c) ppy Pty Ltd <contact@ppy.sh> & GooGuTeam. Licensed under the MIT Licence.
+// See the LICENCE & LICENCE-OSU file in the repository root for full licence text.
 
 #nullable disable
 
-using System;
 using osu.Framework.Allocation;
 using osu.Framework.Extensions.Color4Extensions;
 using osu.Framework.Extensions.LocalisationExtensions;
@@ -72,13 +71,13 @@ namespace osu.Game.Overlays.BeatmapSet
                     ? LocalisableString.Interpolate($@"{BeatmapsetsStrings.ShowStatsBpm} ({BeatmapsetsStrings.ShowStatsOffset(beatmapSet!.OnlineOffset.ToString(@"N0"))})")
                     : BeatmapsetsStrings.ShowStatsBpm;
 
-                length.Value = TimeSpan.FromMilliseconds(beatmapInfo.Length).ToFormattedDuration();
+                length.Value = beatmapInfo.Length.ToClampedTimeSpan().ToFormattedDuration();
 
                 if (beatmapInfo is not IBeatmapOnlineInfo onlineInfo) return;
 
                 circleCount.Value = onlineInfo.CircleCount.ToLocalisableString(@"N0");
                 sliderCount.Value = onlineInfo.SliderCount.ToLocalisableString(@"N0");
-                length.TooltipText = BeatmapsetsStrings.ShowStatsTotalLength(TimeSpan.FromMilliseconds(onlineInfo.HitLength).ToFormattedDuration());
+                length.TooltipText = BeatmapsetsStrings.ShowStatsTotalLength(onlineInfo.HitLength.ToClampedTimeSpan().ToFormattedDuration());
             }
         }
 
