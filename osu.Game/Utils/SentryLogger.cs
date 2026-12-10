@@ -59,7 +59,7 @@ namespace osu.Game.Utils
             if (DebugUtils.IsNUnitRunning)
                 return;
 
-            if (!game.IsDeployedBuild || !game.CreateEndpoints().WebsiteUrl.EndsWith(@"g0v0.top", StringComparison.Ordinal))
+            if (!game.IsDeployedBuild || !isOfficialServer(game.CreateEndpoints().WebsiteUrl))
                 return;
 
             string? dsn = getConfiguredDsn();
@@ -340,5 +340,12 @@ namespace osu.Game.Utils
         }
 
         #endregion
+
+        /// <summary>
+        /// Whether the website is hosted on g0v0.top itself, rather than on a host which merely ends in the same characters (such as <c>notg0v0.top</c>).
+        /// </summary>
+        private static bool isOfficialServer(string url)
+            => Uri.TryCreate(url, UriKind.Absolute, out var uri)
+               && (uri.Host.Equals(@"g0v0.top", StringComparison.OrdinalIgnoreCase) || uri.Host.EndsWith(@".g0v0.top", StringComparison.OrdinalIgnoreCase));
     }
 }
