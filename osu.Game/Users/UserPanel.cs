@@ -1,5 +1,5 @@
-// Copyright (c) ppy Pty Ltd <contact@ppy.sh>. Licensed under the MIT Licence.
-// See the LICENCE-OSU file in the repository root for full licence text.
+// Copyright (c) ppy Pty Ltd <contact@ppy.sh> & GooGuTeam. Licensed under the MIT Licence.
+// See the LICENCE & LICENCE-OSU file in the repository root for full licence text.
 
 using System;
 using System.Collections.Generic;
@@ -207,14 +207,16 @@ namespace osu.Game.Users
                         //   - the check in `canDuelUser` below ensures that the task completes immediately,
                         //     meaning that the pools were returned from the local cache instead of being
                         //     fetched.
-                        var pools = queueController.GetMatchmakingPools().GetResultSafely();
+                        // only ranked play pools can be used for duels; other pool types must not produce an empty submenu.
+                        var pools = queueController.GetMatchmakingPools().GetResultSafely()
+                                                   .Where(p => p.Type == MatchmakingPoolType.RankedPlay)
+                                                   .ToArray();
 
-                        if (pools.Count > 0)
+                        if (pools.Length > 0)
                         {
                             items.Add(new OsuMenuItem(ContextMenuStrings.DuelPlayer)
                             {
                                 Items = pools
-                                        .Where(p => p.Type == MatchmakingPoolType.RankedPlay)
                                         .Select(p => new OsuMenuItem(p.DisplayName, MenuItemType.Standard, () =>
                                         {
                                             if (canDuelUser())
