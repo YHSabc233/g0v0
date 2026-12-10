@@ -268,6 +268,8 @@ namespace osu.Game.Tests.Visual.Ranking
             AddUntilStep("online ranking loaded", () => this.ChildrenOfType<LegacyOnlineRanking>().Any(p => p.IsLoaded && p.Height > 0));
             AddStep("finish entrance", () => view(screen).FinishAnimating());
             Vector2 raysPosition = default;
+            // skin components load asynchronously, so the background layer may still be loading after the ranking.
+            AddUntilStep("background rays loaded", () => this.ChildrenOfType<LegacyRankingBackgroundOverlay>().SingleOrDefault()?.IsLoaded == true);
             AddStep("note background rays position", () => raysPosition = backgroundRays().ScreenSpaceDrawQuad.Centre);
             AddStep("press the online ranking button", () => this.ChildrenOfType<LegacyOnlineRankingButton>().Single().ChildrenOfType<LegacyDialogButton>().Single().TriggerClick());
             AddAssert("no overlay opened", () => ((IResultsScreenV2)screen).ActiveOverlay.Value == ResultsV2OverlayMode.None);
