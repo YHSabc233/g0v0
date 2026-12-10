@@ -2,7 +2,9 @@
 // See the LICENCE file in the repository root for full licence text.
 
 using System;
+using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using osu.Framework.Allocation;
@@ -646,15 +648,22 @@ namespace osu.Game.Overlays.ImagePreview
 
                 if (parts.Length == 2 && parts[0].Equals(@"url", StringComparison.OrdinalIgnoreCase))
                 {
-                    path = Uri.UnescapeDataString(parts[1]);
+                    string inner = Uri.UnescapeDataString(parts[1]);
+
+                    // the inner url may carry its own query string, which must not end up in the file name.
+                    path = Uri.TryCreate(inner, UriKind.Absolute, out Uri? innerUri) ? innerUri.AbsolutePath : inner.Split('?', '#')[0];
                     break;
                 }
             }
 
-            string extensionPart = Path.GetExtension(path);
-            string namePart = Path.GetFileNameWithoutExtension(path);
+            path = Uri.UnescapeDataString(path);
 
-            if (!string.IsNullOrEmpty(extensionPart))
+            // the url is controlled by whoever posted the image, so only a known image extension is kept,
+            // and characters which are not valid in a file name (or would address an NTFS stream) are dropped.
+            string extensionPart = Path.GetExtension(path).ToLowerInvariant();
+            string namePart = string.Concat(Path.GetFileNameWithoutExtension(path).Where(c => !invalid_filename_characters.Contains(c))).Trim(' ', '.');
+
+            if (allowed_image_extensions.Contains(extensionPart))
                 extension = extensionPart;
 
             if (!string.IsNullOrEmpty(namePart))
@@ -662,5 +671,10 @@ namespace osu.Game.Overlays.ImagePreview
 
             return name + extension;
         }
+
+        private static readonly HashSet<string> allowed_image_extensions = new HashSet<string> { @".png", @".jpg", @".jpeg", @".gif", @".webp", @".bmp" };
+
+        // the platform list is incomplete off Windows, so the characters Windows rejects are always excluded as well.
+        private static readonly HashSet<char> invalid_filename_characters = new HashSet<char>(Path.GetInvalidFileNameChars().Concat(@"<>:""/\|?*"));
     }
 }
