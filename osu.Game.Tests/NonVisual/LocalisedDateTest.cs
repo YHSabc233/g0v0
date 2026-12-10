@@ -21,7 +21,7 @@ namespace osu.Game.Tests.NonVisual
         [TestCase("de", @"6. Dezember 2026")]
         [TestCase("fr", @"6 décembre 2026")]
         public void TestLongDate(string cultureName, string expected)
-            => runWithCulture(cultureName, () => Assert.That(new LocalisedDate(sample, DateFormatStyle.LongDate).ToString(), Is.EqualTo(expected)));
+            => runWithCulture(cultureName, () => Assert.That(format(sample, DateFormatStyle.LongDate), Is.EqualTo(expected)));
 
         [Test]
         public void TestLongDateDoesNotIncludeWeekday()
@@ -42,8 +42,8 @@ namespace osu.Game.Tests.NonVisual
         [Test]
         public void TestMonthYear()
         {
-            runWithCulture("en", () => Assert.That(new LocalisedDate(sample, DateFormatStyle.MonthYear).ToString(), Is.EqualTo(@"December 2026")));
-            runWithCulture("zh", () => Assert.That(new LocalisedDate(sample, DateFormatStyle.MonthYear).ToString(), Is.EqualTo(@"2026年12月")));
+            runWithCulture("en", () => Assert.That(format(sample, DateFormatStyle.MonthYear), Is.EqualTo(@"December 2026")));
+            runWithCulture("zh", () => Assert.That(format(sample, DateFormatStyle.MonthYear), Is.EqualTo(@"2026年12月")));
         }
 
         [TestCase("en", true, @"December 6, 2026 15:04")]
@@ -52,14 +52,14 @@ namespace osu.Game.Tests.NonVisual
         [TestCase("zh", false, @"2026年12月6日 下午 3:04")]
         [TestCase("ja", true, @"2026年12月6日 15:04")]
         public void TestDateTime(string cultureName, bool prefer24Hour, string expected)
-            => runWithCulture(cultureName, () => Assert.That(new LocalisedDate(sample, DateFormatStyle.DateTime, prefer24Hour).ToString(), Is.EqualTo(expected)));
+            => runWithCulture(cultureName, () => Assert.That(format(sample, DateFormatStyle.DateTime, prefer24Hour), Is.EqualTo(expected)));
 
         [TestCase("en", true, @"15:04:05")]
         [TestCase("en", false, @"3:04:05 PM")]
         [TestCase("zh", true, @"15:04:05")]
         [TestCase("da", true, @"15.04.05")]
         public void TestTimeWithSeconds(string cultureName, bool prefer24Hour, string expected)
-            => runWithCulture(cultureName, () => Assert.That(new LocalisedDate(sample, DateFormatStyle.TimeWithSeconds, prefer24Hour).ToString(), Is.EqualTo(expected)));
+            => runWithCulture(cultureName, () => Assert.That(format(sample, DateFormatStyle.TimeWithSeconds, prefer24Hour), Is.EqualTo(expected)));
 
         [Test]
         public void TestPrefer24HourIsIgnoredWhenCultureHasNo24HourPattern()
@@ -67,8 +67,8 @@ namespace osu.Game.Tests.NonVisual
             // Danish always uses a period as the time separator, and this should be respected regardless of preference.
             runWithCulture("da", () =>
             {
-                Assert.That(new LocalisedDate(sample, DateFormatStyle.Time, false).ToString(), Is.EqualTo(@"3.04 PM"));
-                Assert.That(new LocalisedDate(sample, DateFormatStyle.Time, true).ToString(), Is.EqualTo(@"15.04"));
+                Assert.That(format(sample, DateFormatStyle.Time, false), Is.EqualTo(@"3.04 PM"));
+                Assert.That(format(sample, DateFormatStyle.Time, true), Is.EqualTo(@"15.04"));
             });
         }
 
@@ -112,6 +112,12 @@ namespace osu.Game.Tests.NonVisual
 
             Assert.That(failures, Is.Empty);
         }
+
+        /// <summary>
+        /// Formats a date, treating the non-breaking spaces newer ICU versions put in some patterns (e.g. before "PM") as regular spaces.
+        /// </summary>
+        private static string format(DateTimeOffset date, DateFormatStyle style, bool? prefer24Hour = null)
+            => new LocalisedDate(date, style, prefer24Hour).ToString().Replace('\u202F', ' ').Replace('\u00A0', ' ');
 
         private static void runWithCulture(string cultureName, Action action)
         {
