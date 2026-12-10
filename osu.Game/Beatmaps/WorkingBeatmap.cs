@@ -178,7 +178,17 @@ namespace osu.Game.Beatmaps
             var beatmap = Beatmap;
             if (beatmap.HitObjects.Any(h => h.GetEndTime() >= int.MaxValue))
                 beatmap = GetPlayableBeatmap(BeatmapInfo.Ruleset);
-            double length = beatmap.HitObjects.Count > 0 ? Math.Max(0, beatmap.CalculatePlayableBounds().end) + excess_length : emptyLength;
+            double length;
+
+            if (beatmap.HitObjects.Count > 0)
+                length = Math.Max(0, beatmap.CalculatePlayableBounds().end) + excess_length;
+            else if (BeatmapInfo?.Length > 0)
+            {
+                // the objects may be unavailable (e.g. the beatmap file is missing or failed to decode) while the stored length is still known.
+                length = BeatmapInfo.Length + excess_length;
+            }
+            else
+                length = emptyLength;
 
             return audioManager.Tracks.GetVirtual(length);
         }
