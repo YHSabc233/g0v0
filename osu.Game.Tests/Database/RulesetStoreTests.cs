@@ -8,6 +8,7 @@ using System.Linq;
 using NUnit.Framework;
 using NUnit.Framework.Legacy;
 using osu.Framework.Bindables;
+using osu.Framework.Extensions;
 using osu.Game.Beatmaps;
 using osu.Game.Rulesets;
 using osu.Game.Rulesets.Catch;
@@ -23,6 +24,36 @@ namespace osu.Game.Tests.Database
 {
     public class RulesetStoreTests : RealmTest
     {
+        [Test]
+        public void TestInstallRulesetPackage()
+        {
+            RunTestWithRealm((realm, storage) =>
+            {
+                using var rulesets = new RealmRulesetStore(realm, storage);
+                var rulesetStorage = storage.GetStorageForDirectory(@"rulesets");
+
+                // stands in for a downloaded ruleset package.
+                string package = typeof(OsuRuleset).Assembly.Location;
+                string hash;
+                using (var stream = File.OpenRead(package))
+                    hash = stream.ComputeMD5Hash();
+
+                Assert.That(rulesets.TryInstallRulesetPackage(package, @"0123456789abcdef0123456789abcdef"), Is.False, "a package not matching the published hash must be rejected");
+                Assert.That(rulesetStorage.Exists(@"osu.Game.Rulesets.Osu.dll"), Is.False);
+
+                Assert.That(rulesets.TryInstallRulesetPackage(typeof(OsuGameBase).Assembly.Location), Is.False, "an assembly which is not named like a ruleset must be rejected");
+
+                // user rulesets are only discovered by a file name matching the assembly name.
+                Assert.That(rulesets.TryInstallRulesetPackage(package, hash), Is.True);
+                Assert.That(rulesetStorage.Exists(@"osu.Game.Rulesets.Osu.dll"), Is.True);
+
+                // an update renames the installed copy out of the way rather than overwriting it in place.
+                Assert.That(rulesets.TryInstallRulesetPackage(package, hash), Is.True);
+                Assert.That(rulesetStorage.Exists(@"osu.Game.Rulesets.Osu.dll"), Is.True);
+                Assert.That(rulesetStorage.Exists(@"osu.Game.Rulesets.Osu.dll.old"), Is.True);
+            });
+        }
+
         [Test]
         public void TestCreateStore()
         {

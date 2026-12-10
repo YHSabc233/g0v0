@@ -448,6 +448,11 @@ namespace osu.Game.Overlays.Settings.Sections.RulesetGeneric
 
             string temporaryPath = Path.GetTempFileName();
 
+            // the download link points at the latest release, so the file must match its published hash.
+            string? expectedHash = null;
+            if (versionInfo != null && !string.IsNullOrEmpty(versionInfo.LatestVersion))
+                versionInfo.Versions.TryGetValue(versionInfo.LatestVersion, out expectedHash);
+
             var request = downloadRequest = new FileWebRequest(temporaryPath, url);
 
             var notification = new ProgressNotification { Text = NotificationsStrings.Downloading(mode.ReadableName) };
@@ -485,7 +490,7 @@ namespace osu.Game.Overlays.Settings.Sections.RulesetGeneric
 
                 Task.Run(() =>
                 {
-                    bool installed = rulesets.TryInstallRulesetPackage(temporaryPath, mode.Name);
+                    bool installed = rulesets.TryInstallRulesetPackage(temporaryPath, expectedHash);
 
                     if (installed)
                         notification.CompletionText = RulesetSettingsStrings.LocalRulesetRestartNote;

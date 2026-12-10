@@ -9,6 +9,7 @@ using System.Reflection;
 using Newtonsoft.Json;
 using osu.Framework;
 using osu.Framework.Bindables;
+using osu.Framework.Extensions;
 using osu.Framework.Logging;
 using osu.Framework.Platform;
 using osu.Game.Rulesets.Configuration;
@@ -103,6 +104,7 @@ namespace osu.Game.Rulesets
                 Logger.Log(@"The ruleset configuration file doesn't exist, creating.");
             }
 
+            deleteReplacedRulesets(RulesetStorage);
             loadUserRulesets(RulesetStorage);
         }
 
@@ -141,14 +143,14 @@ namespace osu.Game.Rulesets
         }
 
         /// <summary>
-        /// Installs a downloaded ruleset assembly into the ruleset storage, overwriting any file of the same name.
-        /// The downloaded file must be a dll, otherwise the installation fails.
+        /// Installs a downloaded ruleset assembly into the ruleset storage, replacing any installed copy of the same assembly.
+        /// The downloaded file must be a ruleset dll, otherwise the installation fails.
         /// The installed file takes effect on next launch.
         /// </summary>
         /// <param name="downloadedPath">The local path of the downloaded file.</param>
-        /// <param name="preferredName">A name used to derive the target file name.</param>
+        /// <param name="expectedHash">The MD5 hash the downloaded file must have, if known.</param>
         /// <returns>Whether the assembly was installed.</returns>
-        public bool TryInstallRulesetPackage(string downloadedPath, string preferredName)
+        public bool TryInstallRulesetPackage(string downloadedPath, string? expectedHash = null)
         {
             if (RulesetStorage == null)
                 return false;
@@ -161,25 +163,69 @@ namespace osu.Game.Rulesets
                     return false;
                 }
 
-                string assemblyName = Path.GetFileName(preferredName);
+                if (!string.IsNullOrEmpty(expectedHash))
+                {
+                    using var hashStream = File.OpenRead(downloadedPath);
+                    string actualHash = hashStream.ComputeMD5Hash();
 
-                if (string.IsNullOrEmpty(assemblyName))
+                    if (!string.Equals(actualHash, expectedHash, StringComparison.OrdinalIgnoreCase))
+                    {
+                        Logger.Log($@"[Ruleset] The downloaded ruleset assembly does not match the expected hash ({actualHash} != {expectedHash}), discarding.");
+                        return false;
+                    }
+                }
+
+                // user rulesets are only discovered by their file name (see loadUserRulesets()), so the file has to be named after the assembly.
+                string? assemblyName = AssemblyName.GetAssemblyName(downloadedPath).Name;
+
+                if (assemblyName == null
+                    || !assemblyName.StartsWith($@"{ruleset_library_prefix}.", StringComparison.OrdinalIgnoreCase)
+                    || assemblyName.Contains(@"Tests")
+                    || assemblyName.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
+                {
+                    Logger.Log($@"[Ruleset] The downloaded assembly ({assemblyName}) is not named like a ruleset, discarding.");
                     return false;
+                }
 
-                if (!Path.HasExtension(assemblyName))
-                    assemblyName += @".dll";
+                string fileName = $@"{assemblyName}.dll";
+
+                // an installed version is loaded by this process, which keeps it locked against being overwritten (on Windows),
+                // but it may still be renamed. the old copy is cleaned up on the next launch.
+                if (RulesetStorage.Exists(fileName))
+                {
+                    string oldFileName = fileName + replaced_ruleset_suffix;
+                    RulesetStorage.Delete(oldFileName);
+                    RulesetStorage.Move(fileName, oldFileName);
+                }
 
                 using (var sourceStream = File.OpenRead(downloadedPath))
-                using (var targetStream = RulesetStorage.GetStream(assemblyName, FileAccess.Write, FileMode.Create))
+                using (var targetStream = RulesetStorage.GetStream(fileName, FileAccess.Write, FileMode.Create))
                     sourceStream.CopyTo(targetStream);
 
-                Logger.Log($"[Ruleset] Installed ruleset assembly {assemblyName}.");
+                Logger.Log($"[Ruleset] Installed ruleset assembly {fileName}.");
                 return true;
             }
             catch (Exception e)
             {
                 Logger.Error(e, @"Failed to install the ruleset assembly.");
                 return false;
+            }
+        }
+
+        private const string replaced_ruleset_suffix = @".old";
+
+        private static void deleteReplacedRulesets(Storage rulesetStorage)
+        {
+            foreach (string file in rulesetStorage.GetFiles(@".", $@"{ruleset_library_prefix}.*.dll{replaced_ruleset_suffix}"))
+            {
+                try
+                {
+                    rulesetStorage.Delete(file);
+                }
+                catch (Exception e)
+                {
+                    Logger.Log($@"[Ruleset] Could not delete replaced ruleset assembly {file}: {e.Message}");
+                }
             }
         }
 
@@ -210,9 +256,9 @@ namespace osu.Game.Rulesets
                 if (reader.ReadInt32() != 0x00004550)
                     return false;
 
-                // Skip machine (2), number of sections (2), timestamp (4), pointer to symbol table (4)
-                // and number of symbols (4) of the COFF header, to reach Characteristics.
-                stream.Seek(16, SeekOrigin.Current);
+                // Skip machine (2), number of sections (2), timestamp (4), pointer to symbol table (4),
+                // number of symbols (4) and size of optional header (2) of the COFF header, to reach Characteristics.
+                stream.Seek(18, SeekOrigin.Current);
 
                 // IMAGE_FILE_DLL.
                 return (reader.ReadUInt16() & 0x2000) != 0;
