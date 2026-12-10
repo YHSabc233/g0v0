@@ -109,6 +109,24 @@ namespace osu.Game.Online.API
 
             ProvidedUsername = config.Get<string>(OsuSetting.Username);
 
+            // the stored token was issued by a specific server. after switching to a different (custom) server it must not be
+            // sent there, as that would hand a working credential for the original server to whoever operates the new one.
+            string tokenApiUrl = config.Get<string>(OsuSetting.TokenApiUrl);
+
+            if (!string.IsNullOrEmpty(config.Get<string>(OsuSetting.Token)))
+            {
+                if (string.IsNullOrEmpty(tokenApiUrl))
+                {
+                    // tokens saved before the endpoint was recorded are assumed to belong to the current endpoint.
+                    config.SetValue(OsuSetting.TokenApiUrl, Endpoints.APIUrl);
+                }
+                else if (!string.Equals(tokenApiUrl, Endpoints.APIUrl, StringComparison.OrdinalIgnoreCase))
+                {
+                    log.Add($@"Discarding the stored token, as it was issued by a different endpoint ({tokenApiUrl}).");
+                    config.SetValue(OsuSetting.Token, string.Empty);
+                }
+            }
+
             authentication.TokenString = config.Get<string>(OsuSetting.Token);
             authentication.Token.ValueChanged += onTokenChanged;
 
@@ -163,7 +181,11 @@ namespace osu.Game.Online.API
             return connector;
         }
 
-        private void onTokenChanged(ValueChangedEvent<OAuthToken> e) => config.SetValue(OsuSetting.Token, config.Get<bool>(OsuSetting.SavePassword) ? authentication.TokenString : string.Empty);
+        private void onTokenChanged(ValueChangedEvent<OAuthToken> e)
+        {
+            config.SetValue(OsuSetting.Token, config.Get<bool>(OsuSetting.SavePassword) ? authentication.TokenString : string.Empty);
+            config.SetValue(OsuSetting.TokenApiUrl, Endpoints.APIUrl);
+        }
 
         void IAPIProvider.Schedule(Action action) => base.Schedule(action);
 

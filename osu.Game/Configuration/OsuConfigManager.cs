@@ -99,6 +99,7 @@ namespace osu.Game.Configuration
             // Online settings
             SetDefault(OsuSetting.Username, string.Empty);
             SetDefault(OsuSetting.Token, string.Empty);
+            SetDefault(OsuSetting.TokenApiUrl, string.Empty);
 
             SetDefault(OsuSetting.AutomaticallyDownloadMissingBeatmaps, true);
 
@@ -533,6 +534,11 @@ namespace osu.Game.Configuration
         /// Custom API endpoint URL.
         /// </summary>
         CustomApiUrl,
+
+        /// <summary>
+        /// The API endpoint which issued the stored <see cref="Token"/>.
+        /// </summary>
+        TokenApiUrl,
 
         DashboardSortMode,
         DashboardDisplayStyle,
