@@ -175,6 +175,11 @@ namespace osu.Game.Rulesets.Osu.Objects.Drawables
                     appendStraight(segment[0], segment[1], edges);
                 else if (version == 9)
                 {
+                    // stable samples 50 points per control point, each by an O(n^2) de Casteljau evaluation.
+                    // a segment with thousands of control points would take minutes, so fall back to the regular path instead.
+                    if (50L * segment.Length * segment.Length * segment.Length > max_v9_bezier_operations)
+                        return false;
+
                     Vector2[] scratch = new Vector2[segment.Length];
                     Vector2 previous = segment[0];
                     int samples = 50 * segment.Length;
@@ -210,6 +215,8 @@ namespace osu.Game.Rulesets.Osu.Objects.Drawables
                     ? integer
                     : (int)Parsing.ParseDouble(value);
         }
+
+        private const long max_v9_bezier_operations = 200_000_000;
 
         private static void appendStraight(Vector2 from, Vector2 to, List<Edge> edges)
         {
