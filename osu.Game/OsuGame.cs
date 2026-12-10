@@ -2197,7 +2197,8 @@ namespace osu.Game
 
                 if (newScreen.HideOverlaysOnEnter)
                     CloseAllOverlays();
-                else
+                // until the toolbar has loaded it cannot tell which screens suppress it, and it applies the current screen itself once loaded.
+                else if (Toolbar.IsLoaded)
                     Toolbar.Show();
 
                 skinEditor.SetTarget(newOsuScreen);

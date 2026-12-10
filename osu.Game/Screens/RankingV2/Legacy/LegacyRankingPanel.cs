@@ -172,6 +172,10 @@ namespace osu.Game.Screens.RankingV2.Legacy
 
         private void updateState()
         {
+            // the presented score can still be unset while the screen is loading.
+            if (score.Value == null)
+                return;
+
             updateTotalScoreText();
 
             rulesetRankingElements.Clear();
@@ -400,6 +404,9 @@ namespace osu.Game.Screens.RankingV2.Legacy
 
         private void updateTotalScoreText()
         {
+            if (score.Value == null)
+                return;
+
             // https://github.com/peppy/osu-stable-reference/blob/6b3838c41c4b8005cadf7db0b503ae967776d9f9/osu!/GameModes/Ranking/Ranking.cs#L190-L202
             long totalScore = score.Value.GetDisplayScore(scoringMode.Value);
             bool isSevenDigit = score.Value.Ruleset.OnlineID == 3

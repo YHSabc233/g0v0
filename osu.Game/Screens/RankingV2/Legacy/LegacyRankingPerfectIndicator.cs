@@ -65,9 +65,12 @@ namespace osu.Game.Screens.RankingV2.Legacy
             Size = perfectIndicator.Size;
         }
 
+        // the presented score can still be unset while the screen is loading.
+        private bool isPerfect => score.Value?.IsPerfect() == true;
+
         private void updateState()
         {
-            perfectIndicator.Alpha = score.Value.IsPerfect() ? 1 : 0;
+            perfectIndicator.Alpha = isPerfect ? 1 : 0;
         }
 
         protected override void Dispose(bool isDisposing)
@@ -104,7 +107,7 @@ namespace osu.Game.Screens.RankingV2.Legacy
                 .ScaleTo(1.1f)
                 .FadeOut();
 
-            if (score.Value.IsPerfect())
+            if (isPerfect)
             {
                 using (BeginAbsoluteSequence(startTime))
                 {

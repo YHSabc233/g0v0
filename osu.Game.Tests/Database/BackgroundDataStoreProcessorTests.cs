@@ -153,8 +153,8 @@ namespace osu.Game.Tests.Database
             AddStep("Run background processor", () => Add(processor = new TestBackgroundDataStoreProcessor()));
             AddUntilStep("Wait for completion", () => processor.Completed);
 
-            AddAssert("Score version upgraded", () => Realm.Run(r => r.Find<ScoreInfo>(scoreInfo.ID)!.TotalScoreVersion), () => Is.EqualTo(LegacyScoreEncoder.LATEST_VERSION));
-            AddAssert("Score not marked as failed", () => Realm.Run(r => r.Find<ScoreInfo>(scoreInfo.ID)!.BackgroundReprocessingFailed), () => Is.False);
+            AddAssert("Score version upgraded", () => readScore(scoreInfo, s => s.TotalScoreVersion), () => Is.EqualTo(LegacyScoreEncoder.LATEST_VERSION));
+            AddAssert("Score not marked as failed", () => readScore(scoreInfo, s => s.BackgroundReprocessingFailed), () => Is.False);
         }
 
         [TestCase(30000002)]
@@ -183,8 +183,8 @@ namespace osu.Game.Tests.Database
             AddStep("Run background processor", () => Add(processor = new TestBackgroundDataStoreProcessor()));
             AddUntilStep("Wait for completion", () => processor.Completed);
 
-            AddAssert("Score marked as failed", () => Realm.Run(r => r.Find<ScoreInfo>(scoreInfo.ID)!.BackgroundReprocessingFailed), () => Is.True);
-            AddAssert("Score version not upgraded", () => Realm.Run(r => r.Find<ScoreInfo>(scoreInfo.ID)!.TotalScoreVersion), () => Is.EqualTo(scoreVersion));
+            AddAssert("Score marked as failed", () => readScore(scoreInfo, s => s.BackgroundReprocessingFailed), () => Is.True);
+            AddAssert("Score version not upgraded", () => readScore(scoreInfo, s => s.TotalScoreVersion), () => Is.EqualTo(scoreVersion));
         }
 
         [Test]
@@ -211,8 +211,8 @@ namespace osu.Game.Tests.Database
             AddStep("Run background processor", () => Add(processor = new TestBackgroundDataStoreProcessor()));
             AddUntilStep("Wait for completion", () => processor.Completed);
 
-            AddAssert("Score not marked as failed", () => Realm.Run(r => r.Find<ScoreInfo>(scoreInfo.ID)!.BackgroundReprocessingFailed), () => Is.False);
-            AddAssert("Score version not upgraded", () => Realm.Run(r => r.Find<ScoreInfo>(scoreInfo.ID)!.TotalScoreVersion), () => Is.EqualTo(30000001));
+            AddAssert("Score not marked as failed", () => readScore(scoreInfo, s => s.BackgroundReprocessingFailed), () => Is.False);
+            AddAssert("Score version not upgraded", () => readScore(scoreInfo, s => s.TotalScoreVersion), () => Is.EqualTo(30000001));
         }
 
         [Test]
@@ -238,10 +238,20 @@ namespace osu.Game.Tests.Database
             AddStep("Run background processor", () => Add(processor = new TestBackgroundDataStoreProcessor()));
             AddUntilStep("Wait for completion", () => processor.Completed);
 
-            AddAssert("Score version upgraded", () => Realm.Run(r => r.Find<ScoreInfo>(scoreInfo.ID)!.TotalScoreVersion), () => Is.EqualTo(LegacyScoreEncoder.LATEST_VERSION));
-            AddAssert("Total score corrected", () => Realm.Run(r => r.Find<ScoreInfo>(scoreInfo.ID)!.TotalScore), () => Is.EqualTo(1_082_000));
-            AddAssert("Score not marked as failed", () => Realm.Run(r => r.Find<ScoreInfo>(scoreInfo.ID)!.BackgroundReprocessingFailed), () => Is.False);
+            AddAssert("Score version upgraded", () => readScore(scoreInfo, s => s.TotalScoreVersion), () => Is.EqualTo(LegacyScoreEncoder.LATEST_VERSION));
+            AddAssert("Total score corrected", () => readScore(scoreInfo, s => s.TotalScore), () => Is.EqualTo(1_082_000));
+            AddAssert("Score not marked as failed", () => readScore(scoreInfo, s => s.BackgroundReprocessingFailed), () => Is.False);
         }
+
+        /// <summary>
+        /// Reads a value from the latest state of the given score.
+        /// The processor writes from a background thread, so the update thread's realm is refreshed first to not observe a stale snapshot.
+        /// </summary>
+        private T readScore<T>(ScoreInfo scoreInfo, Func<ScoreInfo, T> read) => Realm.Run(r =>
+        {
+            r.Refresh();
+            return read(r.Find<ScoreInfo>(scoreInfo.ID)!);
+        });
 
         public partial class TestBackgroundDataStoreProcessor : BackgroundDataStoreProcessor
         {

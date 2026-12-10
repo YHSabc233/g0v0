@@ -151,7 +151,11 @@ namespace osu.Game.Screens.Ranking
             SelectedScore.Value = score;
 
             if (score != null)
+            {
+                // expose the score to skinnable components right away, as they may complete loading before this screen does.
+                currentScoreInfo.Value = score;
                 scores.Add(score);
+            }
         }
 
         [BackgroundDependencyLoader]
