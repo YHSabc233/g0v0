@@ -153,13 +153,13 @@ namespace osu.Game.Overlays.Settings.Templates.Stable
         {
             base.Update();
 
-            float spacing = SettingsSection.ITEM_SPACING_V2;
+            const float item_spacing = SettingsSection.ITEM_SPACING_V2;
 
-            hoverBackground.Y = indicator.Y = -spacing / 2;
-            hoverBackground.Height = indicator.Height = DrawHeight + spacing;
+            hoverBackground.Y = indicator.Y = -item_spacing / 2;
+            hoverBackground.Height = indicator.Height = DrawHeight + item_spacing;
 
             // the guide line covers the gap below as well, so consecutive elements form one continuous line.
-            sectionLine.Height = DrawHeight + spacing;
+            sectionLine.Height = DrawHeight + item_spacing;
 
             updateState();
         }
@@ -269,7 +269,7 @@ namespace osu.Game.Overlays.Settings.Templates.Stable
 
         protected override void ApplyDefault() => Item.ApplyDefault();
 
-        protected override IBindable<SettingsNote.Data?>? NoteBindable => Item.Note;
+        protected override IBindable<SettingsNote.Data?> NoteBindable => Item.Note;
 
         protected void NotifySettingChanged() => Item.NotifySettingChanged();
 

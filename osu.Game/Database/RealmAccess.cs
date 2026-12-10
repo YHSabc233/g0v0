@@ -55,7 +55,7 @@ namespace osu.Game.Database
         private readonly GameThread? updateThread;
         private readonly SynchronizationContext? updateThreadSyncContext;
 
-        private bool isUpdateThread => !IsPrivateSceneThread && (updateThread != null ? updateThread.IsCurrent : ThreadSafety.IsUpdateThread);
+        private bool isUpdateThread => !IsPrivateSceneThread && (updateThread?.IsCurrent ?? ThreadSafety.IsUpdateThread);
 
         /// <summary>
         /// Whether the current thread updates a private scene, as offline replay export's worker does. Such a thread claims to be an update thread,

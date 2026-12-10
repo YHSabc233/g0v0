@@ -362,8 +362,7 @@ namespace osu.Game.Screens.Menu
                     menuTipDisplay.ShowNextTip();
             }
 
-            if (logoTarget != null)
-                logoTarget.Alpha = legacy ? 0 : 1;
+            logoTarget?.Alpha = legacy ? 0 : 1;
 
             if (ownedLogo != null && this.IsCurrentScreen())
             {
@@ -451,7 +450,7 @@ namespace osu.Game.Screens.Menu
             // we want to hook into logo.Action to display certain overlays, but also preserve the return value of the old action.
             // therefore pass the old action to onLogoClick, so that it can return that value.
             // this ensures that the OsuLogo sample does not play when it is not desired.
-            logo.Action = () => legacyMenuEnabled.Value ? false : onLogoClick(previousAction);
+            logo.Action = () => !legacyMenuEnabled.Value && onLogoClick(previousAction);
         }
 
         protected override void LogoArriving(OsuLogo logo, bool resuming)
@@ -807,6 +806,7 @@ namespace osu.Game.Screens.Menu
                 }
 
                 LocalisableString tip = getNextTip();
+
                 if (LocalisableString.IsNullOrEmpty(tip))
                 {
                     Alpha = 0;

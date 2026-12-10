@@ -58,7 +58,7 @@ namespace osu.Game.Online.API
 
                 // every parameterised error carries exactly one value: `args`, or the `required` list, which is
                 // joined here because the localised string has no way of iterating an array on its own.
-                string? argument = body[@"args"] is JToken { Type: not JTokenType.Null } args
+                string? argument = body[@"args"] is { Type: not JTokenType.Null } args
                     ? args.ToString()
                     : body[@"required"] is JArray required
                         ? string.Join(@", ", required)

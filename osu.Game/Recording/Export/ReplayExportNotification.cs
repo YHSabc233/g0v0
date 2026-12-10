@@ -33,9 +33,11 @@ namespace osu.Game.Recording.Export
         {
             if (started)
                 throw new InvalidOperationException(@"Export notification has already been started.");
+
             started = running = true;
             State = ProgressNotificationState.Active;
             elapsed.Start();
+
             try
             {
                 await new ReplayExportJob(timeline).RunAsync(createSession, new ExportProgress(this), CancellationToken).ConfigureAwait(false);
@@ -73,6 +75,7 @@ namespace osu.Game.Recording.Export
             long now = elapsed.ElapsedMilliseconds;
             if (progress < 1 && now - lastProgressMilliseconds < 100)
                 return;
+
             lastProgressMilliseconds = now;
             long frame = timeline.FrameIndex;
             double speed = elapsed.Elapsed.TotalSeconds > 0 ? timeline.TimeMilliseconds / 1000 / elapsed.Elapsed.TotalSeconds : 0;

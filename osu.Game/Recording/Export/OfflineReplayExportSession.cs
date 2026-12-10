@@ -52,16 +52,16 @@ namespace osu.Game.Recording.Export
         private const int audio_step_samples = 200;
         private readonly float[] pcm;
         private readonly float[] intervalPcm = new float[audio_step_samples * 2];
-        private OfflineRenderContext context = null!;
-        private OfflineFrameRenderer target = null!;
-        private IOfflineVideoRecording recording = null!;
-        private OfflineAudioMixer mixer = null!;
-        private AudioManager audio = null!;
-        private Drawable scene = null!;
+        private readonly OfflineRenderContext context;
+        private readonly OfflineFrameRenderer target;
+        private readonly IOfflineVideoRecording recording;
+        private readonly OfflineAudioMixer mixer;
+        private readonly AudioManager audio;
+        private readonly Drawable scene;
         private readonly OfflineGameplayScene gameplay;
 
         public bool IsComplete => gameplay.ExportCompleted;
-        private Track? track;
+        private readonly Track? track;
         private bool trackStarted;
         private bool published;
         private bool disposed;
@@ -99,6 +99,7 @@ namespace osu.Game.Recording.Export
             framedClock = new FramedClock(clock);
             // This thread acts as the private scene's update thread; it must not be mistaken for the game's, which owns the update realm.
             RealmAccess.IsPrivateSceneThread = true;
+
             try
             {
                 context = own(new OfflineRenderContext(width, height, shaderCacheStorage));
@@ -171,11 +172,13 @@ namespace osu.Game.Recording.Export
 
                 // The beatmap's own track, skin and background belong to the game's audio and renderer, so serve private ones instead.
                 string? audioPath = beatmap.BeatmapSetInfo.GetPathForFile(beatmap.Metadata.AudioFile);
+
                 if (!string.IsNullOrEmpty(audioPath))
                 {
                     track = audio.GetTrackStore(provider.Files).Get(audioPath);
                     if (track == null || !track.IsLoaded)
                         throw new InvalidOperationException(@"Unable to decode the beatmap audio.");
+
                     foreach (var mod in replay.ScoreInfo.Mods.OfType<IApplicableToTrack>())
                         mod.ApplyToTrack(track);
                 }
@@ -208,8 +211,8 @@ namespace osu.Game.Recording.Export
                 recording = recordingFactory != null
                     ? own(recordingFactory(context))
                     : useFfmpeg
-                    ? own<IOfflineVideoRecording>(new FfmpegOfflineVideoRecording(context, temporaryPath, options, ffmpegPath, cancellationToken))
-                    : own<IOfflineVideoRecording>(new OfflineVideoRecording(context, temporaryPath, width, height, options));
+                        ? own<IOfflineVideoRecording>(new FfmpegOfflineVideoRecording(context, temporaryPath, options, ffmpegPath, cancellationToken))
+                        : own<IOfflineVideoRecording>(new OfflineVideoRecording(context, temporaryPath, width, height, options));
 
                 clock.CurrentTime = startTime;
                 clock.Rate = rate;
@@ -224,6 +227,7 @@ namespace osu.Game.Recording.Export
             {
                 try { disposeResources(); }
                 catch (Exception) { }
+
                 RealmAccess.IsPrivateSceneThread = false;
                 if (File.Exists(temporaryPath))
                     File.Delete(temporaryPath);
@@ -251,18 +255,21 @@ namespace osu.Game.Recording.Export
                 clock.CurrentTime = startTime + (audioStartSample + offset) * rate / 48.0;
                 framedClock.ProcessFrame();
                 context.UpdateScene(scene);
+
                 if (!trackStarted && clock.CurrentTime >= 0 && track != null)
                 {
                     track.Seek(clock.CurrentTime);
                     track.Start();
                     trackStarted = true;
                 }
+
                 audio.Update();
                 if (offset == 0)
                     context.Render(scene, target);
                 mixer.Read(intervalPcm, step);
                 Array.Copy(intervalPcm, 0, pcm, offset * 2, step * 2);
             }
+
             recording.WriteFrame(target.Texture, pcm);
             return Task.CompletedTask;
         }
@@ -283,7 +290,9 @@ namespace osu.Game.Recording.Export
             checkThread();
             if (disposed)
                 return ValueTask.CompletedTask;
+
             disposed = true;
+
             try { disposeResources(); }
             finally
             {
@@ -291,6 +300,7 @@ namespace osu.Game.Recording.Export
                 if (!published && File.Exists(temporaryPath))
                     File.Delete(temporaryPath);
             }
+
             return ValueTask.CompletedTask;
         }
 
@@ -304,6 +314,7 @@ namespace osu.Game.Recording.Export
         {
             // Audio disposal is queued; drain it while the private mixer and device exist.
             Exception? failure = null;
+
             for (int i = resources.Count - 1; i >= 0; i--)
             {
                 try
@@ -314,6 +325,7 @@ namespace osu.Game.Recording.Export
                 }
                 catch (Exception ex) { failure ??= ex; }
             }
+
             resources.Clear();
             if (failure != null)
                 throw new InvalidOperationException(@"Unable to release all replay export resources.", failure);
@@ -346,7 +358,8 @@ namespace osu.Game.Recording.Export
         {
             protected override string? Filename => null;
 
-            public OfflineFrameworkConfigManager() : base(null!)
+            public OfflineFrameworkConfigManager()
+                : base(null!)
             {
             }
         }

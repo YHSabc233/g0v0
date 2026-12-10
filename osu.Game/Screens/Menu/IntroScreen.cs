@@ -64,9 +64,6 @@ namespace osu.Game.Screens.Menu
         private OsuConfigManager config { get; set; } = null!;
 
         [Resolved]
-        private AudioManager audio { get; set; }
-
-        [Resolved]
         private MusicController musicController { get; set; }
 
         [CanBeNull]

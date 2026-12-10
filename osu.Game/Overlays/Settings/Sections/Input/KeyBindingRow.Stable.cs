@@ -128,12 +128,12 @@ namespace osu.Game.Overlays.Settings.Sections.Input
 
         private void updateStableLayout()
         {
-            float spacing = SettingsSection.ITEM_SPACING_V2;
+            const float item_spacing = SettingsSection.ITEM_SPACING_V2;
 
             // the highlight and indicator cover the element plus half the gap on each side; the guide line runs on through the gap below.
-            stableHover.Y = stableIndicator.Y = -spacing / 2;
-            stableHover.Height = stableIndicator.Height = content.DrawHeight + spacing;
-            stableSectionLine.Height = content.DrawHeight + spacing;
+            stableHover.Y = stableIndicator.Y = -item_spacing / 2;
+            stableHover.Height = stableIndicator.Height = content.DrawHeight + item_spacing;
+            stableSectionLine.Height = content.DrawHeight + item_spacing;
 
             stableCaption.MaxWidth = Math.Max(0, stableLine.DrawWidth - buttons.DrawWidth - M.DROPDOWN_LABEL_GAP);
         }

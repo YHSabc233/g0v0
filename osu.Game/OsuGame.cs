@@ -287,7 +287,6 @@ namespace osu.Game
         private Bindable<string> defaultModPresets;
         private RealmAccess realmAccess;
 
-
         private RealmDetachedBeatmapStore detachedBeatmapStore;
 
         private ScreenStackFooter screenStackFooter;
@@ -1937,11 +1936,13 @@ namespace osu.Game
 
                 case GlobalAction.ToggleVideoRecording:
                     if (!liveCaptureManager.IsLoaded) return false;
+
                     _ = liveCaptureManager.ToggleAsync();
                     return true;
 
                 case GlobalAction.ToggleLiveStreaming:
                     if (!liveCaptureManager.IsLoaded) return false;
+
                     liveCaptureManager.ToggleStreaming();
                     return true;
 

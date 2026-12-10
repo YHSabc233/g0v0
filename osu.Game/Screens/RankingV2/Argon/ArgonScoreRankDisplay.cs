@@ -48,6 +48,7 @@ namespace osu.Game.Screens.RankingV2.Argon
 
         private Container gradedCirclesContainer = null!;
         private GradedCirclesV2 gradedCircles = null!;
+
         /// <summary>
         /// The grade letter is laid out at this size and scaled to fit, so its glyphs are rasterised at the store's highest resolution tier.
         /// </summary>

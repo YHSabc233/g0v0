@@ -67,7 +67,7 @@ namespace osu.Game.Overlays.Settings
                 return;
             }
 
-            InternalChild = templateDrawable ??= LazerSettingsTemplate.DEFAULT.CreateItemTemplate(this)!;
+            InternalChild = templateDrawable ??= LazerSettingsTemplate.DEFAULT.CreateItemTemplate(this);
         }
 
         internal void NotifySettingChanged() => SettingChanged?.Invoke();

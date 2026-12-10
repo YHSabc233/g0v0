@@ -18,6 +18,7 @@ namespace osu.Game.Recording.Export
         public Task<T> GetAsync(string name, CancellationToken cancellationToken = default) => source.GetAsync(name, cancellationToken);
         public Stream GetStream(string name) => source.GetStream(name);
         public IEnumerable<string> GetAvailableResources() => source.GetAvailableResources();
+
         public void Dispose()
         {
         }

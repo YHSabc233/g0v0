@@ -69,6 +69,7 @@ namespace osu.Game.Storyboards.Drawables
             base.Update();
 
             double position = Time.Current - sampleInfo.StartTime;
+
             if (position < 0 || (Length > 0 && position >= Length) || Time.Elapsed < 0 || IsSamplePlaybackDisabled)
             {
                 if (RequestedPlaying)

@@ -31,20 +31,15 @@ namespace osu.Game.Rulesets.Osu.Objects.Drawables
         /// <summary>
         /// The total accumulated signed rotation, in degrees.
         /// </summary>
-        public float TotalAccumulatedRotation => totalAccumulatedRotation;
+        public float TotalAccumulatedRotation { get; private set; }
 
         /// <summary>
         /// The timestamp of the most recent rotation report.
         /// </summary>
-        public double LastReportTime => lastReportTime;
+        public double LastReportTime { get; private set; } = double.NegativeInfinity;
 
         private readonly Stack<CompletedSpin> completedSpins = new Stack<CompletedSpin>();
         private readonly List<HistorySnapshot> snapshots = new List<HistorySnapshot>();
-
-        /// <summary>
-        /// The total accumulated (absolute) rotation.
-        /// </summary>
-        private float totalAccumulatedRotation;
 
         private float totalAccumulatedRotationAtLastCompletion;
 
@@ -63,9 +58,7 @@ namespace osu.Game.Rulesets.Osu.Objects.Drawables
         /// <summary>
         /// The current spin, from -360..360.
         /// </summary>
-        private float currentSpinRotation => totalAccumulatedRotation - totalAccumulatedRotationAtLastCompletion;
-
-        private double lastReportTime = double.NegativeInfinity;
+        private float currentSpinRotation => TotalAccumulatedRotation - totalAccumulatedRotationAtLastCompletion;
 
         /// <summary>
         /// Report a delta update based on user input.
@@ -87,9 +80,9 @@ namespace osu.Game.Rulesets.Osu.Objects.Drawables
             //
             // But this can come later.
 
-            totalAccumulatedRotation += delta;
+            TotalAccumulatedRotation += delta;
 
-            if (currentTime >= lastReportTime)
+            if (currentTime >= LastReportTime)
             {
                 currentSpinMaxRotation = Math.Max(currentSpinMaxRotation, Math.Abs(currentSpinRotation));
 
@@ -111,7 +104,7 @@ namespace osu.Game.Rulesets.Osu.Objects.Drawables
                     currentSpinMaxRotation = Math.Abs(currentSpinRotation);
                 }
 
-                snapshots.Add(new HistorySnapshot(currentTime, totalAccumulatedRotation, totalAccumulatedRotationAtLastCompletion, currentSpinMaxRotation));
+                snapshots.Add(new HistorySnapshot(currentTime, TotalAccumulatedRotation, totalAccumulatedRotationAtLastCompletion, currentSpinMaxRotation));
             }
             else
             {
@@ -131,10 +124,10 @@ namespace osu.Game.Rulesets.Osu.Objects.Drawables
                 while (snapshots.Count > 0 && snapshots[^1].Time > currentTime)
                     snapshots.RemoveAt(snapshots.Count - 1);
 
-                snapshots.Add(new HistorySnapshot(currentTime, totalAccumulatedRotation, totalAccumulatedRotationAtLastCompletion, currentSpinMaxRotation));
+                snapshots.Add(new HistorySnapshot(currentTime, TotalAccumulatedRotation, totalAccumulatedRotationAtLastCompletion, currentSpinMaxRotation));
             }
 
-            lastReportTime = currentTime;
+            LastReportTime = currentTime;
         }
 
         /// <summary>
@@ -142,7 +135,7 @@ namespace osu.Game.Rulesets.Osu.Objects.Drawables
         /// </summary>
         public void RewindTo(double currentTime)
         {
-            if (currentTime >= lastReportTime)
+            if (currentTime >= LastReportTime)
                 return;
 
             while (completedSpins.TryPeek(out var segment) && segment.CompletionTime > currentTime)
@@ -154,17 +147,17 @@ namespace osu.Game.Rulesets.Osu.Objects.Drawables
             if (snapshots.Count > 0)
             {
                 HistorySnapshot snapshot = snapshots[^1];
-                totalAccumulatedRotation = snapshot.TotalAccumulatedRotation;
+                TotalAccumulatedRotation = snapshot.TotalAccumulatedRotation;
                 totalAccumulatedRotationAtLastCompletion = snapshot.TotalAccumulatedRotationAtLastCompletion;
                 currentSpinMaxRotation = snapshot.CurrentSpinMaxRotation;
-                lastReportTime = currentTime;
+                LastReportTime = currentTime;
             }
             else
             {
-                totalAccumulatedRotation = 0;
+                TotalAccumulatedRotation = 0;
                 totalAccumulatedRotationAtLastCompletion = 0;
                 currentSpinMaxRotation = 0;
-                lastReportTime = double.NegativeInfinity;
+                LastReportTime = double.NegativeInfinity;
             }
         }
 

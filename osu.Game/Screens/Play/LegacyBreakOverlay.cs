@@ -203,7 +203,6 @@ namespace osu.Game.Screens.Play
 
             if (allowWarningArrows && b.Duration > section_rating_min_length && !over)
                 showSectionRating(b);
-
         }
 
         /// <summary>
@@ -270,11 +269,9 @@ namespace osu.Game.Screens.Play
                 arrow.Colour = arrowColour;
             }
 
-            if (sectionPass != null)
-                sectionPass.Texture = skin.GetStableTexture(@"section-pass") ?? classicFallback?.GetStableTexture(@"section-pass");
+            sectionPass?.Texture = skin.GetStableTexture(@"section-pass") ?? classicFallback?.GetStableTexture(@"section-pass");
 
-            if (sectionFail != null)
-                sectionFail.Texture = skin.GetStableTexture(@"section-fail") ?? classicFallback?.GetStableTexture(@"section-fail");
+            sectionFail?.Texture = skin.GetStableTexture(@"section-fail") ?? classicFallback?.GetStableTexture(@"section-fail");
         }
 
         private Sprite createSectionSprite(string name) => new Sprite

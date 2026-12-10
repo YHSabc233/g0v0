@@ -7,6 +7,7 @@ using System.Runtime.Intrinsics.X86;
 using osu.Framework.Allocation;
 using osu.Framework.Graphics;
 using osu.Framework.Logging;
+using osu.Framework.Platform;
 using osu.Game.Localisation;
 using osu.Game.Overlays;
 using osu.Game.Overlays.Notifications;
@@ -22,7 +23,7 @@ namespace osu.Game.Performance
         {
             base.LoadComplete();
 
-            Logger.Log(osu.Framework.Platform.ProcessorDiagnostics.GetDescription());
+            Logger.Log(ProcessorDiagnostics.GetDescription());
             var architecture = RuntimeInformation.ProcessArchitecture;
             Logger.Log($@"Processor diagnostics: process={architecture}, OS={RuntimeInformation.OSArchitecture}, managed SSE4.1={Sse41.IsSupported}, AVX2={Avx2.IsSupported}, AdvSimd={AdvSimd.IsSupported}.");
 

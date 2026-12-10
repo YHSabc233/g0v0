@@ -105,6 +105,7 @@ namespace osu.Game.Rulesets.Osu.Tests
         public void TestSeeking()
         {
             AddAssert("visual ordering is active", () => ordering.IsActive);
+
             // Forward into the middle of objects, back across their judgements, and back to before they were alive.
             foreach (double time in new[] { 1200, 2600, 1350, 3580, 2100, 5050, 3520, 800, 5500 })
             {

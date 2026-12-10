@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using System.Linq;
 using NUnit.Framework;
 using osu.Framework.Graphics;
+using osu.Framework.Graphics.Containers;
 using osu.Framework.Testing;
 using osu.Game.Configuration;
 using osu.Game.Screens.Menu;
@@ -40,14 +41,14 @@ namespace osu.Game.Tests.Visual.Menus
             AddStep("open buttons with P", () => InputManager.Key(Key.P));
             AddWaitStep("settle", 10);
             AddStep("open settings with O", () => InputManager.Key(Key.O));
-            AddUntilStep("settings open", () => Game.Settings.State.Value == osu.Framework.Graphics.Containers.Visibility.Visible);
+            AddUntilStep("settings open", () => Game.Settings.State.Value == Visibility.Visible);
             AddWaitStep("settle settings", 10);
             AddStep("close settings", () => Game.Settings.Hide());
             AddWaitStep("settle close", 10);
             AddStep("hover exit where the player pointed", () =>
             {
                 var system = Game.ChildrenOfType<LegacyButtonSystem>().First();
-                var content = system.ChildrenOfType<osu.Framework.Graphics.Containers.DrawSizePreservingFillContainer>().First().Child;
+                var content = system.ChildrenOfType<DrawSizePreservingFillContainer>().First().Child;
                 InputManager.MoveMouseTo(content.ToScreenSpace(content.DrawSize / 2 + new Vector2(99.8f, 106f)));
             });
             AddWaitStep("settle hover", 3);

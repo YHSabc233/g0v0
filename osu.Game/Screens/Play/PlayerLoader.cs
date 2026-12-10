@@ -105,6 +105,7 @@ namespace osu.Game.Screens.Play
         /// The legacy loading screen, shown instead of the metadata display, logo and player settings when the legacy gameplay screens are enabled.
         /// </summary>
         private LegacyPlayerLoaderOverlay? legacyOverlay;
+
         private readonly Bindable<bool> legacyGameplayScreens = new Bindable<bool>();
 
         private Bindable<bool> showStoryboards = null!;

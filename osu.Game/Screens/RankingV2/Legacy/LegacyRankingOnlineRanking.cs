@@ -62,8 +62,7 @@ namespace osu.Game.Screens.RankingV2.Legacy
 
             Height = height;
 
-            if (ranking != null)
-                ranking.Height = height;
+            ranking?.Height = height;
         }
 
         #region ISerialisableDrawable

@@ -66,7 +66,7 @@ namespace osu.Game.Overlays.Settings.Templates.Stable
                 RowDimensions = new[] { new Dimension(GridSizeMode.AutoSize) },
                 Content = new[]
                 {
-                    new Drawable[]
+                    new[]
                     {
                         label = new TruncatingSpriteText
                         {
@@ -153,8 +153,7 @@ namespace osu.Game.Overlays.Settings.Templates.Stable
             base.LoadComplete();
 
             // draw the list in the panel's flyout layer, in front of the options below it.
-            if (flyoutLayer != null)
-                flyoutLayer.Add(menuProxy = dropdown.CreateMenuProxy());
+            flyoutLayer?.Add(menuProxy = dropdown.CreateMenuProxy());
 
             dropdown.MenuStateChanged += state => Schedule(() =>
             {
@@ -249,6 +248,7 @@ namespace osu.Game.Overlays.Settings.Templates.Stable
         {
             base.OnMatchingFilterChanged(matching);
 
+            // ReSharper disable once ConditionalAccessQualifierIsNonNullableAccordingToAPIContract (filtering can happen before load)
             if (!matching)
                 dropdown?.CloseMenu();
         }

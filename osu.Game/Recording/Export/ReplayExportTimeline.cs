@@ -29,6 +29,7 @@ namespace osu.Game.Recording.Export
                 throw new ArgumentOutOfRangeException(nameof(framesPerSecond));
             if (sampleRate < framesPerSecond || sampleRate > 384000)
                 throw new ArgumentOutOfRangeException(nameof(sampleRate));
+
             FramesPerSecond = framesPerSecond;
             SampleRate = sampleRate;
             TotalFrames = checked((long)decimal.Ceiling((decimal)duration.Ticks * framesPerSecond / TimeSpan.TicksPerSecond));
@@ -38,6 +39,7 @@ namespace osu.Game.Recording.Export
         {
             if (IsComplete || encodedFrameIndex != FrameIndex)
                 throw new InvalidOperationException(@"Export frames must be encoded exactly once and in order.");
+
             FrameIndex++;
         }
 

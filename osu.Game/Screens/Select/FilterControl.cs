@@ -50,7 +50,9 @@ namespace osu.Game.Screens.Select
         private ShearedDropdown<SortMode> sortDropdown = null!;
         private ShearedDropdown<GroupModeDropdownItem> groupDropdown = null!;
         private readonly Bindable<string> configCollectionFilter = new Bindable<string>();
-        private Bindable<bool> legacySongSelect = null!;
+
+        // replaced by the config bindable on load; read as false until then.
+        private Bindable<bool> legacySongSelect = new Bindable<bool>();
 
         /// <summary>
         /// An optional method which can force certain criteria adjustments.
@@ -312,7 +314,7 @@ namespace osu.Game.Screens.Select
 
             IEnumerable<string>? collectionBeatmapMD5Hashes = null;
 
-            bool useModernControls = legacySongSelect?.Value != true;
+            bool useModernControls = !legacySongSelect.Value;
 
             if (useModernControls && Guid.TryParse(configCollectionFilter.Value, out var collectionId))
                 collectionBeatmapMD5Hashes = realm.Run(r => r.Find<BeatmapCollection>(collectionId)?.BeatmapMD5Hashes.ToImmutableHashSet());

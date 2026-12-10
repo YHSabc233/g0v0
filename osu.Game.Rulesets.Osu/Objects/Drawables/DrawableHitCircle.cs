@@ -66,8 +66,7 @@ namespace osu.Game.Rulesets.Osu.Objects.Drawables
             hiddenHitFeedback.BindValueChanged(_ => refreshHitFeedback());
             hitAnimations.BindValueChanged(_ => refreshHitFeedback());
 
-            if (visualOrdering != null)
-                visualOrdering.Register(CirclePiece, this, OsuVisualKind.CircleGroup, () => shakeContainer, localDepth: 1);
+            visualOrdering?.Register(CirclePiece, this, OsuVisualKind.CircleGroup, () => shakeContainer, localDepth: 1);
         }
 
         [BackgroundDependencyLoader]

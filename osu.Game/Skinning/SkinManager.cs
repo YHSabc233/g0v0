@@ -43,10 +43,6 @@ namespace osu.Game.Skinning
         /// </summary>
         public Skin DefaultClassicSkin { get; }
 
-        /// <summary>
-        /// The "retro" skin.
-        /// </summary>
-
         private readonly AudioManager audio;
 
         private readonly Scheduler scheduler;

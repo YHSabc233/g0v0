@@ -246,7 +246,6 @@ namespace osu.Game.Screens.RankingV2.Extended
                                                      })
                                                      .ToArray();
 
-
                 Schedule(() =>
                 {
                     if (cancellationToken.IsCancellationRequested)

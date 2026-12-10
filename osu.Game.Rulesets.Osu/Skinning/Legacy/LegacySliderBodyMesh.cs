@@ -29,13 +29,12 @@ namespace osu.Game.Rulesets.Osu.Skinning.Legacy
         {
             private const double subpixels = 256;
 
-            private readonly float m11, m41, m22, m42;
             private readonly double halfWidth, halfHeight;
 
-            internal float M11 => m11;
-            internal float M22 => m22;
-            internal float M41 => m41;
-            internal float M42 => m42;
+            internal float M11 { get; }
+            internal float M22 { get; }
+            internal float M41 { get; }
+            internal float M42 { get; }
 
             public WindowProjection(Viewport viewport, Vector2 limit, Vector2 targetSize)
             {
@@ -44,10 +43,10 @@ namespace osu.Game.Rulesets.Osu.Skinning.Legacy
                 float inverseWidth = 1f / (right - left);
                 float inverseHeight = 1f / (top - bottom);
 
-                m11 = 2f * inverseWidth;
-                m41 = -(right + left) * inverseWidth;
-                m22 = 2f * inverseHeight;
-                m42 = -(top + bottom) * inverseHeight;
+                M11 = 2f * inverseWidth;
+                M41 = -(right + left) * inverseWidth;
+                M22 = 2f * inverseHeight;
+                M42 = -(top + bottom) * inverseHeight;
 
                 // ResetViewport first installs the body texture's viewport. A rejected
                 // request leaves BOTH dimensions unchanged, rather than using a fixed size
@@ -63,10 +62,10 @@ namespace osu.Game.Rulesets.Osu.Skinning.Legacy
             /// </summary>
             public Vector2 ToWindow(Vector3 position)
             {
-                float clipX = position.X * m11;
-                clipX += m41;
-                float clipY = position.Y * m22;
-                clipY += m42;
+                float clipX = position.X * M11;
+                clipX += M41;
+                float clipY = position.Y * M22;
+                clipY += M42;
 
                 return new Vector2(snap((clipX + 1.0) * halfWidth), snap((clipY + 1.0) * halfHeight));
             }
@@ -95,7 +94,7 @@ namespace osu.Game.Rulesets.Osu.Skinning.Legacy
         /// </remarks>
         internal sealed class LineCache
         {
-            private readonly List<Edge> lines = new List<Edge>();
+            public List<Edge> Lines { get; } = new List<Edge>();
 
             // The last source edge of each line, and the display bounds of all lines up to and including it.
             private readonly List<int> lineEnds = new List<int>();
@@ -111,8 +110,6 @@ namespace osu.Game.Rulesets.Osu.Skinning.Legacy
             private double previousBegin;
             private Vector2 previousOffset;
             private float previousRatio;
-
-            public List<Edge> Lines => lines;
 
             /// <summary>
             /// Replaces the ball path. Must be called whenever the contents of <paramref name="edges"/> change.
@@ -186,7 +183,7 @@ namespace osu.Game.Rulesets.Osu.Skinning.Legacy
                 {
                     // Lines ending at least two edges before both the old and new last edge did not see either end.
                     int stableEnd = Math.Min(previousLast, last) - 2;
-                    int keep = lines.Count;
+                    int keep = Lines.Count;
                     while (keep > 0 && lineEnds[keep - 1] > stableEnd) keep--;
                     truncate(keep);
                     if (keep > 0) resume = lineEnds[keep - 1] + 1;
@@ -230,7 +227,7 @@ namespace osu.Game.Rulesets.Osu.Skinning.Legacy
                 previousRatio = ratio;
                 previousOffset = offset;
 
-                if (lines.Count == 0) return default;
+                if (Lines.Count == 0) return default;
 
                 Vector2 min = boundsMin[^1], max = boundsMax[^1];
 
@@ -302,7 +299,7 @@ namespace osu.Game.Rulesets.Osu.Skinning.Legacy
             {
                 Vector2 min, max;
 
-                if (lines.Count == 0)
+                if (Lines.Count == 0)
                 {
                     min = max = line.From;
                 }
@@ -312,7 +309,7 @@ namespace osu.Game.Rulesets.Osu.Skinning.Legacy
                     max = boundsMax[^1];
                 }
 
-                lines.Add(line);
+                Lines.Add(line);
                 lineEnds.Add(end);
                 boundsMin.Add(Vector2.ComponentMin(min, line.To));
                 boundsMax.Add(Vector2.ComponentMax(max, line.To));
@@ -320,9 +317,9 @@ namespace osu.Game.Rulesets.Osu.Skinning.Legacy
 
             private void truncate(int count)
             {
-                if (count >= lines.Count) return;
+                if (count >= Lines.Count) return;
 
-                lines.RemoveRange(count, lines.Count - count);
+                Lines.RemoveRange(count, Lines.Count - count);
                 lineEnds.RemoveRange(count, lineEnds.Count - count);
                 boundsMin.RemoveRange(count, boundsMin.Count - count);
                 boundsMax.RemoveRange(count, boundsMax.Count - count);

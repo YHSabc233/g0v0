@@ -137,7 +137,7 @@ namespace osu.Game.Overlays.Settings.Templates.Stable
             RowDimensions = new[] { new Dimension(GridSizeMode.AutoSize) },
             Content = new[]
             {
-                new Drawable[]
+                new[]
                 {
                     new TruncatingSpriteText
                     {

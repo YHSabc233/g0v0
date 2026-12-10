@@ -95,12 +95,11 @@ namespace osu.Game.Tests.Visual.Gameplay
             AddWaitStep("let the mod display populate", 5);
 
             // each icon starts fading out as soon as it's in, so none stays at full opacity.
-            AddUntilStep("last icon in", () => !modIconsAvailable()
-                                                    || Player.ChildrenOfType<LegacyModDisplay>().Single().ChildrenOfType<Sprite>().Any(s => s.Depth == 4 && s.Alpha > 0.8f));
+            AddUntilStep("last icon in", () => !modIconsAvailable() || Player.ChildrenOfType<LegacyModDisplay>().Single().ChildrenOfType<Sprite>().Any(s => s.Depth == 4 && s.Alpha > 0.8f));
             AddStep("hold the frame", () => Player.GameplayClockContainer.Stop());
 
             // the skin in this resource set ships no mod icons, so there is no sequence to count.
-            AddAssert("one icon for nightcore", () => modIconCount(), () => modIconsAvailable() ? Is.EqualTo(5) : Is.Zero);
+            AddAssert("one icon for nightcore", modIconCount, () => modIconsAvailable() ? Is.EqualTo(5) : Is.Zero);
             AddAssert("standard mod display hidden", () => Player.HUDOverlay.ModDisplay.Parent!.Alpha, () => Is.Zero);
         }
 

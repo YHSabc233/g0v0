@@ -69,12 +69,9 @@ namespace osu.Game.Rulesets.Osu.Skinning.Legacy
             drawableRepeat.HitObjectApplied += onHitObjectApplied;
             onHitObjectApplied(drawableRepeat);
 
-            if (visualOrdering != null)
-            {
-                // This component already proxies itself out of the repeat's skinnable container.
-                // Proxying that container cannot draw the arrow, so order the existing proxy directly.
-                visualOrdering.Register(this, drawableRepeat, OsuVisualKind.Arrow, () => drawableRepeat.DrawableSlider?.OverlayElementContainer, existingProxy: proxy);
-            }
+            // This component already proxies itself out of the repeat's skinnable container.
+            // Proxying that container cannot draw the arrow, so order the existing proxy directly.
+            visualOrdering?.Register(this, drawableRepeat, OsuVisualKind.Arrow, () => drawableRepeat.DrawableSlider?.OverlayElementContainer, existingProxy: proxy);
 
             accentColour = drawableRepeat.AccentColour.GetBoundCopy();
             accentColour.BindValueChanged(c =>

@@ -37,6 +37,7 @@ namespace osu.Game.Configuration
             // Merge the short-lived gameplay-only preference into the shared skin ratio.
             // Preserve an explicit selection ratio when both were configured, and consume the old value once.
             var previousGameplayRatio = Get<LegacySongSelectAspectRatio>(OsuSetting.GameplayAspectRatio);
+
             if (previousGameplayRatio != LegacySongSelectAspectRatio.FollowWindow)
             {
                 if (Get<LegacySongSelectAspectRatio>(OsuSetting.LegacySongSelectAspectRatio) == LegacySongSelectAspectRatio.FollowWindow)

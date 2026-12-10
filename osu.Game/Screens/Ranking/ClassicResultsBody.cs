@@ -228,8 +228,7 @@ namespace osu.Game.Screens.Ranking
         {
             var panel = ScorePanelList.GetScorePanels().FirstOrDefault(p => p.Score.Equals(score));
 
-            if (panel != null)
-                panel.ScorePosition.Value = score.Position;
+            panel?.ScorePosition.Value = score.Position;
         }
 
         private void onScoresFetched()

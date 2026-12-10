@@ -411,7 +411,7 @@ namespace osu.Game.Screens.RankingV2.Legacy
             long totalScore = score.Value.GetDisplayScore(scoringMode.Value);
             bool isSevenDigit = score.Value.Ruleset.OnlineID == 3
                                 || score.Value.Mods.Any(m => m.Acronym == @"SV2")
-                                || (scoringMode.Value == ScoringMode.Standardised && !score.Value.Mods.Any(m => m.Acronym == @"CL"));
+                                || (scoringMode.Value == ScoringMode.Standardised && score.Value.Mods.All(m => m.Acronym != @"CL"));
             string template = new string(Enumerable.Repeat('0', isSevenDigit ? 7 : 8).ToArray());
             string totalScoreString = totalScore.ToString(template);
 

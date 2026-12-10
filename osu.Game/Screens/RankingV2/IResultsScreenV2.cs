@@ -69,6 +69,7 @@ namespace osu.Game.Screens.RankingV2
         /// <summary>
         /// Invoked when the position of a score already in <see cref="Scores"/> changes.
         /// </summary>
+        // ReSharper disable ValueParameterNotUsed (no-op defaults for implementations that never raise these)
         event Action<ScoreInfo>? ScorePositionChanged
         {
             add { }
@@ -83,6 +84,7 @@ namespace osu.Game.Screens.RankingV2
             add { }
             remove { }
         }
+        // ReSharper restore ValueParameterNotUsed
 
         void SelectScore(ScoreInfo score)
         {

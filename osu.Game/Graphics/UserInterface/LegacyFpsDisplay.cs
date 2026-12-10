@@ -168,7 +168,7 @@ namespace osu.Game.Graphics.UserInterface
             {
                 displayedFps = 0;
                 lastTarget = -1;
-                lastSuffix = default;
+                lastSuffix = '\0';
                 fpsText.Text = @"0";
             }
         }

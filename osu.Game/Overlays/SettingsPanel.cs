@@ -111,7 +111,7 @@ namespace osu.Game.Overlays
                 X = -WIDTH + ExpandedPosition,
                 Width = PANEL_WIDTH,
                 RelativeSizeAxes = Axes.Y,
-                Children = new Drawable[]
+                Children = new[]
                 {
                     Template.CreatePanelBackground(),
                     loading = new LoadingLayer

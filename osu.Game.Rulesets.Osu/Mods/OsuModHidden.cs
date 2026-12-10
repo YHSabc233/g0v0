@@ -197,6 +197,5 @@ namespace osu.Game.Rulesets.Osu.Mods
             double duration = double.IsNaN(rawDuration) ? 0 : Math.Clamp(rawDuration, 0, 1000);
             return (tick.StartTime - duration, duration);
         }
-
     }
 }

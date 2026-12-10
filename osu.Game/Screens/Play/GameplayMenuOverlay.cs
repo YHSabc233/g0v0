@@ -79,6 +79,7 @@ namespace osu.Game.Screens.Play
         /// The legacy version of this screen, shown instead of the standard one when the legacy pause screen is enabled.
         /// </summary>
         private LegacyGameplayMenu? legacyMenu;
+
         protected LegacyGameplayMenu? LegacyMenu => legacyEnabled.Value ? legacyMenu : null;
         private readonly BindableBool legacyEnabled = new BindableBool();
         private Container modernContent = null!;
@@ -232,7 +233,7 @@ namespace osu.Game.Screens.Play
 
         protected override void PopIn()
         {
-            this.ClearTransforms();
+            ClearTransforms();
 
             if (LegacyMenu != null)
             {
@@ -256,7 +257,7 @@ namespace osu.Game.Screens.Play
 
         protected override void PopOut()
         {
-            this.ClearTransforms();
+            ClearTransforms();
 
             if (LegacyMenu != null)
             {
@@ -437,7 +438,7 @@ namespace osu.Game.Screens.Play
 
                 if (State.Value == Visibility.Visible)
                 {
-                    this.ClearTransforms();
+                    ClearTransforms();
                     modernContent.FadeTo(legacyEnabled.Value ? 0 : 1);
                     legacyMenu!.FadeTo(legacyEnabled.Value ? 1 : 0);
 
@@ -453,7 +454,7 @@ namespace osu.Game.Screens.Play
                     modernContent.FadeOut();
                     legacyMenu!.Disappear();
                     legacyMenu.FadeOut();
-                    this.ClearTransforms();
+                    ClearTransforms();
                     this.FadeOut();
                 }
             });

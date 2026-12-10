@@ -29,6 +29,7 @@ namespace osu.Game.Screens.OnlinePlay
 
             // a copy owned by the popover, so that it is unbound when the popover is disposed rather than
             // leaving a handler on the button for every time the popover was opened.
+            // ReSharper disable once PrivateFieldCanBeConvertedToLocalVariable (bindings are only weakly referenced)
             private readonly IBindable<bool> freestyle;
 
             public Popover(FooterButtonWinCondition footerButton)

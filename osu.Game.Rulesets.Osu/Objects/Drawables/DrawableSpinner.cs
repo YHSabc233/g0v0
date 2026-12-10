@@ -202,6 +202,7 @@ namespace osu.Game.Rulesets.Osu.Objects.Drawables
                 return;
 
             var approachCircle = (Body.Drawable as IHasApproachCircle)?.ApproachCircle;
+
             if (approachCircle != null)
             {
                 using (BeginAbsoluteSequence(HitObject.StartTime - HitObject.TimePreempt))
@@ -431,8 +432,10 @@ namespace osu.Game.Rulesets.Osu.Objects.Drawables
             base.Update();
 
             if (HandleUserInput)
+            {
                 RotationTracker.Tracking = RotationTracker.IsSpinnableTime && !Result.HasResult
-                                           && (CanTrack?.Invoke() ?? true) && correctButtonPressed();
+                                                                           && (CanTrack?.Invoke() ?? true) && correctButtonPressed();
+            }
 
             spinningSample?.Frequency.Value = spinnerFrequencyModulate
                 ? Math.Min(spinning_sample_modulated_max_frequency, spinning_sample_modulated_base_frequency + progressUnclamped * spinning_sample_modulaton_ratio)

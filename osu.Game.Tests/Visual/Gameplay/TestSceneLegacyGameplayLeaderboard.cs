@@ -74,7 +74,7 @@ namespace osu.Game.Tests.Visual.Gameplay
             AddStep("default skin", () => skins.CurrentSkinInfo.Value = skins.DefaultClassicSkin.SkinInfo);
             createLeaderboard(10);
 
-            AddUntilStep("six shown", () => shownEntries(), () => Is.EqualTo(6));
+            AddUntilStep("six shown", shownEntries, () => Is.EqualTo(6));
 
             AddStep("hide when toggled off", () => config.SetValue(OsuSetting.GameplayLeaderboard, false));
             AddUntilStep("hidden during play", () => leaderboard.ChildrenOfType<Drawable>().First(d => d.Parent == leaderboard).Alpha, () => Is.Zero);
@@ -83,7 +83,7 @@ namespace osu.Game.Tests.Visual.Gameplay
             AddUntilStep("shown during break", () => leaderboard.ChildrenOfType<Drawable>().First(d => d.Parent == leaderboard).Alpha, () => Is.EqualTo(1));
 
             AddStep("overtake to first", () => provider.SetTrackedPosition(1));
-            AddUntilStep("still six shown", () => shownEntries(), () => Is.EqualTo(6));
+            AddUntilStep("still six shown", shownEntries, () => Is.EqualTo(6));
         }
 
         [TestCase(4)]
@@ -148,8 +148,10 @@ namespace osu.Game.Tests.Visual.Gameplay
                     }, false, GameplayLeaderboardScore.ComboDisplayMode.Highest));
                 }
 
-                tracked = new GameplayLeaderboardScore(new APIUser { Username = @"You" }, true, new BindableLong());
-                tracked.Combo.Value = 321;
+                tracked = new GameplayLeaderboardScore(new APIUser { Username = @"You" }, true, new BindableLong())
+                {
+                    Combo = { Value = 321 },
+                };
                 Scores.Add(tracked);
 
                 SetTrackedPosition(trackedPosition);

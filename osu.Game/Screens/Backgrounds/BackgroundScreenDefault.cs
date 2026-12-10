@@ -46,7 +46,7 @@ namespace osu.Game.Screens.Backgrounds
             if (!base.Equals(other))
                 return false;
 
-            return UseLegacyMainMenuBackground == ((BackgroundScreenDefault)other).UseLegacyMainMenuBackground;
+            return other is BackgroundScreenDefault defaultOther && UseLegacyMainMenuBackground == defaultOther.UseLegacyMainMenuBackground;
         }
 
         [BackgroundDependencyLoader]
@@ -108,6 +108,7 @@ namespace osu.Game.Screens.Backgrounds
 
         private ScheduledDelegate nextTask;
         private CancellationTokenSource cancellationTokenSource;
+
         /// <summary>
         /// The background which has been queued for display but has not been displayed yet.
         /// </summary>

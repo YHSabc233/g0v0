@@ -71,8 +71,7 @@ namespace osu.Game.Skinning
             base.LoadComplete();
 
             hud = this.FindClosestParent<HUDOverlay>();
-            if (hud != null)
-                hud.HideStandardModDisplay = true;
+            hud?.HideStandardModDisplay = true;
 
             mods.BindTo(selectedMods);
             mods.BindValueChanged(_ => Scheduler.AddOnce(updateIcons), true);
@@ -89,7 +88,7 @@ namespace osu.Game.Skinning
             float step = (replay ? 50 : 10) * scale;
 
             var textures = orderedForDisplay(currentMods)
-                           .Select(m => getTexture(m))
+                           .Select(getTexture)
                            .OfType<Texture>()
                            .ToList();
 
@@ -182,8 +181,7 @@ namespace osu.Game.Skinning
         {
             base.Dispose(isDisposing);
 
-            if (hud != null)
-                hud.HideStandardModDisplay = false;
+            hud?.HideStandardModDisplay = false;
 
             if (skin.IsNotNull())
                 skin.SourceChanged -= onSkinChanged;

@@ -529,6 +529,7 @@ namespace osu.Game.Beatmaps.Formats
             double beatLength = Parsing.ParseDouble(beatLengthText, double.MaxValue, allowNaN: true);
 
             int timeSignature = 4;
+
             if (split.Length >= 3)
             {
                 int rawTimeSignature = Parsing.ParseInt(split[2]);
@@ -581,7 +582,7 @@ namespace osu.Game.Beatmaps.Formats
                 // positive native/editor signature rather than dropping the entire timing line.
                 if (timeSignature > 0)
                     controlPoint.TimeSignature = new TimeSignature(timeSignature);
-                else if (timeSignature < 0)
+                else
                     controlPoint.LegacyTimeSignature = timeSignature;
                 controlPoint.OmitFirstBarLine = omitFirstBarSignature;
 

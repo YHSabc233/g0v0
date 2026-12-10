@@ -39,6 +39,7 @@ namespace osu.Game.Rulesets.Osu.Objects.Drawables
         protected override void LoadComplete()
         {
             base.LoadComplete();
+
             if (visualOrdering != null)
             {
                 visualOrdering.Register(CirclePiece, this, OsuVisualKind.CircleGroup, () => scaleContainer, localDepth: 1);

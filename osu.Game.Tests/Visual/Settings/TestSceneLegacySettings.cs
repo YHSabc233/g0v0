@@ -27,6 +27,7 @@ namespace osu.Game.Tests.Visual.Settings
 
             AddStep("create settings", () =>
             {
+                // ReSharper disable once ConditionalAccessQualifierIsNonNullableAccordingToAPIContract (unset on the first run)
                 settings?.Expire();
                 Add(settings = new SettingsOverlay
                 {

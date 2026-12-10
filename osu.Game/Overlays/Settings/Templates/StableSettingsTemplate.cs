@@ -21,7 +21,7 @@ namespace osu.Game.Overlays.Settings.Templates
         public Drawable? CreateItemTemplate(SettingsItemV2 item)
             => item.Control is ISettingsControlTemplateTarget target ? target.AcceptTemplateVisitor(item, this) : null;
 
-        public Drawable? CreateButtonTemplate(SettingsButtonV2 button) => new StableButton(button);
+        public Drawable CreateButtonTemplate(SettingsButtonV2 button) => new StableButton(button);
 
         public Drawable CreateNoteTemplate(SettingsNote note) => new StableNote(note);
 
@@ -64,7 +64,7 @@ namespace osu.Game.Overlays.Settings.Templates
 
         public SettingsSidebar CreateSidebar(bool showBackButton) => new StableSettingsSidebar();
 
-        public Drawable? CreateRootBackButton(Action action) => new StableBackButton { Action = action };
+        public Drawable CreateRootBackButton(Action action) => new StableBackButton { Action = action };
 
         public ISettingsSidebarButton? CreateSidebarButton(SettingsSection section, Action action) => section is RulesetSection
             ? null

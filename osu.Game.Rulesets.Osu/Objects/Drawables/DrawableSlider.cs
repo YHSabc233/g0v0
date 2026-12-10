@@ -149,6 +149,7 @@ namespace osu.Game.Rulesets.Osu.Objects.Drawables
         protected override void LoadComplete()
         {
             base.LoadComplete();
+
             if (visualOrdering != null)
             {
                 visualOrdering.Register(Body, this, OsuVisualKind.Body, () => shakeContainer, localDepth: 1);

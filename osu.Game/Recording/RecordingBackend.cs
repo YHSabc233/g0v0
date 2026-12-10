@@ -10,8 +10,10 @@ namespace osu.Game.Recording
     {
         [LocalisableDescription(typeof(VideoRecordingStrings), nameof(VideoRecordingStrings.EncoderAutomatic))]
         Automatic,
+
         [LocalisableDescription(typeof(VideoRecordingStrings), nameof(VideoRecordingStrings.MediaFoundationBackend))]
         MediaFoundation,
+
         [LocalisableDescription(typeof(VideoRecordingStrings), nameof(VideoRecordingStrings.FfmpegBackend))]
         Ffmpeg,
     }

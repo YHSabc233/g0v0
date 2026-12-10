@@ -133,12 +133,9 @@ namespace osu.Game.Screens.RankingV2.Argon
 
         private void updateOverlayStates()
         {
-            if (rankingButton != null)
-                rankingButton.OverlayState.Value = activeOverlay.Value == ResultsV2OverlayMode.Ranking ? Visibility.Visible : Visibility.Hidden;
-            if (moreStatisticsButton != null)
-                moreStatisticsButton.OverlayState.Value = activeOverlay.Value == ResultsV2OverlayMode.MoreStatistics ? Visibility.Visible : Visibility.Hidden;
-            if (catalogueButton != null)
-                catalogueButton.OverlayState.Value = activeOverlay.Value == ResultsV2OverlayMode.Catalogue ? Visibility.Visible : Visibility.Hidden;
+            rankingButton?.OverlayState.Value = activeOverlay.Value == ResultsV2OverlayMode.Ranking ? Visibility.Visible : Visibility.Hidden;
+            moreStatisticsButton?.OverlayState.Value = activeOverlay.Value == ResultsV2OverlayMode.MoreStatistics ? Visibility.Visible : Visibility.Hidden;
+            catalogueButton?.OverlayState.Value = activeOverlay.Value == ResultsV2OverlayMode.Catalogue ? Visibility.Visible : Visibility.Hidden;
         }
 
         private void updateRightButtonStates()

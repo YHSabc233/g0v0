@@ -24,6 +24,7 @@ namespace osu.Desktop.Windows
             try
             {
                 string? exePath = getExecutablePath();
+
                 if (string.IsNullOrEmpty(exePath))
                 {
                     Logger.Log(@"Could not determine application executable path for compatibility configuration.", LoggingTarget.Runtime, LogLevel.Verbose);
@@ -77,6 +78,8 @@ namespace osu.Desktop.Windows
         private static void setFullscreenOptimizationsDisabled(string exePath)
         {
             using var hkcuKey = Registry.CurrentUser.CreateSubKey(app_compat_layers_key, writable: true);
+
+            // ReSharper disable once ConditionIsAlwaysTrueOrFalseAccordingToNullableAPIContract (null when the key cannot be created)
             if (hkcuKey == null)
             {
                 Logger.Log(@"Failed to open or create HKCU AppCompatFlags\Layers registry key.", LoggingTarget.Runtime, LogLevel.Important);
@@ -108,6 +111,7 @@ namespace osu.Desktop.Windows
                 return Path.GetFullPath(processPath);
 
             string assemblyLocation = typeof(WindowsCompatibility).Assembly.Location;
+
             if (!string.IsNullOrEmpty(assemblyLocation))
             {
                 string candidate = Path.ChangeExtension(assemblyLocation, ".exe");

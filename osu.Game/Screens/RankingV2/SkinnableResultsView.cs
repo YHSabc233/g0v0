@@ -102,7 +102,6 @@ namespace osu.Game.Screens.RankingV2
         private ResultsLayer backgroundLayer = null!;
         private ResultsLayer pageLayer = null!;
         private ResultsLayer foregroundLayer = null!;
-        private OsuScrollContainer scroll = null!;
         private Container scrollContent = null!;
         private Box whiteFlash = null!;
         private Container legacyBackContainer = null!;
@@ -133,7 +132,7 @@ namespace osu.Game.Screens.RankingV2
         /// <summary>
         /// The scrolling layer's scroll container.
         /// </summary>
-        public OsuScrollContainer Scroll => scroll;
+        public OsuScrollContainer Scroll { get; private set; } = null!;
 
         private bool componentsLoaded => Layers.All(l => l.ComponentsLoaded);
 
@@ -146,7 +145,7 @@ namespace osu.Game.Screens.RankingV2
                 {
                     RelativeSizeAxes = Axes.Both,
                 },
-                scroll = new OsuScrollContainer
+                Scroll = new OsuScrollContainer
                 {
                     RelativeSizeAxes = Axes.Both,
                     ScrollbarVisible = false,
@@ -236,7 +235,7 @@ namespace osu.Game.Screens.RankingV2
             // the page is one screen tall, so that its components anchor to what is on screen before scrolling. the scrollable area
             // reaches down to the lowest component, which may hang below it. (the page's height does not depend on its components,
             // so this does not feed back into itself.)
-            float viewport = scroll.DrawHeight;
+            float viewport = Scroll.DrawHeight;
             float bottom = viewport;
 
             // ranking-panel) reaches down.
@@ -256,7 +255,7 @@ namespace osu.Game.Screens.RankingV2
             pageLayer.Height = viewport;
             scrollContent.Height = bottom;
 
-            isScrolledDown.Value = scroll.Current > scrolled_down_distance;
+            isScrolledDown.Value = Scroll.Current > scrolled_down_distance;
         }
 
         private void onComponentsLoaded(Drawable _)
@@ -412,7 +411,7 @@ namespace osu.Game.Screens.RankingV2
 
             // its top meets the bottom of header.
             float top = scrollContent.ToLocalSpace(ranking.ScreenSpaceDrawQuad).AABBFloat.Top;
-            scroll.ScrollTo(top - scroll.DrawHeight * (1 - LegacyRankingOnlineRanking.PAGE_FRACTION));
+            Scroll.ScrollTo(top - Scroll.DrawHeight * (1 - LegacyRankingOnlineRanking.PAGE_FRACTION));
             return true;
         }
 
@@ -591,6 +590,7 @@ namespace osu.Game.Screens.RankingV2
                     if (scoreInfo != null && replayVideoExporter != null)
                     {
                         bool isAutoplay = scoreInfo.BeatmapInfo != null && scoreInfo.Mods.OfType<ModAutoplay>().Any();
+
                         if (isAutoplay || scoreInfo.HasOnlineReplay || !string.IsNullOrEmpty(scoreInfo.Hash))
                         {
                             buttons.Add(new ShearedButton

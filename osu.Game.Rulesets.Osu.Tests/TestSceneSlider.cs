@@ -94,6 +94,7 @@ namespace osu.Game.Rulesets.Osu.Tests
                 config.SetValue(OsuRulesetSetting.SliderViewportMode, viewportLimit > 0 ? SliderViewportMode.Custom : SliderViewportMode.Default);
                 config.SetValue(OsuRulesetSetting.SliderViewportCustomSize, $"{viewportLimit}x{viewportLimit}");
                 var points = new List<Vector2> { Vector2.Zero };
+
                 for (int i = 0; i < folds; i++)
                 {
                     points.Add(new Vector2(extent, 0));
@@ -101,6 +102,7 @@ namespace osu.Game.Rulesets.Osu.Tests
                     points.Add(new Vector2(0, extent));
                     points.Add(Vector2.Zero);
                 }
+
                 SetContents(_ => createDrawable(new Slider
                 {
                     StartTime = Time.Current + 1000,

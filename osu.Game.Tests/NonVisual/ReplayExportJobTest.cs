@@ -59,8 +59,10 @@ namespace osu.Game.Tests.NonVisual
             {
                 if (value == 1)
                 {
+                    // ReSharper disable AccessToDisposedClosure (the job settles before the test ends)
                     cancellation.Cancel();
                     throw new OperationCanceledException(cancellation.Token);
+                    // ReSharper restore AccessToDisposedClosure
                 }
             });
 

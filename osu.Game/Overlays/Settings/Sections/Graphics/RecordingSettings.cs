@@ -32,7 +32,7 @@ namespace osu.Game.Overlays.Settings.Sections.Graphics
                     Caption = VideoRecordingStrings.VideoBitrate,
                     HintText = VideoRecordingStrings.RecordingSettingsHelp,
                     Current = config.GetBindable<int>(OsuSetting.RecordingBitrate),
-                    LabelFormat = value => VideoRecordingStrings.BitrateValue(value),
+                    LabelFormat = VideoRecordingStrings.BitrateValue,
                 }),
                 new SettingsItemV2(new FormEnumDropdown<RecordingFrameRate>
                 {
@@ -60,7 +60,11 @@ namespace osu.Game.Overlays.Settings.Sections.Graphics
                 recordButton = new SettingsButtonV2
                 {
                     Text = VideoRecordingStrings.RecordToggle,
-                    Action = () => { if (recording != null) _ = recording.ToggleAsync(); },
+                    Action = () =>
+                    {
+                        if (recording != null)
+                            _ = recording.ToggleAsync();
+                    },
                 },
                 streamButton = new SettingsButtonV2
                 {

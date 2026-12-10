@@ -297,6 +297,7 @@ namespace osu.Game.Screens.Footer
                         BackButton.Alpha = 0;
                         legacyFooterContainer?.FadeOut();
                     }
+
                     break;
 
                 case ScreenFooterContent.FooterMode.Legacy:

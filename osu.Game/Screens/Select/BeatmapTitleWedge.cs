@@ -258,7 +258,6 @@ namespace osu.Game.Screens.Select
 
             Task.Run(() =>
             {
-                var beatmapInfo = working.Value.BeatmapInfo;
                 // This can take time as it is a synchronous task.
                 var beatmap = working.Value.Beatmap;
 

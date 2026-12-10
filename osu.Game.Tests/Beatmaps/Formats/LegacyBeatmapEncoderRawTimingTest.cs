@@ -24,8 +24,10 @@ namespace osu.Game.Tests.Beatmaps.Formats
         [Test]
         public void TestNumericRawTimingRoundtrip(
             [Values(0, 1, 2, 3)] int sourceMode,
-            [Values(0.01, 60001, 0, -50, -5000, -20000, -1, 500)] double rawBeatLength,
-            [Values(null, "-100", "-50", "-1000", "-20000")] string? inheritedBeatLength)
+            [Values(0.01, 60001, 0, -50, -5000, -20000, -1, 500)]
+            double rawBeatLength,
+            [Values(null, "-100", "-50", "-1000", "-20000")]
+            string? inheritedBeatLength)
         {
             string green = inheritedBeatLength == null ? string.Empty : $"1000,{inheritedBeatLength},4,1,0,100,0,0";
             var original = decode(FormattableString.Invariant($"""

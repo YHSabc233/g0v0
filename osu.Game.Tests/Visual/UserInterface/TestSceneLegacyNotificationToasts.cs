@@ -53,7 +53,7 @@ namespace osu.Game.Tests.Visual.UserInterface
         [TearDownSteps]
         public void TearDownSteps() => AddStep("disable legacy notifications", () => config.SetValue(OsuSetting.LegacyNotifications, false));
 
-        private Drawable[] shownToasts() => toasts.ChildrenOfType<OsuTextFlowContainer>().Select(t => t.Parent!).ToArray();
+        private Drawable[] shownToasts() => toasts.ChildrenOfType<OsuTextFlowContainer>().Select(t => t.Parent!).ToArray<Drawable>();
 
         [Test]
         public void TestToastsStackFromBottomRight()

@@ -101,6 +101,7 @@ namespace osu.Game.Graphics.UserInterface
         /// <summary>
         /// The colour while neither picked nor hovered: the collection's colour, unless a tab lights itself up.
         /// </summary>
+        // ReSharper disable once ConvertToAutoProperty (subclasses override this to light up)
         protected virtual Color4 RestingColour => colour;
 
         private Color4 hoverColour

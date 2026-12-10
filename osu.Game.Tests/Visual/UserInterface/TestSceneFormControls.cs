@@ -290,7 +290,7 @@ namespace osu.Game.Tests.Visual.UserInterface
                                                 Colour4.Yellow,
                                             }
                                         },
-                                                                                new FormToggleGroup<CountdownType>
+                                        new FormToggleGroup<CountdownType>
                                         {
                                             Caption = "Toggle group (horizontal, icon and text)",
                                             HintText = "All options are given the same width",

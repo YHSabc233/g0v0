@@ -28,7 +28,7 @@ namespace osu.Game.Overlays.Settings.Templates
         public const int SUBSECTION_HEADER_HEIGHT = 43;
         public const int SUBSECTION_HEADER_FONT_SIZE = 20;
 
-        public Drawable? CreateItemTemplate(SettingsItemV2 item) => new LazerSettingsItem(item);
+        public Drawable CreateItemTemplate(SettingsItemV2 item) => new LazerSettingsItem(item);
 
         public Drawable? CreateButtonTemplate(SettingsButtonV2 button) => null;
 
@@ -90,7 +90,7 @@ namespace osu.Game.Overlays.Settings.Templates
         // lazer only shows a back button in sub-panels' sidebars.
         public Drawable? CreateRootBackButton(Action action) => null;
 
-        public ISettingsSidebarButton? CreateSidebarButton(SettingsSection section, Action action) => new SidebarIconButton
+        public ISettingsSidebarButton CreateSidebarButton(SettingsSection section, Action action) => new SidebarIconButton
         {
             Section = section,
             Action = action,

@@ -68,7 +68,7 @@ namespace osu.Game.Screens.Play
 
             var dim = config.GetBindable<double>(OsuSetting.DimLevel);
 
-            InternalChildren = new Drawable[]
+            InternalChildren = new[]
             {
                 spinner = new SpriteIcon
                 {
@@ -263,6 +263,7 @@ namespace osu.Game.Screens.Play
             void syncFromConfiguration()
             {
                 synchronising = true;
+
                 try
                 {
                     disabled.Disabled = false;

@@ -253,6 +253,7 @@ namespace osu.Game.Rulesets.Osu.UI.Cursor
 
                     float interval = Texture.DisplayWidth * CursorScale.X / 2.5f * IntervalMultiplier;
                     int count = GetInterpolationCount(distance, interval, AvoidDrawingNearCursor, out double firstDistance);
+
                     if (count == 0 && (!float.IsFinite(distance) || !float.IsFinite(interval) || interval <= 0))
                     {
                         lastPosition = pos2;

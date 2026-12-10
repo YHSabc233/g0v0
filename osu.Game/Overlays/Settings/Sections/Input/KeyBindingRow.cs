@@ -101,7 +101,6 @@ namespace osu.Game.Overlays.Settings.Sections.Input
         private Container content = null!;
 
         private FormControlBackground background = null!;
-        private FormFieldCaption caption = null!;
         private SettingsRevertToDefaultButton revertButton = null!;
         private FillFlowContainer cancelAndClearButtons = null!;
         private FillFlowContainer<KeyButton> buttons = null!;
@@ -139,110 +138,115 @@ namespace osu.Game.Overlays.Settings.Sections.Input
             Padding = stableStyle ? STABLE_PADDING : SettingsPanel.CONTENT_PADDING;
 
             if (stableStyle)
-                InternalChild = createStableContent();
-            else InternalChildren = new Drawable[]
             {
-                revertButton = new SettingsRevertToDefaultButton
+                InternalChild = createStableContent();
+            }
+            else
+            {
+                InternalChildren = new Drawable[]
                 {
-                    Anchor = Anchor.TopRight,
-                    Origin = Anchor.TopRight,
-                    RelativeSizeAxes = Axes.Y,
-                    Action = RestoreDefaults,
-                },
-                content = new Container
-                {
-                    RelativeSizeAxes = Axes.X,
-                    AutoSizeAxes = Axes.Y,
-                    Children = new Drawable[]
+                    revertButton = new SettingsRevertToDefaultButton
                     {
-                        background = new FormControlBackground(),
-                        new FillFlowContainer
+                        Anchor = Anchor.TopRight,
+                        Origin = Anchor.TopRight,
+                        RelativeSizeAxes = Axes.Y,
+                        Action = RestoreDefaults,
+                    },
+                    content = new Container
+                    {
+                        RelativeSizeAxes = Axes.X,
+                        AutoSizeAxes = Axes.Y,
+                        Children = new Drawable[]
                         {
-                            RelativeSizeAxes = Axes.X,
-                            AutoSizeAxes = Axes.Y,
-                            Direction = FillDirection.Vertical,
-                            Spacing = new Vector2(spacing),
-                            Padding = new MarginPadding
+                            background = new FormControlBackground(),
+                            new FillFlowContainer
                             {
-                                Vertical = 5,
-                                Left = 9,
-                                Right = 5,
-                            },
-                            Children = new Drawable[]
-                            {
-                                new GridContainer
+                                RelativeSizeAxes = Axes.X,
+                                AutoSizeAxes = Axes.Y,
+                                Direction = FillDirection.Vertical,
+                                Spacing = new Vector2(spacing),
+                                Padding = new MarginPadding
                                 {
-                                    RelativeSizeAxes = Axes.X,
-                                    AutoSizeAxes = Axes.Y,
-                                    ColumnDimensions = new[]
-                                    {
-                                        new Dimension(),
-                                        new Dimension(GridSizeMode.Absolute, size: 9),
-                                        new Dimension(GridSizeMode.AutoSize),
-                                    },
-                                    RowDimensions = new[]
-                                    {
-                                        new Dimension(GridSizeMode.AutoSize),
-                                    },
-                                    Content = new[]
-                                    {
-                                        new Drawable?[]
-                                        {
-                                            caption = new FormFieldCaption
-                                            {
-                                                Caption = Action.GetLocalisableDescription(),
-                                                Margin = new MarginPadding { Vertical = 4 },
-                                            },
-                                            null,
-                                            buttons = new FillFlowContainer<KeyButton>
-                                            {
-                                                AutoSizeAxes = Axes.Both,
-                                                Spacing = new Vector2(spacing),
-                                            },
-                                        },
-                                    },
+                                    Vertical = 5,
+                                    Left = 9,
+                                    Right = 5,
                                 },
-                                cancelAndClearButtons = new FillFlowContainer
+                                Children = new Drawable[]
                                 {
-                                    RelativeSizeAxes = Axes.X,
-                                    AutoSizeAxes = Axes.Y,
-                                    Direction = FillDirection.Full,
-                                    Anchor = Anchor.TopRight,
-                                    Origin = Anchor.TopRight,
-                                    Alpha = 0,
-                                    Spacing = new Vector2(5),
-                                    Padding = new MarginPadding(5) { Top = 0 },
-                                    Children = new Drawable[]
+                                    new GridContainer
                                     {
-                                        pendingBindingText = new OsuSpriteText
+                                        RelativeSizeAxes = Axes.X,
+                                        AutoSizeAxes = Axes.Y,
+                                        ColumnDimensions = new[]
                                         {
-                                            Anchor = Anchor.TopRight,
-                                            Origin = Anchor.TopRight,
-                                            Alpha = 0.4f,
-                                            Text = InputSettingsStrings.PendingBinding,
-                                            Font = OsuFont.Style.Caption1.With(weight: FontWeight.SemiBold),
+                                            new Dimension(),
+                                            new Dimension(GridSizeMode.Absolute, size: 9),
+                                            new Dimension(GridSizeMode.AutoSize),
                                         },
-                                        new CancelButton
+                                        RowDimensions = new[]
                                         {
-                                            Anchor = Anchor.TopRight,
-                                            Origin = Anchor.TopRight,
-                                            Size = new Vector2(120, 30),
-                                            Action = () => finalise(false)
+                                            new Dimension(GridSizeMode.AutoSize),
                                         },
-                                        new ClearButton
+                                        Content = new[]
                                         {
-                                            Anchor = Anchor.TopRight,
-                                            Origin = Anchor.TopRight,
-                                            Size = new Vector2(120, 30),
-                                            Action = clear
+                                            new Drawable?[]
+                                            {
+                                                new FormFieldCaption
+                                                {
+                                                    Caption = Action.GetLocalisableDescription(),
+                                                    Margin = new MarginPadding { Vertical = 4 },
+                                                },
+                                                null,
+                                                buttons = new FillFlowContainer<KeyButton>
+                                                {
+                                                    AutoSizeAxes = Axes.Both,
+                                                    Spacing = new Vector2(spacing),
+                                                },
+                                            },
                                         },
                                     },
-                                },
+                                    cancelAndClearButtons = new FillFlowContainer
+                                    {
+                                        RelativeSizeAxes = Axes.X,
+                                        AutoSizeAxes = Axes.Y,
+                                        Direction = FillDirection.Full,
+                                        Anchor = Anchor.TopRight,
+                                        Origin = Anchor.TopRight,
+                                        Alpha = 0,
+                                        Spacing = new Vector2(5),
+                                        Padding = new MarginPadding(5) { Top = 0 },
+                                        Children = new Drawable[]
+                                        {
+                                            pendingBindingText = new OsuSpriteText
+                                            {
+                                                Anchor = Anchor.TopRight,
+                                                Origin = Anchor.TopRight,
+                                                Alpha = 0.4f,
+                                                Text = InputSettingsStrings.PendingBinding,
+                                                Font = OsuFont.Style.Caption1.With(weight: FontWeight.SemiBold),
+                                            },
+                                            new CancelButton
+                                            {
+                                                Anchor = Anchor.TopRight,
+                                                Origin = Anchor.TopRight,
+                                                Size = new Vector2(120, 30),
+                                                Action = () => finalise(false)
+                                            },
+                                            new ClearButton
+                                            {
+                                                Anchor = Anchor.TopRight,
+                                                Origin = Anchor.TopRight,
+                                                Size = new Vector2(120, 30),
+                                                Action = clear
+                                            },
+                                        },
+                                    },
+                                }
                             }
                         }
                     }
-                }
-            };
+                };
+            }
 
             KeyBindings.BindCollectionChanged((_, _) =>
             {

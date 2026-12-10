@@ -143,8 +143,7 @@ namespace osu.Game.Rulesets.Osu.Objects
             set
             {
                 scoreV2SliderBehaviour = value;
-                if (HeadCircle != null)
-                    HeadCircle.ScoreV2SliderBehaviour = value;
+                HeadCircle?.ScoreV2SliderBehaviour = value;
             }
         }
 

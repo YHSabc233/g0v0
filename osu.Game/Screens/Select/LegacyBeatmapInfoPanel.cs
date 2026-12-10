@@ -230,6 +230,8 @@ namespace osu.Game.Screens.Select
             var cts = baselineCancellation = new CancellationTokenSource();
             var token = cts.Token;
 
+            // the continuation always runs so that a faulted task is observed; cancellation is checked inside.
+            // ReSharper disable once MethodSupportsCancellation
             difficultyCache.GetDifficultyAsync(info, ruleset.Value, null, token).ContinueWith(task =>
             {
                 if (task.Exception != null || !task.IsCompletedSuccessfully || token.IsCancellationRequested)

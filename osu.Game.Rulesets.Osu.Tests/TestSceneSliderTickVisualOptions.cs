@@ -65,6 +65,7 @@ namespace osu.Game.Rulesets.Osu.Tests
             setOption(OsuRulesetSetting.LegacySliderTickFading, false);
             AddUntilStep("lazer fade restored including Hidden", () => tick(span).Alpha,
                 () => Is.EqualTo(span == 0 ? firstSpanAlphaAt175(hidden) : hidden ? 150f / 175 : 1).Within(0.001));
+
             if (span == 1)
             {
                 AddStep("seek into Hidden fade-out", () => clock.CurrentTime = tick(span).HitObject.StartTime - 75);
@@ -74,6 +75,7 @@ namespace osu.Game.Rulesets.Osu.Tests
                 setOption(OsuRulesetSetting.LegacySliderTickFading, false);
                 assertAlpha("lazer Hidden fade-out restored", span, hidden ? 75f / 175 : 1);
             }
+
             AddStep("seek backwards into fade", () => clock.CurrentTime = tick(span).HitObject.StartTime - tick(span).HitObject.TimePreempt + 75);
             assertAlpha("fade survives backwards seek", span, 0.5f);
         }
@@ -173,6 +175,7 @@ namespace osu.Game.Rulesets.Osu.Tests
                     new Vector2(168.01f, 0), new Vector2(168, 0), new Vector2(167.99f, 0),
                     new Vector2(0, 31.99f),
                 };
+
                 foreach (var t in ticks)
                 {
                     t.HitObject.Position = model.Position + positions[Array.IndexOf(ticks, t) % positions.Length];
@@ -180,6 +183,7 @@ namespace osu.Game.Rulesets.Osu.Tests
                 }
             });
             setOption(OsuRulesetSetting.LegacySliderTickVisibility, true);
+
             for (int i = 0; i < 14; i++)
             {
                 int index = i;
@@ -187,6 +191,7 @@ namespace osu.Game.Rulesets.Osu.Tests
                 AddUntilStep("strict geometric radius, not progress or final reverse endpoint", () => visual(ticks[index]).Alpha,
                     () => Is.EqualTo(gameplay && index % 7 is 0 or 3 or 6 ? 0f : 1f));
             }
+
             setOption(OsuRulesetSetting.LegacySliderTickVisibility, false);
             assertEndpointVisibility(false);
         }
@@ -286,6 +291,7 @@ namespace osu.Game.Rulesets.Osu.Tests
             {
                 this.gameplay = gameplay;
                 this.hidden = hidden ? new OsuModHidden() : null;
+
                 if (pooled)
                 {
                     RegisterPool<Slider, DrawableSlider>(1);

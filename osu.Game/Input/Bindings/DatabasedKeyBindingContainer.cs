@@ -9,6 +9,8 @@ using System.Linq;
 using osu.Framework.Allocation;
 using osu.Framework.Input.Bindings;
 using osu.Game.Database;
+using osu.Game.IO;
+using osu.Game.Recording.Export;
 using osu.Game.Rulesets;
 using Realms;
 
@@ -31,9 +33,9 @@ namespace osu.Game.Input.Bindings
         private RealmAccess realm { get; set; }
 
         [Resolved(canBeNull: true)]
-        private osu.Game.IO.IStorageResourceProvider resourceProvider { get; set; }
+        private IStorageResourceProvider resourceProvider { get; set; }
 
-        private bool offlinePlayback => resourceProvider is osu.Game.Recording.Export.OfflineStorageResourceProvider;
+        private bool offlinePlayback => resourceProvider is OfflineStorageResourceProvider;
 
         public override IEnumerable<IKeyBinding> DefaultKeyBindings => ruleset.CreateInstance().GetDefaultKeyBindings(variant ?? 0);
 
@@ -73,7 +75,7 @@ namespace osu.Game.Input.Bindings
         {
             if (realm != null)
             {
-                var bindings = realm.Run(r => queryRealmKeyBindings(r).Detach());
+                var bindings = realm.Run(r => queryRealmKeyBindings(r).AsEnumerable().Detach());
                 ReloadMappings(bindings.AsQueryable());
             }
             else

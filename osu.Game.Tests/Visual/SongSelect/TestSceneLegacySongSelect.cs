@@ -246,8 +246,7 @@ namespace osu.Game.Tests.Visual.SongSelect
             AddUntilStep("first selected", () => Carousel.CurrentBeatmap?.Equals(first) == true);
 
             AddStep("press down", () => InputManager.Key(Key.Down));
-            AddUntilStep("next difficulty selected directly", () => Carousel.CurrentBeatmap?.BeatmapSet?.Equals(first!.BeatmapSet) == true
-                                                                  && !Carousel.CurrentBeatmap.Equals(first));
+            AddUntilStep("next difficulty selected directly", () => Carousel.CurrentBeatmap?.BeatmapSet?.Equals(first!.BeatmapSet) == true && !Carousel.CurrentBeatmap.Equals(first));
 
             BeatmapInfo? lastOfSet = null;
             AddStep("select last difficulty", () =>

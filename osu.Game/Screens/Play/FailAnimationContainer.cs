@@ -106,7 +106,9 @@ namespace osu.Game.Screens.Play
         private bool filtersRemoved;
         private bool legacyAnimation;
         private double legacyStartTime;
+
         private const double legacy_frame_duration = 1000.0 / 60;
+
         // The track API exposes a relative frequency, not the stream's native sample rate.
         private const double legacy_duration = 147 * legacy_frame_duration;
 

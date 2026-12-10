@@ -35,7 +35,6 @@ namespace osu.Game.Overlays.Settings
         public const int ITEM_SPACING = 14;
         public const int ITEM_SPACING_V2 = 4;
 
-
         private bool matchingFilter = true;
 
         public bool MatchingFilter

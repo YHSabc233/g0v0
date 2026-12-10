@@ -13,26 +13,32 @@ namespace osu.Game.Localisation
         /// "Video bitrate"
         /// </summary>
         public static LocalisableString VideoBitrate => new TranslatableString(getKey(@"video_bitrate"), @"Video bitrate");
+
         /// <summary>
         /// "{0} Mbps"
         /// </summary>
         public static LocalisableString BitrateValue(int value) => new TranslatableString(getKey(@"bitrate_value"), @"{0} Mbps", value);
+
         /// <summary>
         /// "Video frame rate"
         /// </summary>
         public static LocalisableString VideoFrameRate => new TranslatableString(getKey(@"video_frame_rate"), @"Video frame rate");
+
         /// <summary>
         /// "H.264 profile"
         /// </summary>
         public static LocalisableString EncoderProfile => new TranslatableString(getKey(@"encoder_profile"), @"H.264 profile");
+
         /// <summary>
         /// "Automatic"
         /// </summary>
         public static LocalisableString EncoderAutomatic => new TranslatableString(getKey(@"encoder_automatic"), @"Automatic");
+
         /// <summary>
         /// "Changes apply to the next recording, stream or replay export."
         /// </summary>
         public static LocalisableString RecordingSettingsHelp => new TranslatableString(getKey(@"recording_settings_help"), @"Changes apply to the next recording, stream or replay export.");
+
         /// <summary>
         /// "Use Automatic unless you need a specific profile. Unsupported profiles prevent encoding."
         /// </summary>
@@ -42,18 +48,22 @@ namespace osu.Game.Localisation
         /// "Encoding backend"
         /// </summary>
         public static LocalisableString RecordingBackend => new TranslatableString(getKey(@"recording_backend"), @"Encoding backend");
+
         /// <summary>
         /// "Used for recording, streaming and replay export. Automatic selects Media Foundation on Windows and FFmpeg on Linux/macOS. Install FFmpeg with libx264 and AAC support to use it."
         /// </summary>
         public static LocalisableString RecordingBackendHelp => new TranslatableString(getKey(@"recording_backend_help"), @"Used for recording, streaming and replay export. Automatic selects Media Foundation on Windows and FFmpeg on Linux/macOS. Install FFmpeg with libx264 and AAC support to use it.");
+
         /// <summary>
         /// "Media Foundation hardware H.264 (Windows)"
         /// </summary>
         public static LocalisableString MediaFoundationBackend => new TranslatableString(getKey(@"media_foundation_backend"), @"Media Foundation hardware H.264 (Windows)");
+
         /// <summary>
         /// "FFmpeg (libx264)"
         /// </summary>
         public static LocalisableString FfmpegBackend => new TranslatableString(getKey(@"ffmpeg_backend"), @"FFmpeg (libx264)");
+
         /// <summary>
         /// "FFmpeg executable path"
         /// </summary>
@@ -63,10 +73,12 @@ namespace osu.Game.Localisation
         /// "Recording started."
         /// </summary>
         public static LocalisableString Started => new TranslatableString(getKey(@"started"), @"Recording started.");
+
         /// <summary>
         /// "Recording saved: {0}"
         /// </summary>
         public static LocalisableString Saved(string path) => new TranslatableString(getKey(@"saved"), @"Recording saved: {0}", path);
+
         /// <summary>
         /// "Recording failed; output may be incomplete: {0}"
         /// </summary>
@@ -106,34 +118,42 @@ namespace osu.Game.Localisation
         /// "Live streaming"
         /// </summary>
         public static LocalisableString StreamTitle => new TranslatableString(getKey(@"stream_title"), @"Live streaming");
+
         /// <summary>
         /// "Enter your complete RTMPS publishing URL, including the stream key. It stays in memory for this session. Your game window and game audio will be broadcast."
         /// </summary>
         public static LocalisableString StreamHelp => new TranslatableString(getKey(@"stream_help"), @"Enter your complete RTMPS publishing URL, including the stream key. It stays in memory for this session. Your game window and game audio will be broadcast.");
+
         /// <summary>
         /// "RTMPS publishing URL"
         /// </summary>
         public static LocalisableString StreamDestination => new TranslatableString(getKey(@"stream_destination"), @"RTMPS publishing URL");
+
         /// <summary>
         /// "FFmpeg publishes this stream, so the URL is passed to the FFmpeg process, where other programs on this computer can read it."
         /// </summary>
         public static LocalisableString StreamFfmpegNotice => new TranslatableString(getKey(@"stream_ffmpeg_notice"), @"FFmpeg publishes this stream, so the URL is passed to the FFmpeg process, where other programs on this computer can read it.");
+
         /// <summary>
         /// "Start streaming"
         /// </summary>
         public static LocalisableString StreamStart => new TranslatableString(getKey(@"stream_start"), @"Start streaming");
+
         /// <summary>
         /// "Live streaming started."
         /// </summary>
         public static LocalisableString StreamStarted => new TranslatableString(getKey(@"stream_started"), @"Live streaming started.");
+
         /// <summary>
         /// "Live streaming stopped."
         /// </summary>
         public static LocalisableString StreamStopped => new TranslatableString(getKey(@"stream_stopped"), @"Live streaming stopped.");
+
         /// <summary>
         /// "Unable to stream. Check your publishing URL, network connection and video encoder."
         /// </summary>
         public static LocalisableString StreamFailed => new TranslatableString(getKey(@"stream_failed"), @"Unable to stream. Check your publishing URL, network connection and video encoder.");
+
         /// <summary>
         /// "Stop the current recording or stream before starting another capture."
         /// </summary>

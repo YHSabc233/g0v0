@@ -54,8 +54,12 @@ namespace osu.Game.Rulesets.Osu.Tests
         public void TestDefaultsAndProductionTiming()
         {
             create("slider", 0);
-            AddAssert("feedback and tick preferences default off", () => !config.Get<bool>(OsuRulesetSetting.HiddenHitFeedback)
-                && !config.Get<bool>(OsuRulesetSetting.LegacySliderTickFading) && !config.Get<bool>(OsuRulesetSetting.LegacySliderTickVisibility));
+            AddAssert("feedback and tick preferences default off", () => new[]
+            {
+                OsuRulesetSetting.HiddenHitFeedback,
+                OsuRulesetSetting.LegacySliderTickFading,
+                OsuRulesetSetting.LegacySliderTickVisibility,
+            }.All(setting => !config.Get<bool>(setting)));
             AddStep("seek halfway into Hidden head fade-in", () => clock.CurrentTime = 1040);
             AddAssert("head fade-in is beatmap-adjusted", () => effectiveAlpha(feedbackTarget()), () => Is.EqualTo(0.5f).Within(0.01));
             AddAssert("slider keeps ordinary fade-in duration", () => model.TimeFadeIn, () => Is.EqualTo(400));
@@ -132,6 +136,7 @@ namespace osu.Game.Rulesets.Osu.Tests
             AddStep("hit time", () => clock.CurrentTime = 2000);
             AddStep("hit", () => circle.HitArea.Hit());
             AddStep("sample", () => clock.CurrentTime = 2060);
+
             foreach (int skin in new[] { 1, 2, 3, 0 })
             {
                 AddStep($"skin {skin}", () => provider.ChangeSkin(makeSkin(skin)));
@@ -139,10 +144,15 @@ namespace osu.Game.Rulesets.Osu.Tests
                 AddAssert("effective feedback survives skin replacement", () => effectiveAlpha(feedbackTarget()) > 0.1f);
                 AddAssert("no approach flash", () => effectiveAlpha(circle.ApproachCircle), () => Is.Zero);
             }
+
             AddStep("rewind before hit", () => clock.CurrentTime = 1700);
             AddUntilStep("judgement reverted", () => !circle.Judged);
             AddAssert("pre-hit Hidden remains hidden", () => effectiveAlpha(feedbackTarget()), () => Is.Zero);
-            AddStep("leave lifetime", () => { previous = circle; clock.CurrentTime = -20000; });
+            AddStep("leave lifetime", () =>
+            {
+                previous = circle;
+                clock.CurrentTime = -20000;
+            });
             AddUntilStep("returned to pool", () => previous.Entry == null);
             setOption(OsuRulesetSetting.HiddenHitFeedback, false);
             AddStep("re-enter", () => clock.CurrentTime = 1700);
@@ -165,9 +175,14 @@ namespace osu.Game.Rulesets.Osu.Tests
             create("spinner", 0, approachOnly: approachOnly);
             AddStep("capture spinner", () => spinner = (DrawableSpinner)drawable);
             AddAssert("spinner beatmap timing applied", () => spinner.HitObject.TimeFadeIn, () => Is.EqualTo(480));
-            AddStep("refresh repeatedly", () => { for (int i = 0; i < 30; i++) spinner.RefreshStateTransforms(); });
+            AddStep("refresh repeatedly", () =>
+            {
+                for (int i = 0; i < 30; i++)
+                    spinner.RefreshStateTransforms();
+            });
             AddAssert("one drawable-owned skin callback", () => callbacks(spinner).Length, () => Is.EqualTo(1));
             AddAssert("callback has no mod closure", () => callbacks(spinner).Single().Target, () => Is.SameAs(spinner));
+
             foreach (int skin in new[] { 0, 1, 2, 3, 0 })
             {
                 AddStep($"switch spinner skin {skin}", () => provider.ChangeSkin(makeSkin(skin)));
@@ -180,6 +195,7 @@ namespace osu.Game.Rulesets.Osu.Tests
                 AddAssert("replacement approach hidden", () => (spinner.Body.Drawable as IHasApproachCircle)?.ApproachCircle is not Drawable ac || effectiveAlpha(ac) == 0);
                 AddAssert("spinner body not suppressed", () => effectiveAlpha(spinner.Body) > 0);
             }
+
             AddStep("spinner judgement time", () => clock.CurrentTime = 2900);
             AddStep("judge spinner", () => spinner.MissForcefully());
             AddUntilStep("spinner judged", () => spinner.Judged);
@@ -188,18 +204,25 @@ namespace osu.Game.Rulesets.Osu.Tests
             AddAssert("one callback after judgement and rewind", () => callbacks(spinner).Length, () => Is.EqualTo(1));
             AddStep("return spinner", () => clock.CurrentTime = -20000);
             AddUntilStep("spinner free", () => spinner.Entry == null);
-            AddStep("reuse without Hidden policy", () => { playfield.UseHidden = false; clock.CurrentTime = 1800; });
+            AddStep("reuse without Hidden policy", () =>
+            {
+                playfield.UseHidden = false;
+                clock.CurrentTime = 1800;
+            });
             AddUntilStep("same spinner reused", () => playfield.HitObjectContainer.AliveObjects.Contains(spinner));
             AddStep("replace with old skin", () => provider.ChangeSkin(makeSkin(0)));
             AddWaitStep("skin settles", 4);
-            AddAssert("old mod policy not retained", () => effectiveAlpha(((IHasApproachCircle)spinner.Body.Drawable!).ApproachCircle!) > 0);
+            AddAssert("old mod policy not retained", () => effectiveAlpha(((IHasApproachCircle)spinner.Body.Drawable).ApproachCircle!) > 0);
             AddAssert("still exactly one callback", () => callbacks(spinner).Length, () => Is.EqualTo(1));
         }
 
-        private static Delegate[] callbacks(DrawableSpinner spinner) => ((Delegate?)typeof(SkinReloadableDrawable)
-            .GetField("OnSkinChanged", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(spinner.Body))?.GetInvocationList() ?? Array.Empty<Delegate>();
+        private static Delegate[] callbacks(DrawableSpinner spinner)
+        {
+            var field = typeof(SkinReloadableDrawable).GetField("OnSkinChanged", BindingFlags.Instance | BindingFlags.NonPublic)!;
+            return ((Delegate?)field.GetValue(spinner.Body))?.GetInvocationList() ?? Array.Empty<Delegate>();
+        }
 
-        private Drawable feedbackTarget() => circle.CirclePiece.Drawable is TestLegacyCircle legacy ? legacy.BaseCircle : circle.CirclePiece.Drawable!;
+        private Drawable feedbackTarget() => circle.CirclePiece.Drawable is TestLegacyCircle legacy ? legacy.BaseCircle : circle.CirclePiece.Drawable;
 
         private static float effectiveAlpha(Drawable drawable)
         {
@@ -271,6 +294,7 @@ namespace osu.Game.Rulesets.Osu.Tests
         private partial class FeedbackPlayfield : Playfield
         {
             private readonly TestHidden hidden;
+
             public bool UseHidden
             {
                 set => hidden.Enabled = value;
@@ -300,14 +324,23 @@ namespace osu.Game.Rulesets.Osu.Tests
 
         private partial class TestSkinProvider : SkinProvidingContainer
         {
-            public TestSkinProvider(ISkin skin) : base(skin) { }
+            public TestSkinProvider(ISkin skin)
+                : base(skin)
+            {
+            }
+
             public void ChangeSkin(ISkin skin) => SetSources(new[] { skin });
         }
 
         private class TestSkin : SkinTransformer
         {
             private readonly int variant;
-            public TestSkin(ISkin skin, int variant) : base(skin) => this.variant = variant;
+
+            public TestSkin(ISkin skin, int variant)
+                : base(skin)
+            {
+                this.variant = variant;
+            }
 
             public override Drawable? GetDrawableComponent(ISkinComponentLookup lookup)
             {
@@ -318,13 +351,15 @@ namespace osu.Game.Rulesets.Osu.Tests
                     if (osu.Component == OsuSkinComponents.SpinnerBody)
                         return variant == 0 ? new LegacyOldStyleSpinner() : variant == 1 ? new LegacyNewStyleSpinner() : variant == 2 ? new DefaultSpinner() : new ArgonSpinner();
                 }
+
                 return base.GetDrawableComponent(lookup);
             }
 
             public override IBindable<TValue>? GetConfig<TLookup, TValue>(TLookup lookup)
             {
                 if (lookup is SkinConfiguration.LegacySetting.Version)
-                    return (IBindable<TValue>)(object)new Bindable<decimal>(variant == 0 ? 1 : 2);
+                    return (IBindable<TValue>)new Bindable<decimal>(variant == 0 ? 1 : 2);
+
                 return base.GetConfig<TLookup, TValue>(lookup);
             }
         }

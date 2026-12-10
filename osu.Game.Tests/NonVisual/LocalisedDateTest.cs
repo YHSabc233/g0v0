@@ -99,7 +99,7 @@ namespace osu.Game.Tests.NonVisual
                         {
                             try
                             {
-                                new LocalisedDate(sample, style, prefer24Hour).ToString();
+                                _ = new LocalisedDate(sample, style, prefer24Hour).ToString();
                             }
                             catch (Exception e)
                             {

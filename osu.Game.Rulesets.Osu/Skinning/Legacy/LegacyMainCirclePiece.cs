@@ -230,10 +230,13 @@ namespace osu.Game.Rulesets.Osu.Skinning.Legacy
         {
             if (visualOrdering != null)
             {
+                // not every part is created for every skin and state, despite the annotations.
+                // ReSharper disable ConditionIsAlwaysTrueOrFalseAccordingToNullableAPIContract
                 if (CircleSprite != null) visualOrdering.Unregister(CircleSprite);
                 if (OverlaySprite != null) visualOrdering.Unregister(OverlaySprite);
                 if (CircleSprite != null) visualOrdering.Unregister(CircleSprite.FlashingDrawable);
                 if (hitCircleText != null) visualOrdering.Unregister(hitCircleText);
+                // ReSharper restore ConditionIsAlwaysTrueOrFalseAccordingToNullableAPIContract
             }
 
             base.Dispose(isDisposing);

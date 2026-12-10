@@ -137,7 +137,7 @@ namespace osu.Game.Screens.Select
             /// </summary>
             private Texture? createThumbnail(IRenderer renderer, CancellationToken cancellationToken)
             {
-                string? file = working.Metadata.BackgroundFile;
+                string file = working.Metadata.BackgroundFile;
 
                 if (string.IsNullOrEmpty(file))
                     return null;

@@ -144,7 +144,9 @@ namespace osu.Game.Screens.Select
                         {
                             DrawHeight = legacySongSelectActive
                                 ? PanelBeatmapStandalone.LEGACY_HEIGHT
-                                : BeatmapSetsGroupedTogether ? PanelBeatmap.HEIGHT : PanelBeatmapStandalone.HEIGHT,
+                                : BeatmapSetsGroupedTogether
+                                    ? PanelBeatmap.HEIGHT
+                                    : PanelBeatmapStandalone.HEIGHT,
                         };
 
                         if (LegacySetsCollapsed && newBeatmapSet)

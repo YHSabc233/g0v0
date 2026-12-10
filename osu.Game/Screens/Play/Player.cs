@@ -820,8 +820,7 @@ namespace osu.Game.Screens.Play
 
             if (legacyCompletionTime is double completionTime && GameplayClockContainer.CurrentTime >= completionTime)
             {
-                bool allPlayableObjectsPassed = DrawableRuleset.Playfield.AllHitObjects
-                    .All(h => h.AllJudged || h.HitObject.StartTime > completionTime + 5000);
+                bool allPlayableObjectsPassed = DrawableRuleset.Playfield.AllHitObjects.All(h => h.AllJudged || h.HitObject.StartTime > completionTime + 5000);
 
                 if (allPlayableObjectsPassed)
                 {
@@ -831,11 +830,11 @@ namespace osu.Game.Screens.Play
             }
 
             var track = Beatmap.Value?.Track;
+
             if (track != null && (track.HasCompleted || (track.Length > 0 && GameplayClockContainer.CurrentTime >= track.Length)))
             {
                 double trackDuration = track.Length > 0 ? track.Length : 0;
-                bool allPlayableObjectsPassed = DrawableRuleset.Playfield.AllHitObjects
-                    .All(h => h.AllJudged || h.HitObject.StartTime > trackDuration + 5000);
+                bool allPlayableObjectsPassed = DrawableRuleset.Playfield.AllHitObjects.All(h => h.AllJudged || h.HitObject.StartTime > trackDuration + 5000);
 
                 if (allPlayableObjectsPassed)
                 {

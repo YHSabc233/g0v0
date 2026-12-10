@@ -135,111 +135,111 @@ namespace osu.Game.Screens.Select
                     RelativeSizeAxes = Axes.Both,
                     Children = new Drawable[]
                     {
-                beatmapBackground = new PanelSetBackground(),
-                new FillFlowContainer
-                {
-                    AutoSizeAxes = Axes.Both,
-                    Anchor = Anchor.CentreLeft,
-                    Origin = Anchor.CentreLeft,
-                    Spacing = new Vector2(5),
-                    Margin = new MarginPadding { Left = 6.5f },
-                    Direction = FillDirection.Horizontal,
-                    Children = new Drawable[]
-                    {
-                        localRank = new PanelLocalRankDisplay
+                        beatmapBackground = new PanelSetBackground(),
+                        new FillFlowContainer
                         {
-                            Scale = new Vector2(0.8f),
-                            Origin = Anchor.CentreLeft,
-                            Anchor = Anchor.CentreLeft,
-                        },
-                        mainFill = new FillFlowContainer
-                        {
-                            Anchor = Anchor.CentreLeft,
-                            Origin = Anchor.CentreLeft,
-                            Direction = FillDirection.Vertical,
-                            Padding = new MarginPadding { Bottom = 4.8f },
                             AutoSizeAxes = Axes.Both,
+                            Anchor = Anchor.CentreLeft,
+                            Origin = Anchor.CentreLeft,
+                            Spacing = new Vector2(5),
+                            Margin = new MarginPadding { Left = 6.5f },
+                            Direction = FillDirection.Horizontal,
                             Children = new Drawable[]
                             {
-                                titleText = new OsuSpriteText
+                                localRank = new PanelLocalRankDisplay
                                 {
-                                    Font = OsuFont.Style.Heading2.With(typeface: Typeface.Figtree, weight: FontWeight.Bold),
+                                    Scale = new Vector2(0.8f),
+                                    Origin = Anchor.CentreLeft,
+                                    Anchor = Anchor.CentreLeft,
                                 },
-                                artistText = new OsuSpriteText
+                                mainFill = new FillFlowContainer
                                 {
-                                    Font = OsuFont.Style.Caption1.With(weight: FontWeight.SemiBold),
-                                    Padding = new MarginPadding { Top = -2 },
-                                },
-                                new FillFlowContainer
-                                {
-                                    Direction = FillDirection.Horizontal,
+                                    Anchor = Anchor.CentreLeft,
+                                    Origin = Anchor.CentreLeft,
+                                    Direction = FillDirection.Vertical,
+                                    Padding = new MarginPadding { Bottom = 4.8f },
                                     AutoSizeAxes = Axes.Both,
-                                    Padding = new MarginPadding { Top = 2, Bottom = 2 },
                                     Children = new Drawable[]
                                     {
-                                        statusPill = new BeatmapSetOnlineStatusPill
+                                        titleText = new OsuSpriteText
                                         {
-                                            Animated = false,
-                                            Origin = Anchor.BottomLeft,
-                                            Anchor = Anchor.BottomLeft,
-                                            TextSize = OsuFont.Style.Caption2.Size,
-                                            Margin = new MarginPadding { Right = 4f },
+                                            Font = OsuFont.Style.Heading2.With(typeface: Typeface.Figtree, weight: FontWeight.Bold),
                                         },
-                                        updateButton = new PanelUpdateBeatmapButton
+                                        artistText = new OsuSpriteText
                                         {
-                                            Scale = new Vector2(0.8f),
-                                            Anchor = Anchor.BottomLeft,
-                                            Origin = Anchor.BottomLeft,
-                                            Margin = new MarginPadding { Right = 4f, Bottom = -1f },
-                                        },
-                                        keyCountText = new OsuSpriteText
-                                        {
-                                            Font = OsuFont.Style.Body.With(weight: FontWeight.SemiBold),
-                                            Anchor = Anchor.BottomLeft,
-                                            Origin = Anchor.BottomLeft,
-                                            Alpha = 0,
-                                        },
-                                        difficultyText = new OsuSpriteText
-                                        {
-                                            Font = OsuFont.Style.Body.With(weight: FontWeight.SemiBold),
-                                            Anchor = Anchor.BottomLeft,
-                                            Origin = Anchor.BottomLeft,
-                                            Margin = new MarginPadding { Right = 3f },
-                                        },
-                                        authorText = new OsuSpriteText
-                                        {
-                                            Colour = colourProvider.Content2,
                                             Font = OsuFont.Style.Caption1.With(weight: FontWeight.SemiBold),
-                                            Anchor = Anchor.BottomLeft,
-                                            Origin = Anchor.BottomLeft
+                                            Padding = new MarginPadding { Top = -2 },
+                                        },
+                                        new FillFlowContainer
+                                        {
+                                            Direction = FillDirection.Horizontal,
+                                            AutoSizeAxes = Axes.Both,
+                                            Padding = new MarginPadding { Top = 2, Bottom = 2 },
+                                            Children = new Drawable[]
+                                            {
+                                                statusPill = new BeatmapSetOnlineStatusPill
+                                                {
+                                                    Animated = false,
+                                                    Origin = Anchor.BottomLeft,
+                                                    Anchor = Anchor.BottomLeft,
+                                                    TextSize = OsuFont.Style.Caption2.Size,
+                                                    Margin = new MarginPadding { Right = 4f },
+                                                },
+                                                updateButton = new PanelUpdateBeatmapButton
+                                                {
+                                                    Scale = new Vector2(0.8f),
+                                                    Anchor = Anchor.BottomLeft,
+                                                    Origin = Anchor.BottomLeft,
+                                                    Margin = new MarginPadding { Right = 4f, Bottom = -1f },
+                                                },
+                                                keyCountText = new OsuSpriteText
+                                                {
+                                                    Font = OsuFont.Style.Body.With(weight: FontWeight.SemiBold),
+                                                    Anchor = Anchor.BottomLeft,
+                                                    Origin = Anchor.BottomLeft,
+                                                    Alpha = 0,
+                                                },
+                                                difficultyText = new OsuSpriteText
+                                                {
+                                                    Font = OsuFont.Style.Body.With(weight: FontWeight.SemiBold),
+                                                    Anchor = Anchor.BottomLeft,
+                                                    Origin = Anchor.BottomLeft,
+                                                    Margin = new MarginPadding { Right = 3f },
+                                                },
+                                                authorText = new OsuSpriteText
+                                                {
+                                                    Colour = colourProvider.Content2,
+                                                    Font = OsuFont.Style.Caption1.With(weight: FontWeight.SemiBold),
+                                                    Anchor = Anchor.BottomLeft,
+                                                    Origin = Anchor.BottomLeft
+                                                }
+                                            }
+                                        },
+                                        new FillFlowContainer
+                                        {
+                                            Direction = FillDirection.Horizontal,
+                                            Spacing = new Vector2(3),
+                                            AutoSizeAxes = Axes.Both,
+                                            Children = new Drawable[]
+                                            {
+                                                starRatingDisplay = new StarRatingDisplay(default, StarRatingDisplaySize.Small, animated: true)
+                                                {
+                                                    Origin = Anchor.CentreLeft,
+                                                    Anchor = Anchor.CentreLeft,
+                                                    Scale = new Vector2(0.875f),
+                                                },
+                                                spreadDisplay = new SpreadDisplay
+                                                {
+                                                    Origin = Anchor.CentreLeft,
+                                                    Anchor = Anchor.CentreLeft,
+                                                    Selected = { BindTarget = Selected },
+                                                }
+                                            },
                                         }
                                     }
-                                },
-                                new FillFlowContainer
-                                {
-                                    Direction = FillDirection.Horizontal,
-                                    Spacing = new Vector2(3),
-                                    AutoSizeAxes = Axes.Both,
-                                    Children = new Drawable[]
-                                    {
-                                        starRatingDisplay = new StarRatingDisplay(default, StarRatingDisplaySize.Small, animated: true)
-                                        {
-                                            Origin = Anchor.CentreLeft,
-                                            Anchor = Anchor.CentreLeft,
-                                            Scale = new Vector2(0.875f),
-                                        },
-                                        spreadDisplay = new SpreadDisplay
-                                        {
-                                            Origin = Anchor.CentreLeft,
-                                            Anchor = Anchor.CentreLeft,
-                                            Selected = { BindTarget = Selected },
-                                        }
-                                    },
                                 }
                             }
                         }
-                    }
-                }
                     },
                 }
             };
@@ -452,6 +452,8 @@ namespace osu.Game.Screens.Select
 
         private void updateLegacyEntryState()
         {
+            // may run before load or while the panel is pooled without an item.
+            // ReSharper disable once ConditionIsAlwaysTrueOrFalseAccordingToNullableAPIContract
             if (legacyContent == null || Item == null)
                 return;
 
@@ -504,7 +506,7 @@ namespace osu.Game.Screens.Select
                 legacyBackgroundColour = new Color4(Math.Min(1, c.R * 1.4f), Math.Min(1, c.G * 1.4f), Math.Min(1, c.B * 1.4f), c.A);
             }
 
-            legacyBackground?.FadeColour(legacyBackgroundColour, keyboardHovered && !instant ? 50 : duration);
+            legacyBackground.FadeColour(legacyBackgroundColour, keyboardHovered && !instant ? 50 : duration);
         }
 
         protected override void OnLegacyKeyboardSelectedChanged() => updateLegacyEntryState();

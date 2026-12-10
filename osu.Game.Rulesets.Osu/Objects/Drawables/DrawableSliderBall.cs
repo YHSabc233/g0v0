@@ -111,8 +111,7 @@ namespace osu.Game.Rulesets.Osu.Objects.Drawables
             Position = Vector2.Zero;
             LegacyPosition.Reset();
 
-            if (ball != null)
-                ball.Rotation = 0;
+            ball?.Rotation = 0;
         }
 
         private void onHitObjectApplied(DrawableHitObject _) => Reset();

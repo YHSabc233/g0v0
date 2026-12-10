@@ -19,6 +19,7 @@ using osu.Framework.Graphics.Video;
 using osu.Framework.Platform;
 using osu.Framework.Testing;
 using osu.Framework.Timing;
+using osu.Framework.Utils;
 using osu.Game.Beatmaps;
 using osu.Game.Configuration;
 using osu.Game.Graphics.Containers;
@@ -100,9 +101,9 @@ namespace osu.Game.Tests.Visual.Gameplay
                 }
             });
 
-            AddAssert("mod-specific stars match mod-specific calculator", () => osu.Framework.Utils.Precision.AlmostEquals(modSpecificStars, expectedModSpecificStars));
-            AddAssert("standard stars match standard calculator", () => osu.Framework.Utils.Precision.AlmostEquals(standardStars, expectedStandardStars));
-            AddAssert("mod-specific and standard stars differ under Relax", () => !osu.Framework.Utils.Precision.AlmostEquals(modSpecificStars, standardStars));
+            AddAssert("mod-specific stars match mod-specific calculator", () => Precision.AlmostEquals(modSpecificStars, expectedModSpecificStars));
+            AddAssert("standard stars match standard calculator", () => Precision.AlmostEquals(standardStars, expectedStandardStars));
+            AddAssert("mod-specific and standard stars differ under Relax", () => !Precision.AlmostEquals(modSpecificStars, standardStars));
         }
 
         [Test]
@@ -357,7 +358,10 @@ namespace osu.Game.Tests.Visual.Gameplay
                     failure = e;
                 }
             })
-            { IsBackground = true, Name = @"Offline export test" };
+            {
+                IsBackground = true,
+                Name = @"Offline export test",
+            };
 
             worker.Start();
             worker.Join();

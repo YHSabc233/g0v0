@@ -39,6 +39,7 @@ namespace osu.Game.Rulesets.Osu.Skinning.Default
 
             int left = leafCount + first / block_size;
             int right = leafCount + end / block_size;
+
             while (left < right)
             {
                 if ((left & 1) != 0)
@@ -64,6 +65,7 @@ namespace osu.Game.Rulesets.Osu.Skinning.Default
             Array.Fill(tree, Bounds.Empty);
             for (int i = 0; i < count; i++)
                 tree[leafCount + i / block_size].Include(points[i]);
+
             for (int i = leafCount - 1; i > 0; i--)
             {
                 tree[i].Include(tree[i * 2]);
@@ -75,6 +77,7 @@ namespace osu.Game.Rulesets.Osu.Skinning.Default
         {
             public Vector2 Minimum;
             public Vector2 Maximum;
+
             public static Bounds Empty => new Bounds
             {
                 Minimum = new Vector2(float.PositiveInfinity),

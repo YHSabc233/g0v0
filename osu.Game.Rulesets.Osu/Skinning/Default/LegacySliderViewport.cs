@@ -39,14 +39,13 @@ namespace osu.Game.Rulesets.Osu.Skinning.Default
         public static LegacySliderViewport FromBounds(Vector2 minimum, Vector2 maximum, float radius)
         {
             // a negative X does not reduce viewport width, whereas clipping Y reduces its height.
-            if (!float.IsFinite(minimum.X) || !float.IsFinite(minimum.Y)
-                || !float.IsFinite(maximum.X) || !float.IsFinite(maximum.Y) || !float.IsFinite(radius))
+            if (!float.IsFinite(minimum.X) || !float.IsFinite(minimum.Y) || !float.IsFinite(maximum.X) || !float.IsFinite(maximum.Y) || !float.IsFinite(radius))
                 return new LegacySliderViewport(Vector2.Zero, Vector2.Zero);
 
-            double rawLeft = minimum.X - (double)radius * 1.15;
-            double rawTop = minimum.Y - (double)radius * 1.15;
-            double rawWidth = (maximum.X - minimum.X) + (double)radius * 2.3;
-            double rawHeight = (maximum.Y - minimum.Y) + (double)radius * 2.3;
+            double rawLeft = minimum.X - radius * 1.15;
+            double rawTop = minimum.Y - radius * 1.15;
+            double rawWidth = (maximum.X - minimum.X) + radius * 2.3;
+            double rawHeight = (maximum.Y - minimum.Y) + radius * 2.3;
 
             if (!double.IsFinite(rawLeft) || !double.IsFinite(rawTop) || !double.IsFinite(rawWidth) || !double.IsFinite(rawHeight)
                 || rawLeft < int.MinValue || rawLeft > int.MaxValue

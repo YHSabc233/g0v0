@@ -20,6 +20,7 @@ namespace osu.Game.Recording.Export
                 if (ConfigStore.TryGetValue(pair.Key, out var bindable) && bindable is IParseable parseable)
                     parseable.Parse(pair.Value, CultureInfo.InvariantCulture);
             }
+
             SetValue(OsuSetting.GameplayLeaderboard, false);
 
             // An offline render has no cursor to drive the parallax with. Leaving it enabled would

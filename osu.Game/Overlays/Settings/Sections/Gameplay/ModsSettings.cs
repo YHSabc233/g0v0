@@ -203,6 +203,7 @@ namespace osu.Game.Overlays.Settings.Sections.Gameplay
 
             foreach (var preset in presets)
             {
+                // ReSharper disable once ConditionalAccessQualifierIsNonNullableAccordingToAPIContract (a preset can outlive its ruleset in realm)
                 if (preset.DeletePending || string.IsNullOrEmpty(preset.Ruleset?.ShortName))
                     continue;
 

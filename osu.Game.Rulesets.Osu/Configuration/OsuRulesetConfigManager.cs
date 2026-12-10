@@ -11,6 +11,8 @@ namespace osu.Game.Rulesets.Osu.Configuration
 {
     public class OsuRulesetConfigManager : RulesetConfigManager<OsuRulesetSetting>
     {
+        // held so that the bound copy (and its callback) is not garbage collected; bindings are only weakly referenced.
+        // ReSharper disable once PrivateFieldCanBeConvertedToLocalVariable
         private readonly IBindable<bool>? legacyHoldsAsSpinners;
 
         public OsuRulesetConfigManager(SettingsStore? settings, RulesetInfo ruleset, int? variant = null)

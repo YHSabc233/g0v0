@@ -177,7 +177,6 @@ namespace osu.Game.Overlays.Settings.Templates.Stable
 
         public static readonly Color4 WARNING_TEXT_COLOUR = new Color4(255, 198, 23, 255);
 
-
         public const float CHECKBOX_SCALE = 0.8f;
 
         public const float CIRCLE_SIZE = 16;

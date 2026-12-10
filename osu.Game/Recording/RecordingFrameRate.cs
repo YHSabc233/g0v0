@@ -9,8 +9,10 @@ namespace osu.Game.Recording
     {
         [Description(@"30 FPS")]
         Fps30 = 30,
+
         [Description(@"60 FPS")]
         Fps60 = 60,
+
         [Description(@"120 FPS")]
         Fps120 = 120,
     }

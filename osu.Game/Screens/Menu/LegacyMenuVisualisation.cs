@@ -97,7 +97,7 @@ namespace osu.Game.Screens.Menu
         {
             var track = beatSyncProvider.Clock;
 
-            if (track?.IsRunning == true)
+            if (track.IsRunning)
             {
                 ReadOnlySpan<float> bins = beatSyncProvider.CurrentAmplitudes.FrequencyAmplitudes.Span;
 

@@ -20,7 +20,7 @@ namespace osu.Game.Overlays.Settings.Templates.Stable
             this.note = note;
         }
 
-        protected override IBindable<SettingsNote.Data?>? NoteBindable => note.Current;
+        protected override IBindable<SettingsNote.Data?> NoteBindable => note.Current;
 
         // the base frame already lays the note out as an element's text; there is no control above it.
         protected override Drawable? CreateContent() => null;

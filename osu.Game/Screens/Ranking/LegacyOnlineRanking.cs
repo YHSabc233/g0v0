@@ -738,8 +738,7 @@ namespace osu.Game.Screens.Ranking
                 exportReplayWhenDownloaded = false;
                 replayExported = true;
                 saveReplayCheckbox?.SetTicked(true);
-                if (saveReplayCheckbox != null)
-                    saveReplayCheckbox.Enabled.Value = false;
+                saveReplayCheckbox?.Enabled.Value = false;
                 scoreManager.Export(score);
             }
 
@@ -748,8 +747,7 @@ namespace osu.Game.Screens.Ranking
                 exportVideoWhenDownloaded = false;
                 videoExported = true;
                 exportVideoCheckbox?.SetTicked(true);
-                if (exportVideoCheckbox != null)
-                    exportVideoCheckbox.Enabled.Value = false;
+                exportVideoCheckbox?.Enabled.Value = false;
                 replayVideoExporter?.Export(score);
             }
         }
@@ -768,8 +766,7 @@ namespace osu.Game.Screens.Ranking
             if (replayState.Value == DownloadState.LocallyAvailable)
             {
                 replayExported = true;
-                if (saveReplayCheckbox != null)
-                    saveReplayCheckbox.Enabled.Value = false;
+                saveReplayCheckbox?.Enabled.Value = false;
                 scoreManager.Export(score);
             }
             else if (score.HasOnlineReplay)
@@ -798,15 +795,13 @@ namespace osu.Game.Screens.Ranking
             if (score.BeatmapInfo != null && score.Mods.OfType<ModAutoplay>().Any())
             {
                 videoExported = true;
-                if (exportVideoCheckbox != null)
-                    exportVideoCheckbox.Enabled.Value = false;
+                exportVideoCheckbox?.Enabled.Value = false;
                 replayVideoExporter.ExportAutoplay(score.BeatmapInfo, score.Ruleset, score.Mods);
             }
             else if (replayState.Value == DownloadState.LocallyAvailable)
             {
                 videoExported = true;
-                if (exportVideoCheckbox != null)
-                    exportVideoCheckbox.Enabled.Value = false;
+                exportVideoCheckbox?.Enabled.Value = false;
                 replayVideoExporter.Export(score);
             }
             else if (score.HasOnlineReplay)
@@ -1079,8 +1074,7 @@ namespace osu.Game.Screens.Ranking
             public void SetTicked(bool value)
             {
                 ticked = value;
-                if (fill != null)
-                    fill.Alpha = ticked ? 1 : 0;
+                fill?.Alpha = ticked ? 1 : 0;
             }
 
             [BackgroundDependencyLoader]

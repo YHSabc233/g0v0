@@ -38,7 +38,9 @@ namespace osu.Game.Rulesets.Osu.UI
         internal bool ShouldYieldSliderHeadInput(DrawableSliderHead previous)
         {
             if (!previous.Judged || HitObjectContainer == null) return false;
+
             double time = previous.Clock.CurrentTime;
+
             foreach (var drawable in HitObjectContainer.AliveObjects)
             {
                 DrawableHitCircle? next = drawable switch
@@ -50,10 +52,12 @@ namespace osu.Game.Rulesets.Osu.UI
                 if (next == null) continue;
                 if (next.Judged || !next.IsPresent || !next.HitArea.IsHovered
                     || !IsOverlappingSuccessor(previous.DrawableSlider, next)) continue;
+
                 HitResult result = next.HitObject.HitWindows.ResultFor(time - next.HitObject.StartTime);
                 if (result != HitResult.None && CheckHittable(next, time, result) == ClickAction.Hit)
                     return true;
             }
+
             return false;
         }
 
@@ -75,8 +79,7 @@ namespace osu.Game.Rulesets.Osu.UI
             if (index > 0)
             {
                 var previousHitObject = (DrawableOsuHitObject)aliveObjects[index - 1];
-                bool previousStillBlocks = !(previousHitObject is DrawableSlider previousSlider
-                    && hitObject is DrawableHitCircle nextCircle && IsOverlappingSuccessor(previousSlider, nextCircle));
+                bool previousStillBlocks = !(previousHitObject is DrawableSlider previousSlider && hitObject is DrawableHitCircle nextCircle && IsOverlappingSuccessor(previousSlider, nextCircle));
                 if (previousHitObject.HitObject.StackHeight > 0 && !previousHitObject.AllJudged && previousStillBlocks)
                     return ClickAction.Ignore;
             }

@@ -70,20 +70,20 @@ namespace osu.Game.Rulesets.Osu.Tests
             var objB = new HitCircle { StartTime = 4000 };
 
             // AB order
-            var beatmapAB = new Beatmap<OsuHitObject>
+            var beatmapAb = new Beatmap<OsuHitObject>
             {
                 HitObjects = { objA, objB }
             };
-            var orderAB = computeDrawOrder(beatmapAB);
-            Assert.That(orderAB[objB], Is.GreaterThan(orderAB[objA]));
+            var orderAb = computeDrawOrder(beatmapAb);
+            Assert.That(orderAb[objB], Is.GreaterThan(orderAb[objA]));
 
             // BA order
-            var beatmapBA = new Beatmap<OsuHitObject>
+            var beatmapBa = new Beatmap<OsuHitObject>
             {
                 HitObjects = { objB, objA }
             };
-            var orderBA = computeDrawOrder(beatmapBA);
-            Assert.That(orderBA[objA], Is.GreaterThan(orderBA[objB]));
+            var orderBa = computeDrawOrder(beatmapBa);
+            Assert.That(orderBa[objA], Is.GreaterThan(orderBa[objB]));
         }
 
         [Test]
@@ -108,7 +108,6 @@ namespace osu.Game.Rulesets.Osu.Tests
             var order2 = computeDrawOrder(beatmap2);
             Assert.That(order2[circle], Is.GreaterThan(order2[slider]));
         }
-
 
         private Slider createSlider(double startTime, double duration)
         {
@@ -135,6 +134,7 @@ namespace osu.Game.Rulesets.Osu.Tests
             Array.Sort(indexed, (a, b) =>
             {
                 if (a.index == b.index) return 0;
+
                 if (a.index < b.index)
                 {
                     bool bOnTop = b.obj.StartTime <= a.obj.GetEndTime();

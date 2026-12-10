@@ -36,6 +36,7 @@ namespace osu.Game.Skinning.Select
 
         [Resolved(CanBeNull = true)]
         private ScreenFrontLayer? frontLayer { get; set; }
+
         private LegacyModeMenu modeMenu = null!;
         private LogoTrackingContainer logoTrackingContainer = null!;
         private IDisposable? logoTracking;
@@ -209,7 +210,7 @@ namespace osu.Game.Skinning.Select
                                     Anchor = Anchor.BottomLeft,
                                     Origin = Anchor.BottomLeft,
                                     AutoSizeAxes = Axes.Both,
-                                    Children = new LegacyFooterButton[]
+                                    Children = new[]
                                     {
                                         new LegacyRulesetFooterButton { TextureSource = buttonSource, SuppressBaseGlyph = skinFooterDecoration, Action = () => modeMenu.ToggleVisibility() },
                                         new LegacyFooterButton("mods")
@@ -301,8 +302,11 @@ namespace osu.Game.Skinning.Select
 
             if (!active)
             {
+                // may be called before load.
+                // ReSharper disable ConditionalAccessQualifierIsNonNullableAccordingToAPIContract
                 modeMenu?.Hide();
                 optionsMenu?.Close();
+                // ReSharper restore ConditionalAccessQualifierIsNonNullableAccordingToAPIContract
             }
 
             updateFrontLayer();

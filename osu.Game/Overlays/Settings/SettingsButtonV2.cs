@@ -26,11 +26,10 @@ namespace osu.Game.Overlays.Settings
 
         internal IBindable<LocalisableString> TextBindable => textBindable;
 
-        internal Color4? CustomBackgroundColour => customBackgroundColour;
+        internal Color4? CustomBackgroundColour { get; private set; }
 
         internal bool IsDangerousButton => IsDangerous;
 
-        private Color4? customBackgroundColour;
         private Drawable? templateDrawable;
 
         public SettingsButtonV2()
@@ -54,7 +53,7 @@ namespace osu.Game.Overlays.Settings
             get => base.BackgroundColour;
             set
             {
-                customBackgroundColour = value;
+                CustomBackgroundColour = value;
                 base.BackgroundColour = value;
             }
         }
@@ -96,10 +95,10 @@ namespace osu.Game.Overlays.Settings
         protected override bool FadeColourOnDisabled => templateDrawable == null;
 
         public override bool ReceivePositionalInputAt(Vector2 screenSpacePos)
-            => templateDrawable != null ? templateDrawable.ReceivePositionalInputAt(screenSpacePos) : base.ReceivePositionalInputAt(screenSpacePos);
+            => templateDrawable?.ReceivePositionalInputAt(screenSpacePos) ?? base.ReceivePositionalInputAt(screenSpacePos);
 
         protected override bool OnHover(HoverEvent e)
-            => templateDrawable != null ? false : base.OnHover(e);
+            => templateDrawable == null && base.OnHover(e);
 
         protected override void OnHoverLost(HoverLostEvent e)
         {
@@ -119,7 +118,7 @@ namespace osu.Game.Overlays.Settings
         }
 
         protected override bool OnMouseDown(MouseDownEvent e)
-            => templateDrawable != null ? false : base.OnMouseDown(e);
+            => templateDrawable == null && base.OnMouseDown(e);
 
         protected override void OnMouseUp(MouseUpEvent e)
         {

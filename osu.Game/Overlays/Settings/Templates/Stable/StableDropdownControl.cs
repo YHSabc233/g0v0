@@ -91,7 +91,7 @@ namespace osu.Game.Overlays.Settings.Templates.Stable
             Menu.Y = upwards ? -Menu.DrawHeight : HeaderHeight;
         }
 
-        protected override LocalisableString GenerateItemText(T item) => ItemLabel != null ? ItemLabel(item) : base.GenerateItemText(item);
+        protected override LocalisableString GenerateItemText(T item) => ItemLabel?.Invoke(item) ?? base.GenerateItemText(item);
 
         protected override DropdownHeader CreateHeader() => new OptionsDropdownHeader();
 

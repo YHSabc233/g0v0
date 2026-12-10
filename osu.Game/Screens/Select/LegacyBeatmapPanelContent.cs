@@ -28,21 +28,21 @@ namespace osu.Game.Screens.Select
         private const float thumbnail_y = 0.25f * 1.6f;
         public static readonly Vector2 THUMBNAIL_SIZE = new Vector2(114, 85.5f);
 
-        public Sprite Background { get; private set; } = null!;
-        public LegacyPanelThumbnail Thumbnail { get; private set; } = null!;
+        public Sprite Background { get; private set; }
+        public LegacyPanelThumbnail Thumbnail { get; private set; }
 
         /// <summary>
         /// Where a thumbnail from elsewhere (an online cover) goes, over the local one.
         /// </summary>
-        public Container ThumbnailOverlay { get; private set; } = null!;
+        public Container ThumbnailOverlay { get; private set; }
 
-        public Container Metadata { get; private set; } = null!;
-        public OsuSpriteText Title { get; private set; } = null!;
-        public OsuSpriteText Artist { get; private set; } = null!;
-        public Container Details { get; private set; } = null!;
-        public Sprite Rank { get; private set; } = null!;
-        public Container Difficulty { get; private set; } = null!;
-        public OsuSpriteText DifficultyText { get; private set; } = null!;
+        public Container Metadata { get; private set; }
+        public OsuSpriteText Title { get; private set; }
+        public OsuSpriteText Artist { get; private set; }
+        public Container Details { get; private set; }
+        public Sprite Rank { get; private set; }
+        public Container Difficulty { get; private set; }
+        public OsuSpriteText DifficultyText { get; private set; }
 
         /// <summary>
         /// The skin's <c>SongSelectActiveText</c>, for the selected item.
@@ -293,6 +293,8 @@ namespace osu.Game.Screens.Select
 
         protected override void Dispose(bool isDisposing)
         {
+            // null if the panel is disposed without ever being loaded.
+            // ReSharper disable once ConditionIsAlwaysTrueOrFalseAccordingToNullableAPIContract
             if (skinSource != null)
                 skinSource.SourceChanged -= onSkinChanged;
 

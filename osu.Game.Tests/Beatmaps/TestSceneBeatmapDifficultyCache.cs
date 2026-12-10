@@ -78,10 +78,12 @@ namespace osu.Game.Tests.Beatmaps
             AddStep("import padded beatmap", () =>
             {
                 using var content = new MemoryStream();
+
                 using (var writer = new StreamWriter(content, leaveOpen: true))
                 {
                     writer.Write("osu file format v14\n[General]\nMode:0\n[Metadata]\nTitle:Size limit test\nArtist:Test\nCreator:Test\nVersion:Test\n[Difficulty]\nCircleSize:4\nOverallDifficulty:5\nApproachRate:5\nSliderMultiplier:1.4\nSliderTickRate:1\n[TimingPoints]\n0,500,4,2,0,100,1,0\n[HitObjects]\n64,64,1000,1,0,0:0:0:0:\n448,320,1500,1,0,0:0:0:0:\n");
                 }
+
                 content.WriteByte((byte)'\n');
                 content.WriteByte((byte)'/');
                 content.WriteByte((byte)'/');
@@ -98,7 +100,7 @@ namespace osu.Game.Tests.Beatmaps
             });
             AddStep("calculate difficulty", () => result = actualDifficultyCache.GetDifficultyAsync(beatmap, mods: new Mod[] { new OsuModDoubleTime() }).GetResultSafely());
             AddAssert("difficulty available", () => result.HasValue);
-            AddAssert("only oversized files return zero", () => result.Value.Stars,
+            AddAssert("only oversized files return zero", () => result.GetValueOrDefault().Stars,
                 () => fileSize > 5 * 1024 * 1024 ? Is.Zero : Is.GreaterThan(0));
         }
 

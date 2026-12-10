@@ -682,7 +682,7 @@ namespace osu.Game.Overlays.Toolbar
                                  && skinManager?.GetResultsPresentation() == ResultsPresentation.Legacy;
             bool legacyLoader = screen is PlayerLoader && legacyGameplayScreensEnabled.Value;
             bool legacyMenu = screen is MainMenu && legacyMainMenuEnabled.Value;
-            suppressedByScreen = screen is SongSelect && legacySongSelectEnabled.Value || legacyLoader || legacyResults || legacyMenu;
+            suppressedByScreen = (screen is SongSelect && legacySongSelectEnabled.Value) || legacyLoader || legacyResults || legacyMenu;
 
             if (screen is not IOsuScreen osuScreen)
                 return;
@@ -694,7 +694,7 @@ namespace osu.Game.Overlays.Toolbar
 
             if (legacyLoader || legacyResults || legacyMenu)
             {
-                this.FinishTransforms(true);
+                FinishTransforms(true);
                 Alpha = 0;
             }
         }

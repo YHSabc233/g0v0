@@ -676,6 +676,7 @@ namespace osu.Game.Screens.Select
             legacyModSelectOverlayRegistration = overlayManager?.RegisterBlockingOverlay(legacyModSelectOverlay);
             legacyBeatmapOptionsRegistration = overlayManager?.RegisterBlockingOverlay(legacyBeatmapOptions);
             legacyCollectionDialogRegistration = overlayManager?.RegisterBlockingOverlay(legacyCollectionDialog);
+
             if (overlayManager == null)
             {
                 if (modSelectOverlay.Parent == null)
@@ -1122,6 +1123,7 @@ namespace osu.Game.Screens.Select
                 else
                     legacyChromeDirty = false;
             }
+
             modSelectOverlay.Beatmap.BindTo(Beatmap);
             modSelectOverlay.Ruleset.BindTo(Ruleset);
             // required due to https://github.com/ppy/osu-framework/issues/3218

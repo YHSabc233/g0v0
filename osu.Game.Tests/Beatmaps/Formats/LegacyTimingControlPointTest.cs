@@ -188,14 +188,14 @@ namespace osu.Game.Tests.Beatmaps.Formats
         {
             const double raw = 120000;
             const double inherited = -33.333333333;
-            double effectiveBeatLength = raw * ((float)-inherited / 100.0);
-            double repeatTime = 1000 + 2 * effectiveBeatLength;
-            double changeTime = repeatTime + LegacyBeatmapDecoder.CONTROL_POINT_LENIENCY + (afterRepeatLeniency ? 0.000001 : 0);
+            const double effective_beat_length = raw * ((float)-inherited / 100.0);
+            const double repeat_time = 1000 + 2 * effective_beat_length;
+            double changeTime = repeat_time + LegacyBeatmapDecoder.CONTROL_POINT_LENIENCY + (afterRepeatLeniency ? 0.000001 : 0);
             string timing = FormattableString.Invariant($"500,{inherited},4,1,0,100,0,0\n{changeTime},500,4,3,0,70,1,0\n{changeTime},-100,4,2,0,20,0,0");
             var slider = standardSlider(decodeText(source(raw, timing).Replace(",1,200", ",2,200", StringComparison.Ordinal), version));
-            Assert.That(slider.NestedHitObjects.OfType<SliderRepeat>().Single().StartTime, Is.EqualTo(repeatTime));
-            Assert.That(slider.EndTime, Is.EqualTo(1000 + 4 * effectiveBeatLength));
-            Assert.That(slider.TickDistance, Is.EqualTo(version < 8 ? 100 : 100 * raw / effectiveBeatLength).Within(0.00001));
+            Assert.That(slider.NestedHitObjects.OfType<SliderRepeat>().Single().StartTime, Is.EqualTo(repeat_time));
+            Assert.That(slider.EndTime, Is.EqualTo(1000 + 4 * effective_beat_length));
+            Assert.That(slider.TickDistance, Is.EqualTo(version < 8 ? 100 : 100 * raw / effective_beat_length).Within(0.00001));
             assertSample(slider.HeadCircle.Samples.Single(), "normal", 100);
             assertSample(slider.NestedHitObjects.OfType<SliderRepeat>().Single().Samples.Single(), afterRepeatLeniency ? "normal" : "soft", afterRepeatLeniency ? 100 : 20);
             assertSample(slider.TailSamples.Single(), "soft", 20);
@@ -213,7 +213,7 @@ namespace osu.Game.Tests.Beatmaps.Formats
             var path = ((IHasPath)beatmap.HitObjects.Single()).Path;
             var sourcePath = ((IHasPath)decodeText(content.Replace("Mode:0", "Mode:2", StringComparison.Ordinal)).HitObjects.Single()).Path;
             Assert.That(path.OptimiseCatmull, Is.False);
-            Assert.That(path.ExpectedDistance.Value, Is.EqualTo(length == 0 ? null : (double?)length));
+            Assert.That(path.ExpectedDistance.Value, Is.EqualTo(length == 0 ? null : length));
             Assert.That(path.Distance, Is.EqualTo(sourcePath.Distance));
             Assert.That(path.ControlPoints.Select(p => (p.Position, p.Type)), Is.EqualTo(sourcePath.ControlPoints.Select(p => (p.Position, p.Type))));
             var slider = standardSlider(beatmap);
@@ -406,7 +406,7 @@ namespace osu.Game.Tests.Beatmaps.Formats
         [TestCase(double.NegativeInfinity)]
         public void TestRawPropertyRejectsNonFiniteValues(double value)
         {
-            Assert.Throws<ArgumentOutOfRangeException>(() => new TimingControlPoint { LegacyBeatLength = value });
+            Assert.Throws<ArgumentOutOfRangeException>(() => _ = new TimingControlPoint { LegacyBeatLength = value });
         }
 
         [Test]

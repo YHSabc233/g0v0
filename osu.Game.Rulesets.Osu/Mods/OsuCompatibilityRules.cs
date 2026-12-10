@@ -17,14 +17,14 @@ namespace osu.Game.Rulesets.Osu.Mods
     /// </summary>
     internal static class OsuCompatibilityRules
     {
-        public static bool IsStableProfile(IEnumerable<Mod> mods) => mods.OfType<OsuModClassic>().Any()
-                                                                    && mods.Any(mod => mod is OsuModScoreV1 or OsuModScoreV2);
+        public static bool IsStableProfile(IEnumerable<Mod> mods) => mods.OfType<OsuModClassic>().Any() && mods.Any(mod => mod is OsuModScoreV1 or OsuModScoreV2);
 
         public static void ApplyClassic(OsuHitObject hitObject, bool checkpoints, bool headAccuracy)
         {
             hitObject.ClassicCompatibilityRequested = true;
             if (hitObject is Spinner spinner)
                 spinner.ClassicSpinnerBehaviour = true;
+
             if (hitObject is Slider slider)
             {
                 slider.ClassicSliderBehaviour = true;
@@ -42,6 +42,7 @@ namespace osu.Game.Rulesets.Osu.Mods
             foreach (var hitObject in hitObjects)
             {
                 bool stable = hitObject.ClassicCompatibilityRequested;
+
                 switch (hitObject)
                 {
                     case Slider slider:

@@ -61,6 +61,7 @@ namespace osu.Game.Screens.Play
         {
             set => standardModDisplayContainer.Alpha = value ? 0 : 1;
         }
+
         public readonly HoldForMenuButton HoldToQuit;
 
         [Cached]

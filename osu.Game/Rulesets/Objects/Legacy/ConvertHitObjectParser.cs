@@ -299,6 +299,7 @@ namespace osu.Game.Rulesets.Objects.Legacy
             ReadOnlySpan<char> pointData = pointString.AsSpan();
             int pointCapacity = pointData.Count('|') + 1;
             int segmentCapacity = 0;
+
             foreach (var range in pointData.Split('|'))
             {
                 if (char.IsLetter(pointData[range][0]))
@@ -315,6 +316,7 @@ namespace osu.Game.Rulesets.Objects.Legacy
                 foreach (var range in pointData.Split('|'))
                 {
                     ReadOnlySpan<char> s = pointData[range];
+
                     if (char.IsLetter(s[0]))
                     {
                         // The start of a new segment(indicated by having an alpha character at position 0).
@@ -385,6 +387,7 @@ namespace osu.Game.Rulesets.Objects.Legacy
                 // path, retaining the validated fallback for fractions, exponents and invalid input.
                 if (int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int integer) && integer != int.MinValue)
                     return integer;
+
                 return (int)Parsing.ParseDouble(value);
             }
         }

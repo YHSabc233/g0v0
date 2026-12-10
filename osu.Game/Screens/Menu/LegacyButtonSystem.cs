@@ -75,7 +75,6 @@ namespace osu.Game.Screens.Menu
         /// </summary>
         private const string project_url = @"https://github.com/GooGuTeam/g0v0";
 
-        private Container contentContainer = null!;
         private LegacyCookie cookie = null!;
         private LegacyMenuVisualisation visualisation = null!;
         private SkinnableSound cookieHitSound = null!;
@@ -115,7 +114,7 @@ namespace osu.Game.Screens.Menu
             {
                 TargetDrawSize = new Vector2(640, 480),
                 RelativeSizeAxes = Axes.Both,
-                Child = contentContainer = new Container
+                Child = new Container
                 {
                     Anchor = Anchor.Centre,
                     Origin = Anchor.Centre,
@@ -381,8 +380,7 @@ namespace osu.Game.Screens.Menu
 
         private void recordActivity()
         {
-            if (Clock != null)
-                lastActivityTime = Time.Current;
+            lastActivityTime = Time.Current;
         }
 
         protected override void Update()
@@ -645,9 +643,6 @@ namespace osu.Game.Screens.Menu
             [Resolved]
             private SkinManager skins { get; set; } = null!;
 
-            [Resolved]
-            private TextureStore textures { get; set; } = null!;
-
             private Sprite baseCookie = null!;
             private Sprite glowCookie = null!;
             private Container lazerCookie = null!;
@@ -754,7 +749,7 @@ namespace osu.Game.Screens.Menu
                     hoverBonus = Math.Max(hoverBonus - 0.012f * frameRatio, 0);
 
                 var track = BeatSyncSource.Clock;
-                bool playing = track?.IsRunning == true;
+                bool playing = track.IsRunning;
                 bool kiai = playing && EffectPoint.KiaiMode;
 
                 var amplitudes = BeatSyncSource.CurrentAmplitudes;
@@ -774,7 +769,7 @@ namespace osu.Game.Screens.Menu
                 if (!playing)
                     beatProgress = (float)(Time.Current % 1000 / 1000);
                 else if (TimingPoint.BeatLength > 0)
-                    beatProgress = (float)(((track!.CurrentTime - TimingPoint.Time) % TimingPoint.BeatLength + TimingPoint.BeatLength) % TimingPoint.BeatLength / TimingPoint.BeatLength);
+                    beatProgress = (float)(((track.CurrentTime - TimingPoint.Time) % TimingPoint.BeatLength + TimingPoint.BeatLength) % TimingPoint.BeatLength / TimingPoint.BeatLength);
 
                 float velocityKick = 1 - (audioVelocity - audioVelocityAverage) / 0.5f;
                 float progressDecay = MathF.Pow(0.5f, frameRatio);

@@ -276,10 +276,10 @@ namespace osu.Game.Rulesets.Objects
         /// </summary>
         public static double GetLegacyEndTime(this HitObject hitObject)
         {
-            if (hitObject is IHasLegacyHoldEndTime { LegacyEndTime: double holdEnd } && !double.IsNaN(holdEnd))
+            if (hitObject is IHasLegacyHoldEndTime { LegacyEndTime: var holdEnd } && !double.IsNaN(holdEnd))
                 return holdEnd;
 
-            if (hitObject is IHasLegacySpinnerEndTime { LegacyEndTime: double spinnerEnd } && !double.IsNaN(spinnerEnd))
+            if (hitObject is IHasLegacySpinnerEndTime { LegacyEndTime: var spinnerEnd } && !double.IsNaN(spinnerEnd))
                 return spinnerEnd;
 
             if (hitObject is IHasPathWithRepeats slider && slider.Path.LegacyPath is { RawExpectedDistance: double rawLength } && rawLength > slider.Path.Distance && slider.Path.Distance > 0)

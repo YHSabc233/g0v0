@@ -173,9 +173,7 @@ namespace osu.Game.Screens.Select
 
         private void refresh()
         {
-            var collections = realm.Run(r => r.All<BeatmapCollection>().OrderBy(c => c.Name).AsEnumerable()
-                                                .Select(c => (c.ID, c.Name, Hashes: c.BeatmapMD5Hashes.ToHashSet()))
-                                                .ToList());
+            var collections = realm.Run(r => r.All<BeatmapCollection>().OrderBy(c => c.Name).AsEnumerable().Select(c => (c.ID, c.Name, Hashes: c.BeatmapMD5Hashes.ToHashSet())).ToList());
 
             var currentIds = collections.Select(c => c.ID).ToHashSet();
 
@@ -416,10 +414,9 @@ namespace osu.Game.Screens.Select
             private static readonly Color4 colour_not_present = new Color4(150, 150, 150, 255);
             private static readonly Color4 colour_text = new Color4(200, 200, 200, 255);
 
-            public Guid CollectionId => id;
+            public Guid CollectionId { get; }
 
             private readonly LegacyCollectionDialog dialog;
-            private readonly Guid id;
             private string name;
             private int count;
             private bool containsCurrent;
@@ -436,7 +433,7 @@ namespace osu.Game.Screens.Select
             public CollectionRow(LegacyCollectionDialog dialog, Guid id, string name, int count, bool containsCurrent, bool selected, bool renaming)
             {
                 this.dialog = dialog;
-                this.id = id;
+                CollectionId = id;
                 this.name = name;
                 this.count = count;
                 this.containsCurrent = containsCurrent;
@@ -472,19 +469,19 @@ namespace osu.Game.Screens.Select
                                     return;
                                 }
 
-                                dialog.toggleRename(id);
+                                dialog.toggleRename(CollectionId);
                             })
                             {
                                 Margin = new MarginPadding { Right = 10 },
-                                MouseDownCallback = () => wasRenamingOnMouseDown = dialog.renamingCollection == id,
+                                MouseDownCallback = () => wasRenamingOnMouseDown = dialog.renamingCollection == CollectionId,
                             },
-                            addSetButton = new RowButton(@"+Set", 30, Color4.Green, Color4.YellowGreen, containsCurrent ? colour_not_present : colour_present, () => dialog.change(id, false, true))
+                            addSetButton = new RowButton(@"+Set", 30, Color4.Green, Color4.YellowGreen, containsCurrent ? colour_not_present : colour_present, () => dialog.change(CollectionId, false, true))
                                 { Margin = new MarginPadding { Right = 5 } },
-                            addButton = new RowButton(@"+", 20, Color4.Green, Color4.YellowGreen, containsCurrent ? colour_not_present : colour_present, () => dialog.change(id, false, false))
+                            addButton = new RowButton(@"+", 20, Color4.Green, Color4.YellowGreen, containsCurrent ? colour_not_present : colour_present, () => dialog.change(CollectionId, false, false))
                                 { Margin = new MarginPadding { Right = 5 }, TooltipText = CollectionsStrings.AddSelectedBeatmap },
-                            removeSetButton = new RowButton(@"-Set", 30, Color4.OrangeRed, Color4.DarkOrange, containsCurrent ? colour_present : colour_not_present, () => dialog.change(id, true, true))
+                            removeSetButton = new RowButton(@"-Set", 30, Color4.OrangeRed, Color4.DarkOrange, containsCurrent ? colour_present : colour_not_present, () => dialog.change(CollectionId, true, true))
                                 { Margin = new MarginPadding { Right = 5 } },
-                            removeButton = new RowButton(@"-", 20, Color4.OrangeRed, Color4.DarkOrange, containsCurrent ? colour_present : colour_not_present, () => dialog.change(id, true, false))
+                            removeButton = new RowButton(@"-", 20, Color4.OrangeRed, Color4.DarkOrange, containsCurrent ? colour_present : colour_not_present, () => dialog.change(CollectionId, true, false))
                                 { TooltipText = CollectionsStrings.RemoveSelectedBeatmap },
                         },
                     },
@@ -529,7 +526,7 @@ namespace osu.Game.Screens.Select
                         CommitOnFocusLost = true,
                         OnCancel = dialog.cancelRename,
                     };
-                    box.OnCommit += (b, _) => dialog.rename(id, b.Text);
+                    box.OnCommit += (b, _) => dialog.rename(CollectionId, b.Text);
                     titleContainer.Child = box;
 
                     Schedule(() => GetContainingFocusManager()?.ChangeFocus(box));
@@ -576,7 +573,7 @@ namespace osu.Game.Screens.Select
             protected override bool OnClick(ClickEvent e)
             {
                 if (!renaming)
-                    dialog.select(id);
+                    dialog.select(CollectionId);
                 return true;
             }
         }

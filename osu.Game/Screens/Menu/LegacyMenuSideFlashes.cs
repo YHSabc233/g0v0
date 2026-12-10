@@ -80,7 +80,7 @@ namespace osu.Game.Screens.Menu
         {
             base.Update();
 
-            bool paused = BeatSyncSource.Clock?.IsRunning != true;
+            bool paused = !BeatSyncSource.Clock.IsRunning;
 
             if (paused && !wasPaused)
             {

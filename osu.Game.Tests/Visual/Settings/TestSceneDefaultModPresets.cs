@@ -35,7 +35,6 @@ namespace osu.Game.Tests.Visual.Settings
         [Test]
         public void TestAutoApplyOnStartupAndRulesetSwitch()
         {
-            Guid osuPresetId = Guid.Empty;
             RulesetInfo osuRuleset = null!;
             RulesetInfo taikoRuleset = null!;
 
@@ -45,7 +44,7 @@ namespace osu.Game.Tests.Visual.Settings
                 osuRuleset = rulesetStore.GetRuleset(0)!;
                 taikoRuleset = rulesetStore.GetRuleset(1)!;
 
-                osuPresetId = Guid.NewGuid();
+                var osuPresetId = Guid.NewGuid();
 
                 Game.Realm.Write(r =>
                 {

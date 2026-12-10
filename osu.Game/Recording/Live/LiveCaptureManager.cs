@@ -181,6 +181,7 @@ namespace osu.Game.Recording.Live
         {
             startupCancelled = true;
 
+            // ReSharper disable once MethodHasAsyncOverload
             try { startup?.Cancel(); }
             catch (ObjectDisposedException) { }
 

@@ -37,6 +37,7 @@ namespace osu.Game.Recording.Live
         public static async Task<ILiveCapture> StreamAsync(GameHost host, AudioManager audio, string destination, VideoRecordingOptions options, CancellationToken cancellationToken)
         {
             DesktopVideoRecording? recording = null;
+            // ReSharper disable once AccessToModifiedClosure (key frames can only be requested once recording has started)
             var publisher = new RtmpVideoPublisher(destination, () => recording?.RequestKeyFrame());
 
             try

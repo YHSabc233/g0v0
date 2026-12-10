@@ -24,11 +24,13 @@ namespace osu.Game.Recording.Export
         {
             if (Interlocked.Exchange(ref started, 1) != 0)
                 throw new InvalidOperationException(@"An export job can only be run once.");
+
             var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             new Thread(() =>
             {
                 IReplayExportSession? session = null;
                 Exception? failure = null;
+
                 try
                 {
                     cancellationToken.ThrowIfCancellationRequested();
@@ -55,6 +57,7 @@ namespace osu.Game.Recording.Export
                     try { session?.DisposeAsync().AsTask().GetAwaiter().GetResult(); }
                     catch (Exception ex) { failure ??= ex; }
                 }
+
                 if (failure == null)
                 {
                     try { progress?.Report(1); }
@@ -68,7 +71,10 @@ namespace osu.Game.Recording.Export
                 else
                     completion.TrySetResult();
             })
-            { IsBackground = true, Name = @"Replay video export" }.Start();
+            {
+                IsBackground = true,
+                Name = @"Replay video export",
+            }.Start();
             return completion.Task;
         }
     }

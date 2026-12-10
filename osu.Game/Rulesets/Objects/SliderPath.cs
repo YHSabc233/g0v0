@@ -228,6 +228,7 @@ namespace osu.Game.Rulesets.Objects
         {
             int start = 0;
             int end = calculatedPath.Count;
+
             while (start < end)
             {
                 int mid = start + (end - start) / 2;
@@ -236,6 +237,7 @@ namespace osu.Game.Rulesets.Objects
                 else
                     end = mid;
             }
+
             return start;
         }
 
@@ -541,6 +543,7 @@ namespace osu.Game.Rulesets.Objects
             // SliderOsu.UpdateCalculations trims from the end before registering its sprites.
             // Catmull draw optimisation must not influence this earlier geometry decision.
             IReadOnlyList<Vector2> vertices = calculatedPath;
+
             if (OptimiseCatmull && ControlPoints.Any(p => p.Type?.Type == SplineType.Catmull))
             {
                 var unoptimised = new SliderPath(ControlPoints.Select(p => new PathControlPoint(p.Position, p.Type)).ToArray());
@@ -560,6 +563,7 @@ namespace osu.Game.Rulesets.Objects
 
             double expected = ExpectedDistance.Value is double value && value != 0 ? value : length;
             double excess = length - expected;
+
             for (int i = vertices.Count - 1; i > 0; i--)
             {
                 float segmentLength = Vector2.Distance(vertices[i - 1], vertices[i]);

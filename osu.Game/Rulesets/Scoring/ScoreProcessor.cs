@@ -163,30 +163,22 @@ namespace osu.Game.Rulesets.Scoring
         /// <summary>
         /// The maximum combo score in the beatmap.
         /// </summary>
-        private double maximumComboPortion;
-
-        public double MaximumComboPortion => maximumComboPortion;
+        public double MaximumComboPortion { get; private set; }
 
         /// <summary>
         /// The combo score at the current point in time.
         /// </summary>
-        private double currentComboPortion;
-
-        public double CurrentComboPortion => currentComboPortion;
+        public double CurrentComboPortion { get; private set; }
 
         /// <summary>
         /// The bonus score at the current point in time.
         /// </summary>
-        private double currentBonusPortion;
-
-        public double CurrentBonusPortion => currentBonusPortion;
+        public double CurrentBonusPortion { get; private set; }
 
         /// <summary>
         /// The total score multiplier.
         /// </summary>
-        private double scoreMultiplier = 1;
-
-        public double ScoreMultiplier => scoreMultiplier;
+        public double ScoreMultiplier { get; private set; } = 1;
 
         public Dictionary<HitResult, int> MaximumStatistics
         {
@@ -222,6 +214,7 @@ namespace osu.Game.Rulesets.Scoring
                     return;
 
                 scoreV2Active = value;
+
                 if (beatmapApplied && Beatmap.Value != null && JudgedHits == 0)
                     ApplyBeatmap(Beatmap.Value);
                 else
@@ -244,6 +237,7 @@ namespace osu.Game.Rulesets.Scoring
                     return;
 
                 scoreV1Active = value;
+
                 if (beatmapApplied && Beatmap.Value != null && JudgedHits == 0)
                     ApplyBeatmap(Beatmap.Value);
                 else
@@ -282,7 +276,7 @@ namespace osu.Game.Rulesets.Scoring
         {
             // NOTE: The ordering of operations here is significant.
             // `Beatmap.Value` must be set before `base.ApplyBeatmap()` because changes to `Beatmap.Value`
-            // trigger recalculation of `scoreMultiplier`,
+            // trigger recalculation of `ScoreMultiplier`,
             // and `base.ApplyBeatmap()` calls `SimulateAutoplay()` then `Reset(storeResults: true)`.
             // failing to calculate the correct score multiplier *before* autoplay simulation would result in
             // storing the incorrect value of `MaximumTotalScore`.
@@ -322,9 +316,9 @@ namespace osu.Game.Rulesets.Scoring
                 currentBaseScore += GetBaseScoreForResult(result.Type);
 
             if (result.Type.IsBonus())
-                currentBonusPortion += GetBonusScoreChange(result);
+                CurrentBonusPortion += GetBonusScoreChange(result);
             else if (result.Type.IsScorable())
-                currentComboPortion += GetComboScoreChange(result);
+                CurrentComboPortion += GetComboScoreChange(result);
 
             ApplyScoreChange(result);
 
@@ -377,9 +371,9 @@ namespace osu.Game.Rulesets.Scoring
                 currentBaseScore -= GetBaseScoreForResult(result.Type);
 
             if (result.Type.IsBonus())
-                currentBonusPortion -= GetBonusScoreChange(result);
+                CurrentBonusPortion -= GetBonusScoreChange(result);
             else if (result.Type.IsScorable())
-                currentComboPortion -= GetComboScoreChange(result);
+                CurrentComboPortion -= GetComboScoreChange(result);
 
             RemoveScoreChange(result);
 
@@ -466,11 +460,11 @@ namespace osu.Game.Rulesets.Scoring
             MinimumAccuracy.Value = maximumBaseScore > 0 ? currentBaseScore / maximumBaseScore : 0;
             MaximumAccuracy.Value = maximumBaseScore > 0 ? (currentBaseScore + (maximumBaseScore - currentMaximumBaseScore)) / maximumBaseScore : 1;
 
-            double comboProgress = maximumComboPortion > 0 ? currentComboPortion / maximumComboPortion : 1;
+            double comboProgress = MaximumComboPortion > 0 ? CurrentComboPortion / MaximumComboPortion : 1;
             double accuracyProgress = maximumAccuracyJudgementCount > 0 ? (double)currentAccuracyJudgementCount / maximumAccuracyJudgementCount : 1;
 
-            TotalScoreWithoutMods.Value = (long)Math.Round(ComputeTotalScore(comboProgress, accuracyProgress, currentBonusPortion));
-            TotalScore.Value = (long)Math.Round(TotalScoreWithoutMods.Value * scoreMultiplier);
+            TotalScoreWithoutMods.Value = (long)Math.Round(ComputeTotalScore(comboProgress, accuracyProgress, CurrentBonusPortion));
+            TotalScore.Value = (long)Math.Round(TotalScoreWithoutMods.Value * ScoreMultiplier);
         }
 
         private void updateRank()
@@ -493,6 +487,7 @@ namespace osu.Game.Rulesets.Scoring
                 return;
 
             var mods = Mods.Value;
+
             if (ScoreV2Active && !mods.Any(m => m is ModScoreV2))
             {
                 var sv2Mod = Ruleset.CreateMod<ModScoreV2>();
@@ -507,7 +502,7 @@ namespace osu.Game.Rulesets.Scoring
             }
 
             var calculator = Ruleset.CreateScoreMultiplierCalculator(new ScoreMultiplierContext(Beatmap.Value.BeatmapInfo.Difficulty));
-            scoreMultiplier = calculator.CalculateFor(mods);
+            ScoreMultiplier = calculator.CalculateFor(mods);
         }
 
         protected virtual double ComputeTotalScore(double comboProgress, double accuracyProgress, double bonusPortion)
@@ -535,7 +530,7 @@ namespace osu.Game.Rulesets.Scoring
             {
                 maximumBaseScore = currentBaseScore;
 
-                maximumComboPortion = currentComboPortion;
+                MaximumComboPortion = CurrentComboPortion;
                 maximumAccuracyJudgementCount = currentAccuracyJudgementCount;
 
                 MaximumResultCounts.Clear();
@@ -550,8 +545,8 @@ namespace osu.Game.Rulesets.Scoring
             currentBaseScore = 0;
             currentMaximumBaseScore = 0;
             currentAccuracyJudgementCount = 0;
-            currentComboPortion = 0;
-            currentBonusPortion = 0;
+            CurrentComboPortion = 0;
+            CurrentBonusPortion = 0;
 
             TotalScore.Value = 0;
             Accuracy.Value = 1;
@@ -627,8 +622,8 @@ namespace osu.Game.Rulesets.Scoring
             MaximumBaseScore = currentMaximumBaseScore,
             BaseScore = currentBaseScore,
             AccuracyJudgementCount = currentAccuracyJudgementCount,
-            ComboPortion = currentComboPortion,
-            BonusPortion = currentBonusPortion
+            ComboPortion = CurrentComboPortion,
+            BonusPortion = CurrentBonusPortion
         };
 
         public void SetScoreProcessorStatistics(ScoreProcessorStatistics statistics)
@@ -636,8 +631,8 @@ namespace osu.Game.Rulesets.Scoring
             currentMaximumBaseScore = statistics.MaximumBaseScore;
             currentBaseScore = statistics.BaseScore;
             currentAccuracyJudgementCount = statistics.AccuracyJudgementCount;
-            currentComboPortion = statistics.ComboPortion;
-            currentBonusPortion = statistics.BonusPortion;
+            CurrentComboPortion = statistics.ComboPortion;
+            CurrentBonusPortion = statistics.BonusPortion;
         }
 
         #region Static helper methods

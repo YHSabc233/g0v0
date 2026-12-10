@@ -54,17 +54,15 @@ namespace osu.Game.Screens.Select
             }
         }
 
-        protected override string? PopInSampleName => @"UI/overlay-pop-in";
-        protected override string? PopOutSampleName => @"UI/overlay-pop-out";
+        protected override string PopInSampleName => @"UI/overlay-pop-in";
+        protected override string PopOutSampleName => @"UI/overlay-pop-out";
 
         private Container canvas = null!;
         private OsuSpriteText multiplierText = null!;
         private Container buttonsContainer = null!;
         private LegacyDialogButton resetButton = null!;
         private LegacyDialogButton closeButton = null!;
-        private LegacyDialogButton moreModsButton = null!;
-
-        internal LegacyDialogButton MoreModsButton => moreModsButton;
+        internal LegacyDialogButton MoreModsButton { get; private set; } = null!;
 
         private readonly List<LegacyModButton> buttons = new List<LegacyModButton>();
         private ModSettingChangeTracker? modSettingChangeTracker;
@@ -94,7 +92,7 @@ namespace osu.Game.Screens.Select
                 new ClickableContainer
                 {
                     RelativeSizeAxes = Axes.Both,
-                    Action = () => Hide(),
+                    Action = Hide,
                     Child = new Box
                     {
                         RelativeSizeAxes = Axes.Both,
@@ -168,13 +166,13 @@ namespace osu.Game.Screens.Select
                                 Origin = Anchor.TopCentre,
                                 Y = 314,
                             },
-                            closeButton = new LegacyDialogButton(UserInterfaceStrings.CloseDialog, Color4.Gray, () => Hide())
+                            closeButton = new LegacyDialogButton(UserInterfaceStrings.CloseDialog, Color4.Gray, Hide)
                             {
                                 Anchor = Anchor.TopCentre,
                                 Origin = Anchor.TopCentre,
                                 Y = 362,
                             },
-                            moreModsButton = new LegacyDialogButton(UserInterfaceStrings.MoreMods, new Color4(34, 153, 187, 255), () => RequestMoreMods?.Invoke())
+                            MoreModsButton = new LegacyDialogButton(UserInterfaceStrings.MoreMods, new Color4(34, 153, 187, 255), () => RequestMoreMods?.Invoke())
                             {
                                 Anchor = Anchor.TopCentre,
                                 Origin = Anchor.TopCentre,
@@ -354,7 +352,7 @@ namespace osu.Game.Screens.Select
             var rulesetInstance = Ruleset.Value.CreateInstance();
             var context = new ScoreMultiplierContext(Beatmap.Value.BeatmapInfo.Difficulty);
             var calculator = rulesetInstance.CreateScoreMultiplierCalculator(context);
-            double multiplier = calculator?.CalculateFor(SelectedMods.Value) ?? 1.0;
+            double multiplier = calculator.CalculateFor(SelectedMods.Value);
 
             multiplierText.Text = UserInterfaceStrings.LegacyScoreMultiplier(ModUtils.FormatScoreMultiplier(multiplier).ToString());
 
@@ -409,6 +407,7 @@ namespace osu.Game.Screens.Select
                 return;
 
             var button = buttons.FirstOrDefault(b => b.AvailableMods.Any(m => string.Equals(m.Acronym, acronym, StringComparison.OrdinalIgnoreCase)));
+            // ReSharper disable once UseNullPropagation (button is used again below)
             if (button == null)
                 return;
 
@@ -647,7 +646,7 @@ namespace osu.Game.Screens.Select
 
             resetButton.MoveToX(-30).MoveToX(0, 300, Easing.OutQuint);
             closeButton.MoveToX(30).MoveToX(0, 300, Easing.OutQuint);
-            moreModsButton.MoveToX(-30).MoveToX(0, 300, Easing.OutQuint);
+            MoreModsButton.MoveToX(-30).MoveToX(0, 300, Easing.OutQuint);
         }
 
         protected override void PopOut()

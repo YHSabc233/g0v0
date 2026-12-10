@@ -155,6 +155,7 @@ namespace osu.Game.Screens.Select
             else
             {
                 int activeIndex = -1;
+
                 for (int i = 0; i < AvailableMods.Count; i++)
                 {
                     if (AvailableMods[i].GetType() == ActiveMod.GetType())

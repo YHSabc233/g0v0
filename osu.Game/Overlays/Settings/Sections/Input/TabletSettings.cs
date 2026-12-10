@@ -131,7 +131,7 @@ namespace osu.Game.Overlays.Settings.Sections.Input
                     AutoSizeAxes = Axes.Y,
                     Spacing = new Vector2(0, SettingsSection.ITEM_SPACING_V2),
                     Direction = FillDirection.Vertical,
-                    Children = new Drawable[]
+                    Children = new[]
                     {
                         areaSelectionRow,
                         new DangerousSettingsButtonV2

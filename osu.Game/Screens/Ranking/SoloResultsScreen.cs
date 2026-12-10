@@ -20,8 +20,6 @@ namespace osu.Game.Screens.Ranking
     {
         private readonly IBindable<LeaderboardScores?> globalScores = new Bindable<LeaderboardScores?>();
 
-        private readonly bool useSkinLayout;
-
         private TaskCompletionSource<LeaderboardScores>? requestTaskSource;
 
         [Resolved]
@@ -42,10 +40,10 @@ namespace osu.Game.Screens.Ranking
         public SoloResultsScreen(ScoreInfo score, bool useSkinLayout = true)
             : base(score)
         {
-            this.useSkinLayout = useSkinLayout;
+            UsesSkinLayout = useSkinLayout;
         }
 
-        public override bool UsesSkinLayout => useSkinLayout;
+        public override bool UsesSkinLayout { get; }
 
         protected override void LoadComplete()
         {

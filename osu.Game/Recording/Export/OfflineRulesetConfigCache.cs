@@ -31,6 +31,7 @@ namespace osu.Game.Recording.Export
             if (!configurations.TryGetValue(ruleset.GetType(), out var config))
             {
                 config = ruleset.CreateConfig(null);
+
                 try
                 {
                     if (snapshot != null && config is IRulesetConfigSnapshotSource target)
@@ -46,13 +47,14 @@ namespace osu.Game.Recording.Export
                     throw;
                 }
             }
+
             return config;
         }
 
         public void Dispose()
         {
             foreach (var config in configurations.Values)
-                (config as IDisposable)?.Dispose();
+                config?.Dispose();
             configurations.Clear();
         }
     }

@@ -132,7 +132,7 @@ namespace osu.Game.Overlays.Settings.Sections.RulesetGeneric
                 },
             };
 
-            AddRange(new Drawable[]
+            AddRange(new[]
             {
                 Template.UseStableLayouts ? new StableRulesetListContainer { Child = headerRow } : headerRow,
                 new Container

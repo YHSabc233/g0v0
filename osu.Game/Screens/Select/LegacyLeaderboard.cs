@@ -52,7 +52,10 @@ namespace osu.Game.Screens.Select
 
         internal BeatmapLeaderboardScope? InitialPreferredScope { get; init; }
 
-        internal BeatmapLeaderboardScope PreferredScope => preferredScope;
+        /// <summary>
+        /// The scope the user wants for beatmaps with an online leaderboard (Global by default when logged in).
+        /// </summary>
+        internal BeatmapLeaderboardScope PreferredScope { get; private set; } = BeatmapLeaderboardScope.Local;
 
         /// <summary>
         /// Fired by SongSelect (with carousel.ScrollToSelection). Hovering the leaderboard
@@ -64,8 +67,6 @@ namespace osu.Game.Screens.Select
         private InputManager inputManager = null!;
         private bool wasLeaderboardHovered;
 
-        // The scope the user wants for beatmaps with an online leaderboard (Global by default when
-        private BeatmapLeaderboardScope preferredScope = BeatmapLeaderboardScope.Local;
         private bool updatingScopeProgrammatically;
 
         // The last criteria we requested: if another component asks the shared
@@ -117,6 +118,7 @@ namespace osu.Game.Screens.Select
 
         [Resolved(CanBeNull = true)]
         private ScreenFrontLayer? frontLayer { get; set; }
+
         private Sprite noRecords = null!;
         private LoadingSpinner loadingSpinner = null!;
 
@@ -259,7 +261,7 @@ namespace osu.Game.Screens.Select
             scores.BindValueChanged(_ => updateScores());
 
             // with an online leaderboard; without login it stays Local.
-            preferredScope = InitialPreferredScope
+            PreferredScope = InitialPreferredScope
                              ?? (!Scope.IsDefault ? Scope.Value : api.IsLoggedIn ? BeatmapLeaderboardScope.Global : BeatmapLeaderboardScope.Local);
 
             beatmap.BindValueChanged(_ =>
@@ -273,7 +275,7 @@ namespace osu.Game.Screens.Select
                 // Only the user's changes update the preference; forced switches to Local
                 // (a beatmap without an online leaderboard) do not overwrite it.
                 if (!updatingScopeProgrammatically)
-                    preferredScope = scope.NewValue;
+                    PreferredScope = scope.NewValue;
 
                 refetch();
             });
@@ -293,7 +295,7 @@ namespace osu.Game.Screens.Select
         // return to the user's preferred scope.
         private void applyScopeForBeatmap()
         {
-            var target = hasOnlineLeaderboard() ? preferredScope : BeatmapLeaderboardScope.Local;
+            var target = hasOnlineLeaderboard() ? PreferredScope : BeatmapLeaderboardScope.Local;
 
             if (Scope.Value == target)
                 return;

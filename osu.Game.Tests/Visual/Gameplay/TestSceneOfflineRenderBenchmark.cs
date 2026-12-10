@@ -48,7 +48,6 @@ namespace osu.Game.Tests.Visual.Gameplay
         {
             int frames = int.TryParse(Environment.GetEnvironmentVariable("G0V0_BENCH_FRAMES"), out int f) ? f : 1800;
             string label = Environment.GetEnvironmentVariable("G0V0_BENCH_LABEL") ?? "default";
-            Thread? worker = null;
             Exception? failure = null;
             double[]? times = null;
 
@@ -66,7 +65,7 @@ namespace osu.Game.Tests.Visual.Gameplay
                 };
                 double startTime = playable.HitObjects.First().StartTime - 1000;
 
-                worker = new Thread(() =>
+                var worker = new Thread(() =>
                 {
                     try
                     {
@@ -77,7 +76,10 @@ namespace osu.Game.Tests.Visual.Gameplay
                         failure = e;
                     }
                 })
-                { IsBackground = true, Name = @"Offline render benchmark" };
+                {
+                    IsBackground = true,
+                    Name = @"Offline render benchmark",
+                };
                 worker.Start();
 
                 // Long runs exceed the step timeout of AddUntilStep; nothing else needs the headless host meanwhile.

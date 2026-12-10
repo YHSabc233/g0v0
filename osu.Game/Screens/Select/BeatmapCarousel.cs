@@ -66,7 +66,9 @@ namespace osu.Game.Screens.Select
         private readonly LoadingLayer loading;
 
         private readonly BeatmapCarouselFilterGrouping grouping;
-        private IBindable<bool> legacySongSelect = null!;
+
+        // replaced by the config bindable on load; read as false until then.
+        private IBindable<bool> legacySongSelect = new Bindable<bool>();
 
         /// <summary>
         /// Total number of beatmap difficulties displayed with the filter.
@@ -75,7 +77,7 @@ namespace osu.Game.Screens.Select
 
         protected override float GetSpacingBetweenPanels(CarouselItem top, CarouselItem bottom)
         {
-            if (legacySongSelect?.Value == true
+            if (legacySongSelect.Value
                 && (top.Model is GroupedBeatmap or GroupDefinition)
                 && (bottom.Model is GroupedBeatmap or GroupDefinition))
             {
@@ -134,7 +136,7 @@ namespace osu.Game.Screens.Select
                     GetCollections = GetAllCollections,
                     GetLocalUserTopRanks = GetBeatmapInfoGuidToTopRankMapping,
                     GetFavouriteBeatmapSets = GetFavouriteBeatmapSets,
-                    IsLegacySongSelect = () => legacySongSelect?.Value == true,
+                    IsLegacySongSelect = () => legacySongSelect.Value,
                 }
             };
 
@@ -980,7 +982,7 @@ namespace osu.Game.Screens.Select
 
         public void Filter(FilterCriteria criteria, bool showLoadingImmediately = false)
         {
-            bool legacy = legacySongSelect?.Value == true;
+            bool legacy = legacySongSelect.Value;
             bool shouldGroup = BeatmapCarouselFilterGrouping.ShouldGroupBeatmapsTogether(criteria);
             bool resetDisplay = grouping.BeatmapSetsGroupedTogether != (!legacy && shouldGroup)
                                 || grouping.LegacySetsCollapsed != (legacy && shouldGroup);

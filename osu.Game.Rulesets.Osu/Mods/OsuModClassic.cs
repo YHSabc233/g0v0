@@ -59,6 +59,7 @@ namespace osu.Game.Rulesets.Osu.Mods
             playfield = osuRuleset.Playfield;
             useLegacyNoteLock = ClassicNoteLock.Value || OsuCompatibilityRules.IsStableProfile(drawableRuleset.Mods);
             legacyHitPolicy = null;
+
             if (useLegacyNoteLock)
             {
                 double hittableRange = OsuHitWindows.MISS_WINDOW - (drawableRuleset.Mods.OfType<OsuModAutopilot>().Any() ? 200 : 0);
@@ -73,9 +74,14 @@ namespace osu.Game.Rulesets.Osu.Mods
             switch (obj)
             {
                 case DrawableSpinner spinner:
-                    spinner.CanTrack = () => !spinner.HitObject.ExclusiveLegacyInput
-                                             || ReferenceEquals(playfield?.HitObjectContainer.AliveObjects.OfType<DrawableSpinner>()
-                                                 .FirstOrDefault(candidate => candidate.RotationTracker.IsSpinnableTime), spinner);
+                    spinner.CanTrack = () =>
+                    {
+                        if (!spinner.HitObject.ExclusiveLegacyInput)
+                            return true;
+
+                        var tracked = playfield?.HitObjectContainer.AliveObjects.OfType<DrawableSpinner>().FirstOrDefault(candidate => candidate.RotationTracker.IsSpinnableTime);
+                        return ReferenceEquals(tracked, spinner);
+                    };
                     break;
 
                 case DrawableSliderHead head:
@@ -104,8 +110,7 @@ namespace osu.Game.Rulesets.Osu.Mods
         /// </summary>
         private void blockInputToObjectsUnderSliderHead(DrawableSliderHead slider)
         {
-            slider.HitArea.CanBeHit = () => !slider.DrawableSlider.AllJudged
-                                           && legacyHitPolicy?.ShouldYieldSliderHeadInput(slider) != true;
+            slider.HitArea.CanBeHit = () => !slider.DrawableSlider.AllJudged && legacyHitPolicy?.ShouldYieldSliderHeadInput(slider) != true;
         }
 
         private void applyEarlyFading(DrawableHitCircle circle)

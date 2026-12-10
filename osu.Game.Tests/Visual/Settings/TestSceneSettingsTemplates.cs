@@ -2,6 +2,7 @@
 // See the LICENCE file in the repository root for full licence text.
 
 using System;
+using System.Globalization;
 using System.Linq;
 using NUnit.Framework;
 using osu.Framework.Allocation;
@@ -203,7 +204,6 @@ namespace osu.Game.Tests.Visual.Settings
         [Test]
         public void TestCustomDropdownBdlInStable()
         {
-            CustomBdlDropdown dropdown = null!;
             SettingsItemV2 item = null!;
 
             AddStep("create custom dropdown subclass", () =>
@@ -213,7 +213,7 @@ namespace osu.Game.Tests.Visual.Settings
                     RelativeSizeAxes = Axes.X,
                     AutoSizeAxes = Axes.Y,
                     CachedDependencies = new (Type, object)[] { (typeof(ISettingsTemplate), StableSettingsTemplate.DEFAULT) },
-                    Child = item = new SettingsItemV2(dropdown = new CustomBdlDropdown
+                    Child = item = new SettingsItemV2(new CustomBdlDropdown
                     {
                         Caption = "Custom",
                         Items = new[] { "a", "b" },
@@ -255,18 +255,18 @@ namespace osu.Game.Tests.Visual.Settings
         {
             var value = new BindableFloat(0.5f) { MinValue = 0, MaxValue = 1 };
             StableSliderBar<float> control = null!;
-            AddStep("create conditional tooltip", () => stableColumn.Add(control = new StableSliderBar<float>(v => value.Disabled ? "disabled" : v.ToString())
+            AddStep("create conditional tooltip", () => stableColumn.Add(control = new StableSliderBar<float>(v => value.Disabled ? "disabled" : v.ToString(CultureInfo.InvariantCulture))
             {
                 RelativeSizeAxes = Axes.X,
                 Height = 30,
                 Current = value,
                 TransferValueOnCommit = true,
             }));
-            AddAssert("numeric tooltip", () => control.TooltipContent.Equals(value.Value.ToString()));
+            AddAssert("numeric tooltip", () => control.TooltipContent.Equals(value.Value.ToString(CultureInfo.InvariantCulture)));
             AddStep("disable without changing value", () => value.Disabled = true);
             AddAssert("disabled tooltip", () => control.TooltipContent.Equals("disabled"));
             AddStep("enable without changing value", () => value.Disabled = false);
-            AddAssert("numeric tooltip restored", () => control.TooltipContent.Equals(value.Value.ToString()));
+            AddAssert("numeric tooltip restored", () => control.TooltipContent.Equals(value.Value.ToString(CultureInfo.InvariantCulture)));
         }
 
         [Test]

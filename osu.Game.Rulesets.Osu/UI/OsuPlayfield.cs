@@ -35,8 +35,10 @@ namespace osu.Game.Rulesets.Osu.UI
         private readonly PlayfieldBorder playfieldBorder;
         private readonly ProxyContainer approachCircles;
         private readonly ProxyContainer spinnerProxies;
+
         [Cached]
         public OsuVisualOrdering VisualOrdering { get; } = new OsuVisualOrdering();
+
         private readonly JudgementContainer<DrawableOsuJudgement> judgementLayer;
 
         [Resolved(CanBeNull = true)]

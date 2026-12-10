@@ -38,11 +38,12 @@ namespace osu.Game.Tests.Beatmaps.Formats
         {
             var original = decode(source(sourceMode));
             var restored = decode(encode(original));
+
             foreach (var beatmap in new[] { original, restored })
             {
                 var points = (LegacyControlPointInfo)beatmap.ControlPointInfo;
                 Assert.That(points.TimingPoints.Select(p => p.Time), Is.EqualTo(new double[] { 552, 3552, 108311 }));
-                Assert.That(points.TimingPoints.Select(p => p.LegacyBeatLength), Is.EqualTo(new double[] { -2 * double.Epsilon, 400, 9.8E+304 }));
+                Assert.That(points.TimingPoints.Select(p => p.LegacyBeatLength), Is.EqualTo(new[] { -2 * double.Epsilon, 400, 9.8E+304 }));
                 Assert.That(points.TimingPoints.Select(p => p.LegacyTimeSignature), Is.EqualTo(new int?[] { -4, -4, null }));
                 Assert.That(points.TimingPoints.Select(p => p.TimeSignature.Numerator), Is.EqualTo(new[] { 4, 4, 4 }));
                 Assert.That(points.TimingPoints.Select(p => p.BeatLength), Is.EqualTo(new double[] { 6, 400, 60000 }));
@@ -69,6 +70,7 @@ namespace osu.Game.Tests.Beatmaps.Formats
         public void TestSignedMeterDoesNotDiscardEffects()
         {
             var original = decode(source().Replace("3552,400,-4,1,3,60,1,0", "3552,400,-4,1,3,60,1,9", StringComparison.Ordinal));
+
             foreach (var beatmap in new[] { original, decode(encode(original)) })
             {
                 Assert.That(beatmap.ControlPointInfo.TimingPointAt(3552).LegacyTimeSignature, Is.EqualTo(-4));
@@ -104,7 +106,7 @@ namespace osu.Game.Tests.Beatmaps.Formats
             clone.TimeSignatureBindable.Value = TimeSignature.SimpleTriple;
             Assert.That(clone.LegacyTimeSignature, Is.Null);
             Assert.That(point.LegacyTimeSignature, Is.EqualTo(-4));
-            Assert.Throws<ArgumentOutOfRangeException>(() => new TimeSignature(-4));
+            Assert.Throws<ArgumentOutOfRangeException>(() => _ = new TimeSignature(-4));
         }
 
         [Test]
@@ -156,6 +158,7 @@ namespace osu.Game.Tests.Beatmaps.Formats
             Assert.That(decode(encode(original)).ControlPointInfo.TimingPoints[1].LegacyTimeSignature, Is.EqualTo(meter));
 
             foreach (bool hats in new[] { false, true })
+            {
                 foreach (bool omit in new[] { false, true })
                 {
                     foreach (int beat in Enumerable.Range(0, 65).Append(int.MaxValue))
@@ -169,6 +172,7 @@ namespace osu.Game.Tests.Beatmaps.Formats
                         Assert.That(actual.Hat, Is.EqualTo(!segment && inBar % 4 != 0 && inBar % 4 != 2 && hats));
                     }
                 }
+            }
         }
 
         private static string source(int mode = 0, bool withObjects = false) => $"""

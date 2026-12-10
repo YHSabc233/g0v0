@@ -22,7 +22,7 @@ namespace osu.Game.Overlays.Settings.Templates.Stable
     /// </summary>
     public partial class StableToggleableSubsectionHeader : CompositeDrawable
     {
-        private static readonly float circle_size = M.CIRCLE_SIZE * M.CHECKBOX_SCALE;
+        private const float circle_size = M.CIRCLE_SIZE * M.CHECKBOX_SCALE;
 
         public readonly BindableBool Current = new BindableBool(true);
 

@@ -60,10 +60,10 @@ namespace osu.Game.Screens.Select
             {
                 text = value;
 
-                if (label != null)
-                    label.Text = value;
+                label?.Text = value;
             }
         }
+
         private readonly Color4 textColour;
 
         private Container? skinnedButton;

@@ -24,7 +24,7 @@ namespace osu.Game.Tests.Database
                 {
                     RulesetName = ruleset.ShortName,
                     Variant = 0,
-                    Key = TestSetting.ViewportMode.ToString(),
+                    Key = nameof(TestSetting.ViewportMode),
                     Value = savedValue,
                 }));
 
@@ -35,7 +35,7 @@ namespace osu.Game.Tests.Database
                     config.Save();
                 }
 
-                Assert.That(realm.Run(r => r.All<RealmRulesetSetting>().Single(s => s.Key == TestSetting.ViewportMode.ToString()).Value),
+                Assert.That(realm.Run(r => r.All<RealmRulesetSetting>().Single(s => s.Key == nameof(TestSetting.ViewportMode)).Value),
                     Is.EqualTo(expectedSavedValue));
 
                 using (var reloaded = new TestConfigManager(store, ruleset))

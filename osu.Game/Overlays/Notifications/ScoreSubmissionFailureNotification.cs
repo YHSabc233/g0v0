@@ -11,13 +11,12 @@ namespace osu.Game.Overlays.Notifications
 {
     public partial class ScoreSubmissionFailureNotification : HeadingNotification
     {
-        private readonly LocalisableString heading;
         private readonly LocalisableString reason;
 
         public ScoreSubmissionFailureNotification(LocalisableString heading, LocalisableString reason)
             : base(FontAwesome.Solid.Unlink)
         {
-            this.heading = heading;
+            Heading = heading;
             this.reason = reason;
 
             IsCritical = true;
@@ -26,7 +25,7 @@ namespace osu.Game.Overlays.Notifications
         [BackgroundDependencyLoader]
         private void load(OsuColour colours) => IconContent.Colour = colours.RedDark;
 
-        protected override LocalisableString Heading => heading;
+        protected override LocalisableString Heading { get; }
 
         protected override ColourInfo GetHeadingColour(OsuColour colours) => colours.Red0;
 

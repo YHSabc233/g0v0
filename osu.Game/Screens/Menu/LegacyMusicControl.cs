@@ -155,6 +155,7 @@ namespace osu.Game.Screens.Menu
         private void onBeatmapChanged(ValueChangedEvent<WorkingBeatmap> e)
         {
             var metadata = e.NewValue?.BeatmapInfo?.Metadata;
+
             if (metadata != null)
             {
                 string title = $"{metadata.Artist} - {metadata.Title}";
@@ -192,7 +193,7 @@ namespace osu.Game.Screens.Menu
 
             var track = musicController.CurrentTrack;
 
-            if (track != null && track.IsLoaded && track.Length > 0)
+            if (track.IsLoaded && track.Length > 0)
             {
                 if (!isSeeking)
                 {
@@ -239,7 +240,7 @@ namespace osu.Game.Screens.Menu
             seekProgress.Width = ratio * bar_width;
 
             var track = musicController.CurrentTrack;
-            if (track != null && track.IsLoaded && track.Length > 0)
+            if (track.IsLoaded && track.Length > 0)
                 musicController.SeekTo(ratio * track.Length);
         }
 

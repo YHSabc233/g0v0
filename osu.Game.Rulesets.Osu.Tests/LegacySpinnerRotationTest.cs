@@ -101,6 +101,7 @@ namespace osu.Game.Rulesets.Osu.Tests
             var rotation = new LegacySpinnerRotation(start_time, end_time);
             int count = 0;
 
+            // ReSharper disable once AccessToModifiedClosure (the count is adjusted for the rewind in between)
             simulate(rotation, 0.04, true, range(start_time - 500, 3000, 2), null, () => count++);
             int beforeRewind = rotation.ScoringHalfRotations;
 
@@ -174,7 +175,7 @@ namespace osu.Game.Rulesets.Osu.Tests
             {
                 rotation.Advance(time, 1, sample, _ => onHalfRotation?.Invoke());
 
-                double inputTime = inputFrames == null ? time : inputFrames.LastOrDefault(f => f <= time, inputFrames[0]);
+                double inputTime = inputFrames?.LastOrDefault(f => f <= time, inputFrames[0]) ?? time;
                 double angle = Math.IEEERemainder(angularVelocity * inputTime, Math.PI * 2);
 
                 sample = new LegacySpinnerRotation.InputSample(angle, pressed, false);

@@ -78,13 +78,13 @@ namespace osu.Game.Recording.Live
         private PixelFormat format;
 
         // Shared between the draw thread (producer) and the video writer (consumer).
-        private readonly object frameLock = new object();
+        private readonly Lock frameLock = new Lock();
         private byte[]? latestFrame;
         private byte[]? spareFrame;
         private bool hasNewFrame;
 
         // Serialises encoder startup with the decision to finalise without an encoder.
-        private readonly object encoderLock = new object();
+        private readonly Lock encoderLock = new Lock();
         private Process? encoder;
         private TcpListener? audioListener;
         private Task<string>? stderrTail;
@@ -168,11 +168,12 @@ namespace osu.Game.Recording.Live
             await ready.Task.ConfigureAwait(false);
 
             // The encoder opens once the first frame gives the source size; until then, give up after a while rather than wait forever.
+            // ReSharper disable once MethodSupportsCancellation (nothing to cancel with; the wait ends with the timeout)
             _ = capture.Started.WaitAsync(startup_timeout).ContinueWith(t =>
             {
                 if (t.IsFaulted && !capture.Started.IsCompleted)
                     capture.fail(new TimeoutException(@"No frames were captured. The game may not be drawing."));
-            }, TaskScheduler.Default);
+            }, CancellationToken.None, TaskContinuationOptions.None, TaskScheduler.Default);
 
             return capture;
         }
@@ -419,6 +420,7 @@ namespace osu.Game.Recording.Live
 
                     var pipe = encoder.StandardInput.BaseStream;
                     new Thread(() => writeVideo(pipe)) { IsBackground = true, Name = @"FFmpeg live video" }.Start();
+                    // ReSharper disable once AccessToDisposedClosure (only disposed here if starting the thread failed)
                     new Thread(() => writeAudio(audioCapture)) { IsBackground = true, Name = @"FFmpeg live audio" }.Start();
                 }
                 catch
@@ -618,6 +620,7 @@ namespace osu.Game.Recording.Live
             }
             finally
             {
+                // ReSharper disable once MethodHasAsyncOverload
                 outputReading.Cancel();
                 encoder?.Dispose();
                 outputReading.Dispose();
@@ -689,6 +692,7 @@ namespace osu.Game.Recording.Live
         {
             var tail = new StringBuilder();
             char[] buffer = new char[1024];
+
             try
             {
                 while (true)
@@ -719,6 +723,7 @@ namespace osu.Game.Recording.Live
             catch (TimeoutException)
             {
                 // A launcher may exit while a descendant still holds stdout or stderr open.
+                // ReSharper disable once MethodHasAsyncOverload
                 cancellation.Cancel();
             }
 
