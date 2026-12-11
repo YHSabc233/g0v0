@@ -270,7 +270,10 @@ namespace osu.Game.Graphics.UserInterface
             int after = (int)Math.Ceiling(count);
 
             if (after < before)
-                droppedFrames[after].Delay(after * 320).FadeOut(200);
+            {
+                for (int i = after; i < before; i++)
+                    droppedFrames[i].Delay(i * 320).FadeOut(200);
+            }
             else if (after > before)
                 droppedFrames[after - 1].FadeIn(40);
 
