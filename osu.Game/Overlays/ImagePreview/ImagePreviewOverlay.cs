@@ -24,6 +24,7 @@ using osu.Game.Graphics.Sprites;
 using osu.Game.Graphics.UserInterface;
 using osu.Game.Localisation;
 using osu.Game.Overlays.Notifications;
+using osu.Game.Utils;
 using osuTK;
 using osuTK.Graphics;
 
@@ -397,14 +398,21 @@ namespace osu.Game.Overlays.ImagePreview
             if (currentRequest == null)
                 return base.OnScroll(e);
 
+            if (e.ScrollDelta.Y == 0)
+                return true;
+
             adjustZoom(e.ScrollDelta.Y > 0 ? zoom_step : 1 / zoom_step);
             return true;
         }
 
         protected override bool OnDragStart(DragStartEvent e)
         {
+            if (currentRequest == null)
+                return false;
+
             // panning only makes sense once the image is larger than the display area.
-            return currentRequest != null && zoom.Value > 1;
+            Vector2 scaledSize = nativeSize * zoom.Value;
+            return scaledSize.X > displayArea.X || scaledSize.Y > displayArea.Y;
         }
 
         protected override void OnDrag(DragEvent e)
@@ -448,7 +456,7 @@ namespace osu.Game.Overlays.ImagePreview
                         data = webRequest.GetResponseData();
                     }
 
-                    string filename = getFilenameForUrl(request.Url);
+                    string filename = NamingUtils.GetNextBestFilename(exportStorage.GetFiles(string.Empty), getFilenameForUrl(request.Url));
 
                     using (var stream = exportStorage.CreateFileSafely(filename))
                         await stream.WriteAsync(data, cancellation.Token).ConfigureAwait(false);
