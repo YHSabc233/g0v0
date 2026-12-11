@@ -39,7 +39,7 @@ namespace osu.Game.Medals.Awarders
             if (drawable_spinner_type == null || spinner_spins_per_minute_property == null || bindable_value_property == null)
                 return false;
 
-            screenStack ??= game.ChildrenOfType<OsuScreenStack>().SingleOrDefault();
+            screenStack ??= game.ChildrenOfType<OsuScreenStack>().FirstOrDefault();
 
             if (screenStack?.CurrentScreen is not SubmittingPlayer player)
                 return false;
