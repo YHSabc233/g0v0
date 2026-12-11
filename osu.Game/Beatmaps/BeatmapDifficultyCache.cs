@@ -324,7 +324,7 @@ namespace osu.Game.Beatmaps
                 var difficulty = ModSpecificCalculation.CreateDifficultyCalculator(ruleset, workingBeatmap, key.UseModSpecific).Calculate(key.OrderedMods, cancellationToken);
                 cancellationToken.ThrowIfCancellationRequested();
 
-                var performanceCalculator = ModSpecificCalculation.CreatePerformanceCalculator(ruleset);
+                var performanceCalculator = ModSpecificCalculation.CreatePerformanceCalculator(ruleset, key.UseModSpecific);
                 if (performanceCalculator == null)
                     return new StarDifficulty(difficulty, new PerformanceAttributes());
 

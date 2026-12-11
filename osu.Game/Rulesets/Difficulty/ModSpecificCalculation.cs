@@ -37,6 +37,12 @@ namespace osu.Game.Rulesets.Difficulty
         /// Creates a <see cref="PerformanceCalculator"/>, preferring the mod-specific implementation when <see cref="Enabled"/> is set.
         /// </summary>
         public static PerformanceCalculator? CreatePerformanceCalculator(Ruleset ruleset)
-            => Enabled ? ruleset.CreateModSpecificPerformanceCalculator() : ruleset.CreatePerformanceCalculator();
+            => CreatePerformanceCalculator(ruleset, Enabled);
+
+        /// <summary>
+        /// Creates a <see cref="PerformanceCalculator"/>, preferring the mod-specific implementation when <paramref name="useModSpecific"/> is set.
+        /// </summary>
+        public static PerformanceCalculator? CreatePerformanceCalculator(Ruleset ruleset, bool useModSpecific)
+            => useModSpecific ? ruleset.CreateModSpecificPerformanceCalculator() : ruleset.CreatePerformanceCalculator();
     }
 }
