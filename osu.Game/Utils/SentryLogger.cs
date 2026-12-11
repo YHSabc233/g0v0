@@ -45,7 +45,7 @@ namespace osu.Game.Utils
 
         private IBindable<APIUser>? localUser;
 
-        private readonly IDisposable? sentrySession;
+        private IDisposable? sentrySession;
 
         private readonly OsuGame game;
 
@@ -98,6 +98,14 @@ namespace osu.Game.Utils
         {
             if (sentrySession == null)
                 return;
+
+            if (!OfficialServer.IsOfficialUrl(game.CreateEndpoints().WebsiteUrl))
+            {
+                Logger.NewEntry -= processLogEntry;
+                sentrySession.Dispose();
+                sentrySession = null;
+                return;
+            }
 
             Debug.Assert(localUser == null);
 
