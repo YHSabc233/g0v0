@@ -206,12 +206,15 @@ namespace osu.Game.Overlays.Screenshots
                 listingLoaded = true;
                 totalCount = response.Total;
 
+                if (totalCount == 0)
+                {
+                    loadPlaceholder(createEmptyState());
+                    return;
+                }
+
                 var newDisplay = new ScreenshotDisplay(onDeleteRequested);
                 newDisplay.AddScreenshots(response.Screenshots);
                 loadDisplay(newDisplay);
-
-                if (totalCount == 0)
-                    loadPlaceholder(createEmptyState());
             });
             initialRequest.Failure += e => onInitialFailure(e, initialRequest, loadInitial);
 
