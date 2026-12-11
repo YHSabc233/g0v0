@@ -176,11 +176,11 @@ namespace osu.Game.Beatmaps
             const double excess_length = 1000;
 
             var beatmap = Beatmap;
-            if (beatmap.HitObjects.Any(h => h.GetEndTime() >= int.MaxValue))
+            if (beatmap?.HitObjects.Any(h => h.GetEndTime() >= int.MaxValue) == true)
                 beatmap = GetPlayableBeatmap(BeatmapInfo.Ruleset);
             double length;
 
-            if (beatmap.HitObjects.Count > 0)
+            if (beatmap?.HitObjects.Count > 0)
                 length = Math.Max(0, beatmap.CalculatePlayableBounds().end) + excess_length;
             else if (BeatmapInfo?.Length > 0)
             {
