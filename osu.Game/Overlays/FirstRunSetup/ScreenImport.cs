@@ -493,14 +493,24 @@ namespace osu.Game.Overlays.FirstRunSetup
             {
                 string? fullPath = legacyImportManager.GetCurrentStoragePath(source.Value);
 
-                if (fullPath == null)
-                {
-                    Current.Value = string.Empty;
-                    currentDirectory.Value = null;
-                    return;
-                }
+                bool wasDisabled = Current.Disabled;
+                Current.Disabled = false;
 
-                currentDirectory.Value = new DirectoryInfo(fullPath);
+                try
+                {
+                    if (fullPath == null)
+                    {
+                        Current.Value = string.Empty;
+                        currentDirectory.Value = null;
+                        return;
+                    }
+
+                    currentDirectory.Value = new DirectoryInfo(fullPath);
+                }
+                finally
+                {
+                    Current.Disabled = wasDisabled;
+                }
             }
 
             private void onDirectorySelected(ValueChangedEvent<DirectoryInfo?> directory)
@@ -541,7 +551,13 @@ namespace osu.Game.Overlays.FirstRunSetup
 
             Task ICanAcceptFiles.Import(params string[] paths)
             {
-                Schedule(() => currentDirectory.Value = new DirectoryInfo(paths.First()));
+                Schedule(() =>
+                {
+                    if (Current.Disabled)
+                        return;
+
+                    currentDirectory.Value = new DirectoryInfo(paths.First());
+                });
                 return Task.CompletedTask;
             }
 
