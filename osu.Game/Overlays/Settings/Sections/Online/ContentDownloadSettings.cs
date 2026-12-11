@@ -122,7 +122,7 @@ namespace osu.Game.Overlays.Settings.Sections.Online
                 }
 
                 // This is troublesome and hence not allowed.
-                if (hostPort.Contains(@"ppy.sh"))
+                if (hostPort.Contains(@"ppy.sh", StringComparison.OrdinalIgnoreCase))
                 {
                     customApiNote.Value = new SettingsNote.Data(OnlineSettingsStrings.CustomApiRiskyWarning, SettingsNote.Type.Critical);
                     return;
