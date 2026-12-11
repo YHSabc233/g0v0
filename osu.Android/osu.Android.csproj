@@ -19,4 +19,7 @@
   <ItemGroup>
     <PackageReference Include="Microsoft.Maui.Essentials" Version="8.0.3" />
   </ItemGroup>
+  <ItemGroup Condition="'$(OfficialBuild)' == 'true'">
+    <AssemblyAttribute Include="osu.Game.Utils.OfficialBuildAttribute" />
+  </ItemGroup>
 </Project>

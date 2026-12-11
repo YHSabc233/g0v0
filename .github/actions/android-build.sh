@@ -26,6 +26,11 @@ if [[ ! -f "osu.keystore" ]]; then
   exit 1
 fi
 
+official_build=false
+if [ "$(printf '%s' "${GITHUB_REPOSITORY:-}" | tr '[:upper:]' '[:lower:]')" = "g0v0-team/g0v0" ]; then
+  official_build=true
+fi
+
 dotnet publish osu.Android/osu.Android.csproj \
   --configuration Release \
   --framework net10.0-android \
@@ -36,6 +41,7 @@ dotnet publish osu.Android/osu.Android.csproj \
   -p:ApplicationVersion="$ANDROID_VERSION_CODE" \
   -p:ApplicationDisplayVersion="$SEMVER" \
   -p:SentryDsn="$SENTRY_DSN" \
+  -p:OfficialBuild="$official_build" \
   -p:AndroidSdkDirectory="$ANDROID_SDK_ROOT" \
   -p:AndroidKeyStore=true \
   -p:AndroidSigningKeyStore="$(pwd)/osu.keystore" \

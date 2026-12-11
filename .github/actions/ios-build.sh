@@ -9,6 +9,11 @@
 #   SENTRY_DSN          Sentry DSN injected into the build
 set -euo pipefail
 
+official_build=false
+if [ "$(printf '%s' "${GITHUB_REPOSITORY:-}" | tr '[:upper:]' '[:lower:]')" = "g0v0-team/g0v0" ]; then
+  official_build=true
+fi
+
 dotnet build osu.iOS/osu.iOS.csproj \
   --configuration Release \
   --runtime ios-arm64 \
@@ -21,6 +26,7 @@ dotnet build osu.iOS/osu.iOS.csproj \
   -p:FileVersion="$FILE_VERSION" \
   -p:AssemblyVersion="$ASSEMBLY_VERSION" \
   -p:SentryDsn="$SENTRY_DSN" \
+  -p:OfficialBuild="$official_build" \
   -p:InformationalVersion="$INFO_VERSION"
 
 mkdir -p Releases

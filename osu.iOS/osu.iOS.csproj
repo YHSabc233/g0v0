@@ -37,4 +37,7 @@
                                  &amp;&amp; /usr/libexec/PlistBuddy -c 'Set :$(OsuVersionKey) $(Version)' '$(PlistFilePath)') \
                                  || /usr/libexec/PlistBuddy -c 'Add :$(OsuVersionKey) string $(Version)' '$(PlistFilePath)'&quot;"/>
   </Target>
+  <ItemGroup Condition="'$(OfficialBuild)' == 'true'">
+    <AssemblyAttribute Include="osu.Game.Utils.OfficialBuildAttribute" />
+  </ItemGroup>
 </Project>

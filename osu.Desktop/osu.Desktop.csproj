@@ -48,4 +48,7 @@
   <ItemGroup Label="Windows Icons">
     <Content Include="*.ico" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest"/>
   </ItemGroup>
+  <ItemGroup Condition="'$(OfficialBuild)' == 'true'">
+    <AssemblyAttribute Include="osu.Game.Utils.OfficialBuildAttribute" />
+  </ItemGroup>
 </Project>

@@ -12,6 +12,11 @@ set -euo pipefail
 
 echo "Building for runtime: $RUNTIME"
 
+official_build=false
+if [ "$(printf '%s' "${GITHUB_REPOSITORY:-}" | tr '[:upper:]' '[:lower:]')" = "g0v0-team/g0v0" ]; then
+  official_build=true
+fi
+
 dotnet publish osu.Desktop/osu.Desktop.csproj \
   --self-contained \
   --runtime "$RUNTIME" \
@@ -25,6 +30,7 @@ dotnet publish osu.Desktop/osu.Desktop.csproj \
   -p:FileVersion="$FILE_VERSION" \
   -p:AssemblyVersion="$ASSEMBLY_VERSION" \
   -p:SentryDsn="$SENTRY_DSN" \
+  -p:OfficialBuild="$official_build" \
   -p:InformationalVersion="$INFO_VERSION"
 
 chmod +x "publish/$RUNTIME/g0v0!"
