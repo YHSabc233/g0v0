@@ -1,5 +1,5 @@
-﻿// Copyright (c) ppy Pty Ltd <contact@ppy.sh>. Licensed under the MIT Licence.
-// See the LICENCE-OSU file in the repository root for full licence text.
+// Copyright (c) ppy Pty Ltd <contact@ppy.sh> & GooGuTeam. Licensed under the MIT Licence.
+// See the LICENCE & LICENCE-OSU file in the repository root for full licence text.
 
 #nullable disable
 
@@ -9,6 +9,9 @@ using NUnit.Framework;
 using osu.Framework.Graphics;
 using osu.Framework.Graphics.Colour;
 using osu.Framework.Graphics.Shapes;
+using osu.Framework.Testing;
+using osu.Game.Graphics.Sprites;
+using osu.Game.Localisation;
 using osu.Game.Screens.Menu;
 using osuTK;
 using osuTK.Graphics;
@@ -42,6 +45,23 @@ namespace osu.Game.Tests.Visual.UserInterface
 
             buttons.SetOsuLogo(logo);
         });
+
+        [Test]
+        public void TestManageEntryInEditTier()
+        {
+            int activations = 0;
+
+            AddStep("hook manage action", () => buttons.OnManage = () => activations++);
+            AddStep("enter edit tier", () => buttons.State = ButtonSystemState.Edit);
+            AddUntilStep("manage entry present", () => manageEntry() != null);
+            AddStep("click manage entry", () => manageEntry().TriggerClick());
+            AddAssert("action fired", () => activations, () => Is.EqualTo(1));
+        }
+
+        private MainMenuButton manageEntry() => buttons.ChildrenOfType<MainMenuButton>()
+                                                       .FirstOrDefault(b => b.ChildrenOfType<OsuSpriteText>().Any(t => string.Equals(t.Text.ToString(),
+                                                                                                                                          ManageScreenStrings.Title.ToString(),
+                                                                                                                                          StringComparison.OrdinalIgnoreCase)));
 
         [Test]
         public void TestAllStates()
