@@ -34,6 +34,7 @@ using osu.Game.Rulesets.Osu.Mods;
 using osu.Game.Rulesets.Scoring;
 using osu.Game.Scoring;
 using osu.Game.Screens;
+using osu.Game.Screens.Footer;
 using osu.Game.Screens.Play;
 using osu.Game.Screens.Ranking;
 using osu.Game.Screens.Ranking.Expanded.Accuracy;
@@ -114,6 +115,7 @@ namespace osu.Game.Tests.Visual.Ranking
         [TestCase(ResultsScreenStyle.Default, ResultsPresentation.Default, typeof(DefaultResultsDisplay))]
         [TestCase(ResultsScreenStyle.V2, ResultsPresentation.V2, typeof(V2ResultsDisplay))]
         [TestCase(ResultsScreenStyle.Legacy, ResultsPresentation.Legacy, typeof(LegacyRankingPanel))]
+        [TestCase(ResultsScreenStyle.Argon, ResultsPresentation.Argon, typeof(ArgonScoreRankDisplay))]
         public void TestSelectedStyleOverridesSkin(ResultsScreenStyle style, ResultsPresentation presentation, Type component)
         {
             TestResultsScreen screen = null;
@@ -137,6 +139,26 @@ namespace osu.Game.Tests.Visual.Ranking
             AddAssert("legacy skin: legacy", () => skins.GetResultsPresentation(), () => Is.EqualTo(ResultsPresentation.Legacy));
             AddAssert("argon components alone: custom", () => ResultsPresentationExtensions.Classify([typeof(ArgonBeatmapInfoPanel), typeof(ArgonResultsFooter)]),
                 () => Is.EqualTo(ResultsPresentation.Custom));
+        }
+
+        [Test]
+        public void TestArgonExtendedViews()
+        {
+            TestResultsScreen screen = null;
+            AddStep("choose Argon results", () => config.SetValue(OsuSetting.ResultsScreenStyle, ResultsScreenStyle.Argon));
+            AddStep("open results", () => Child = resultsContainer = new TestResultsContainer(screen = createResultsScreen()));
+            AddUntilStep("Argon footer loaded", () => view(screen)?.HasArgonFooter == true);
+            ScreenFooterButton[] buttons = null;
+            AddStep("create footer buttons", () => buttons = screen.FooterContent.Value.LeftButtons().ToArray());
+
+            int index = 0;
+            foreach (var mode in new[] { ResultsV2OverlayMode.Ranking, ResultsV2OverlayMode.MoreStatistics, ResultsV2OverlayMode.Catalogue })
+            {
+                int buttonIndex = index++;
+                AddStep($"open {mode}", () => buttons[buttonIndex].TriggerClick());
+                AddAssert($"{mode} is active", () => ((IResultsScreenV2)screen).ActiveOverlay.Value == mode);
+                AddAssert("back closes overlay", () => screen.OnBackButton() && ((IResultsScreenV2)screen).ActiveOverlay.Value == ResultsV2OverlayMode.None);
+            }
         }
 
         [Test]

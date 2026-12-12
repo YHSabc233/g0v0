@@ -64,7 +64,7 @@ namespace osu.Game.Tests.Visual.Settings
                 dropdown = results.ChildrenOfType<FormEnumDropdown<ResultsScreenStyle>>().Single();
             });
 
-            foreach (var style in new[] { ResultsScreenStyle.Default, ResultsScreenStyle.V2, ResultsScreenStyle.Legacy, ResultsScreenStyle.FollowSkin })
+            foreach (var style in new[] { ResultsScreenStyle.Default, ResultsScreenStyle.V2, ResultsScreenStyle.Argon, ResultsScreenStyle.Legacy, ResultsScreenStyle.FollowSkin })
             {
                 AddStep($"select {style}", () => dropdown.Current.Value = style);
                 AddAssert($"{style} saved", () => config.Get<ResultsScreenStyle>(OsuSetting.ResultsScreenStyle) == style);
