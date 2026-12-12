@@ -82,6 +82,21 @@ namespace osu.Game.Tests.NonVisual
             Assert.That(storage.OpenRealm, Throws.TypeOf<ObjectDisposedException>());
         }
 
+        /// <summary>
+        /// A database which cannot be opened because something else is holding it must not be silently copied to a snapshot.
+        /// </summary>
+        [Test]
+        public void TestDatabaseInUseIsReported()
+        {
+            string databasePath = createInstallation(RealmAccess.SCHEMA_VERSION);
+
+            using (new FileStream(databasePath, FileMode.Open, FileAccess.Read, FileShare.None))
+            using (var storage = new LazerStorage(directory))
+            {
+                Assert.That(storage.OpenRealm, Throws.TypeOf<LazerStorageUnavailableException>());
+            }
+        }
+
         private void assertInstallationReadable(ulong schemaVersion)
         {
             string databasePath = createInstallation(schemaVersion);
@@ -91,6 +106,9 @@ namespace osu.Game.Tests.NonVisual
             {
                 using (Realm realm = storage.OpenRealm())
                     Assert.That(realm.All<BeatmapSetInfo>().Count(), Is.EqualTo(1));
+
+                Assert.That(storage.SourceSchemaVersion, Is.EqualTo(schemaVersion));
+                Assert.That(() => storage.OpenRealm(writable: true).Dispose(), Throws.TypeOf<NotSupportedException>());
             }
 
             Assert.That(File.ReadAllBytes(databasePath), Is.EqualTo(originalContents), "the source installation's database must not be modified");

@@ -8,7 +8,6 @@ using System.Threading;
 using osu.Framework.Logging;
 using osu.Game.Database;
 using Realms;
-using Realms.Exceptions;
 
 namespace osu.Game.IO
 {
@@ -32,11 +31,20 @@ namespace osu.Game.IO
         /// </summary>
         public readonly string InstallPath;
 
-        public string DatabasePath => Path.Combine(InstallPath, OsuGameBase.CLIENT_DATABASE_FILENAME);
+        public string DatabasePath => GetDatabasePath(InstallPath);
 
         public string FileStorePath => Path.Combine(InstallPath, FILE_STORE_DIRECTORY);
 
         public bool FileStoreAvailable => Directory.Exists(FileStorePath);
+
+        /// <summary>
+        /// The schema version the installation's database was written with, once it has been opened.
+        /// </summary>
+        /// <remarks>
+        /// <see langword="null"/> until <see cref="OpenRealm()"/> has resolved the configuration, and equal to
+        /// <see cref="RealmAccess.SCHEMA_VERSION"/> when the database can be read in place.
+        /// </remarks>
+        public ulong? SourceSchemaVersion { get; private set; }
 
         public LazerStorage(string installPath)
         {
@@ -47,7 +55,41 @@ namespace osu.Game.IO
         /// Whether the provided directory looks like the data directory of a g0v0!/lazer installation.
         /// </summary>
         public static bool IsUsableInstall(DirectoryInfo? directory)
-            => directory != null && File.Exists(Path.Combine(directory.FullName, OsuGameBase.CLIENT_DATABASE_FILENAME));
+            => directory != null && File.Exists(GetDatabasePath(directory.FullName));
+
+        /// <summary>
+        /// The absolute path of the database of an installation.
+        /// </summary>
+        public static string GetDatabasePath(string installPath) => Path.Combine(installPath, OsuGameBase.CLIENT_DATABASE_FILENAME);
+
+        /// <summary>
+        /// Whether the database of an installation is currently open, by this or another process.
+        /// </summary>
+        /// <remarks>
+        /// Realm opens its database with sharing enabled, so the only way to notice another open is to ask for exclusive
+        /// access to the file: that only succeeds when nothing else holds it. On Windows the sharing violation is
+        /// authoritative; on other platforms sharing is advisory, in which case the open itself reports the problem later.
+        /// </remarks>
+        public static bool IsDatabaseInUse(string databasePath)
+        {
+            if (!File.Exists(databasePath))
+                return false;
+
+            try
+            {
+                using (new FileStream(databasePath, FileMode.Open, FileAccess.Read, FileShare.None))
+                    return false;
+            }
+            catch (IOException)
+            {
+                return true;
+            }
+            catch (Exception)
+            {
+                // a database which cannot be probed at all is left for the open itself to report on.
+                return false;
+            }
+        }
 
         /// <summary>
         /// The absolute path of a file in the installation's file store.
@@ -73,6 +115,8 @@ namespace osu.Game.IO
 
         private RealmConfiguration? configuration;
         private string? temporaryDirectory;
+        private RealmConfiguration? writableConfiguration;
+        private Exception? lastOpenFailure;
         private bool disposed;
 
         /// <summary>
@@ -82,10 +126,26 @@ namespace osu.Game.IO
         /// Realm contexts are thread-confined, so every consumer should open (and dispose) its own context.
         /// </remarks>
         /// <exception cref="ObjectDisposedException">The storage was already disposed.</exception>
-        public Realm OpenRealm()
-        {
-            RealmConfiguration resolved;
+        public Realm OpenRealm() => OpenRealm(false);
 
+        /// <summary>
+        /// Open a new realm context for the installation's database, optionally with write access.
+        /// </summary>
+        /// <remarks>
+        /// Realm contexts are thread-confined, so every consumer should open (and dispose) its own context.
+        /// </remarks>
+        /// <param name="writable">
+        /// Whether the database should be opened for writing. Only possible when this build understands the schema of
+        /// the installation's database, as anything else would rewrite the other installation's data.
+        /// </param>
+        /// <exception cref="ObjectDisposedException">The storage was already disposed.</exception>
+        /// <exception cref="NotSupportedException">
+        /// Write access was requested for a database created by a different version of the game.
+        /// </exception>
+        public Realm OpenRealm(bool writable) => Realm.GetInstance(resolveConfiguration(writable));
+
+        private RealmConfiguration resolveConfiguration(bool writable)
+        {
             // Multiple consumers (the per-content counts, the readability check) may open the database at the same time.
             // Resolving the configuration can copy the whole database, so it may only ever happen once.
             lock (configurationLock)
@@ -93,10 +153,23 @@ namespace osu.Game.IO
                 // A late caller would otherwise create another temporary copy which nothing cleans up again.
                 ObjectDisposedException.ThrowIf(disposed, this);
 
-                resolved = configuration ??= buildConfiguration();
-            }
+                RealmConfiguration readable = configuration ??= buildConfiguration();
 
-            return Realm.GetInstance(resolved);
+                if (!writable)
+                    return readable;
+
+                if (temporaryDirectory != null || SourceSchemaVersion != RealmAccess.SCHEMA_VERSION)
+                {
+                    throw new NotSupportedException(
+                        @"The database of the selected installation was created by a different version of the game, so it cannot be written to.");
+                }
+
+                return writableConfiguration ??= new RealmConfiguration(readable.DatabasePath)
+                {
+                    IsReadOnly = false,
+                    SchemaVersion = readable.SchemaVersion,
+                };
+            }
         }
 
         private RealmConfiguration buildConfiguration()
@@ -107,11 +180,18 @@ namespace osu.Game.IO
             ulong schemaVersion = RealmAccess.SCHEMA_VERSION;
 
             // Best case: the installation is compatible with this build, and can be read in place without touching anything.
-            if (canOpenRealm(DatabasePath, readOnly: true, ref schemaVersion))
+            if (canOpenRealm(DatabasePath, readOnly: true, ref schemaVersion, out lastOpenFailure))
             {
                 Logger.Log($@"Database of the installation at {InstallPath} can be read in place.", LoggingTarget.Database);
+                SourceSchemaVersion = schemaVersion;
                 return createConfiguration(DatabasePath, readOnly: true, schemaVersion);
             }
+
+            // Only a database which was written by a different schema can be helped by upgrading a copy of it. Anything else
+            // (the database being held by another client, a permission or a filesystem problem) would just be copied into a
+            // snapshot which silently disagrees with the installation, so it is reported instead.
+            if (schemaVersion == RealmAccess.SCHEMA_VERSION)
+                throw new LazerStorageUnavailableException(DatabasePath, lastOpenFailure);
 
             // Otherwise the schema is upgraded on a copy. A version increase is required for realm to accept
             // that properties/classes only known to the other client are dropped.
@@ -135,8 +215,8 @@ namespace osu.Game.IO
 
                 Logger.Log($@"Upgrading a copy of the database of installation at {InstallPath} (schema version {schemaVersion} -> {targetVersion}).", LoggingTarget.Database);
 
-                if (!canOpenRealm(temporaryDatabase, readOnly: false, ref targetVersion))
-                    throw new InvalidOperationException(@"The database of the selected installation could not be read, as it was created by an incompatible version.");
+                if (!canOpenRealm(temporaryDatabase, readOnly: false, ref targetVersion, out Exception? failure))
+                    throw new LazerStorageUnavailableException(temporaryDatabase, failure);
             }
             catch
             {
@@ -147,6 +227,7 @@ namespace osu.Game.IO
             }
 
             temporaryDirectory = directory;
+            SourceSchemaVersion = schemaVersion;
             return createConfiguration(temporaryDatabase, readOnly: false, targetVersion);
         }
 
@@ -173,8 +254,10 @@ namespace osu.Game.IO
             MigrationCallback = readOnly ? null : (_, _) => { },
         };
 
-        private static bool canOpenRealm(string databasePath, bool readOnly, ref ulong schemaVersion)
+        private static bool canOpenRealm(string databasePath, bool readOnly, ref ulong schemaVersion, out Exception? failure)
         {
+            failure = null;
+
             for (int attempt = 0; attempt < 2; attempt++)
             {
                 try
@@ -185,8 +268,10 @@ namespace osu.Game.IO
 
                     return true;
                 }
-                catch (RealmException e)
+                catch (Exception e)
                 {
+                    failure = e;
+
                     // The installation was created by a client with a different schema version.
                     // Realm only reports the version it found in the exception message, so retry once with that version.
                     if (attempt == 0 && tryGetExistingSchemaVersion(e, out ulong existingVersion))
@@ -205,7 +290,7 @@ namespace osu.Game.IO
 
         private static readonly Regex existing_schema_version_pattern = new Regex(@"last set version (\d+)", RegexOptions.Compiled);
 
-        private static bool tryGetExistingSchemaVersion(RealmException exception, out ulong version)
+        private static bool tryGetExistingSchemaVersion(Exception exception, out ulong version)
         {
             version = 0;
 
@@ -230,6 +315,27 @@ namespace osu.Game.IO
 
             if (directory != null)
                 tryDeleteDirectory(directory);
+        }
+    }
+
+    /// <summary>
+    /// Thrown when the database of an installation cannot be opened, and copying it would not help either.
+    /// </summary>
+    /// <remarks>
+    /// This is the case when the database is held by another client, or when it cannot be read for reasons which have
+    /// nothing to do with its schema. Its message is meant to be shown to the user.
+    /// </remarks>
+    public class LazerStorageUnavailableException : Exception
+    {
+        /// <summary>
+        /// The database which could not be opened.
+        /// </summary>
+        public string DatabasePath { get; }
+
+        public LazerStorageUnavailableException(string databasePath, Exception? cause)
+            : base($@"The database at {databasePath} could not be opened. It is most likely in use by another running client.", cause)
+        {
+            DatabasePath = databasePath;
         }
     }
 }
