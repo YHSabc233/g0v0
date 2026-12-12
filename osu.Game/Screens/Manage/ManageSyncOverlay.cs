@@ -321,63 +321,30 @@ namespace osu.Game.Screens.Manage
         /// <summary>
         /// A single difference, ticked by default.
         /// </summary>
-        private partial class ManageSyncRow : OsuClickableContainer
+        private partial class ManageSyncRow : CompactCheckbox
         {
             public readonly ManageSyncItem Item;
             public readonly BindableBool Selected = new BindableBool(true);
-
-            private readonly SpriteIcon icon;
-
-            [Resolved]
-            private OverlayColourProvider colours { get; set; } = null!;
 
             public ManageSyncRow(ManageSyncItem item)
             {
                 Item = item;
 
                 RelativeSizeAxes = Axes.X;
+                Width = 1;
                 Height = 30;
+                Current = Selected;
 
-                Child = new GridContainer
+                Indicator.Anchor = Anchor.CentreLeft;
+                Indicator.Origin = Anchor.CentreLeft;
+                Indicator.X = 7;
+
+                AddInternal(new Container
                 {
                     RelativeSizeAxes = Axes.Both,
-                    ColumnDimensions = new[]
-                    {
-                        new Dimension(GridSizeMode.Absolute, 28),
-                        new Dimension(),
-                    },
-                    Content = new[]
-                    {
-                        new Drawable?[]
-                        {
-                            new Container
-                            {
-                                RelativeSizeAxes = Axes.Both,
-                                Child = icon = new SpriteIcon
-                                {
-                                    Anchor = Anchor.Centre,
-                                    Origin = Anchor.Centre,
-                                    Size = new Vector2(13),
-                                },
-                            },
-                            new Container
-                            {
-                                RelativeSizeAxes = Axes.Both,
-                                Child = new ManageRowText(12) { Anchor = Anchor.CentreLeft, Origin = Anchor.CentreLeft, Text = item.Name },
-                            },
-                        },
-                    },
-                };
-
-                Action = () => Selected.Value = !Selected.Value;
-            }
-
-            protected override void LoadComplete()
-            {
-                base.LoadComplete();
-
-                Selected.BindValueChanged(selected => icon.Icon = selected.NewValue ? FontAwesome.Regular.CheckSquare : FontAwesome.Regular.Square, true);
-                icon.Colour = colours.Content2;
+                    Padding = new MarginPadding { Left = 28 },
+                    Child = new ManageRowText(12) { Anchor = Anchor.CentreLeft, Origin = Anchor.CentreLeft, Text = item.Name },
+                });
             }
         }
     }

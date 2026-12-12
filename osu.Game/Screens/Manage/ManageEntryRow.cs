@@ -15,6 +15,7 @@ using osu.Game.Graphics;
 using osu.Game.Graphics.Containers;
 using osu.Game.Graphics.Sprites;
 using osu.Game.Graphics.UserInterface;
+using osu.Game.Graphics.UserInterfaceV2;
 using osu.Game.Overlays;
 using osuTK;
 
@@ -28,9 +29,8 @@ namespace osu.Game.Screens.Manage
     {
         public const float ROW_HEIGHT = 38;
 
-        protected const float SELECT_WIDTH = 30;
-        protected const float EXPAND_WIDTH = 22;
-        protected const float ACTION_SIZE = 26;
+        private const float select_width = 28;
+        private const float expand_width = 22;
 
         /// <summary>
         /// The key of the entry this row represents.
@@ -58,10 +58,7 @@ namespace osu.Game.Screens.Manage
 
         private readonly Box background;
         private readonly Container rowContent;
-        private readonly Container expansion;
-        private readonly SpriteIcon? expandIcon;
-
-        private readonly Container? selection;
+        public bool CanSelect { get; }
 
         [Resolved]
         private OverlayColourProvider colours { get; set; } = null!;
@@ -71,12 +68,49 @@ namespace osu.Game.Screens.Manage
             Key = key;
             DisplayName = displayName;
             SearchText = searchText;
+            CanSelect = selectable;
 
             RelativeSizeAxes = Axes.X;
             AutoSizeAxes = Axes.Y;
 
-            Container? expand;
-            Container? select;
+            SpriteIcon? expandIcon = null;
+            var expansion = new Container
+            {
+                RelativeSizeAxes = Axes.X,
+                AutoSizeAxes = Axes.Y,
+                Alpha = 0,
+                Padding = new MarginPadding { Left = (selectable ? select_width : 0) + expand_width, Bottom = 6 },
+            };
+
+            CompactCheckbox? checkbox = null;
+
+            if (selectable)
+            {
+                checkbox = new CompactCheckbox
+                {
+                    RelativeSizeAxes = Axes.Both,
+                    Size = Vector2.One,
+                    Current = Selected,
+                };
+            }
+
+            OsuClickableContainer? expandButton = null;
+
+            if (expandable)
+            {
+                expandButton = new OsuClickableContainer
+                {
+                    RelativeSizeAxes = Axes.Both,
+                    Action = () => Expanded.Value = !Expanded.Value,
+                    Child = expandIcon = new SpriteIcon
+                    {
+                        Anchor = Anchor.Centre,
+                        Origin = Anchor.Centre,
+                        Size = new Vector2(10),
+                        Icon = FontAwesome.Solid.CaretRight,
+                    },
+                };
+            }
 
             AddInternal(background = new Box
             {
@@ -94,43 +128,21 @@ namespace osu.Game.Screens.Manage
                     new GridContainer
                     {
                         RelativeSizeAxes = Axes.X,
-                        AutoSizeAxes = Axes.Y,
+                        // Relative-height cells and hidden controls cannot provide the row's intrinsic height.
+                        Height = ROW_HEIGHT,
                         ColumnDimensions = new[]
                         {
-                            new Dimension(GridSizeMode.Absolute, selectable ? SELECT_WIDTH : 0),
-                            new Dimension(GridSizeMode.Absolute, expandable ? EXPAND_WIDTH : 0),
+                            new Dimension(GridSizeMode.Absolute, selectable ? select_width : 0),
+                            new Dimension(GridSizeMode.Absolute, expandable ? expand_width : 0),
                             new Dimension(),
                             new Dimension(GridSizeMode.AutoSize),
                         },
-                        RowDimensions = new[] { new Dimension(GridSizeMode.AutoSize) },
                         Content = new[]
                         {
                             new Drawable?[]
                             {
-                                select = new Container
-                                {
-                                    RelativeSizeAxes = Axes.Y,
-                                    Child = new ManageSelectionToggle(Selected) { Anchor = Anchor.CentreLeft, Origin = Anchor.CentreLeft },
-                                },
-                                expand = new Container
-                                {
-                                    // RelativeSizeAxes = Axes.Y,
-                                    Height = ROW_HEIGHT,
-                                    Child = new OsuClickableContainer
-                                    {
-                                        Anchor = Anchor.CentreLeft,
-                                        Origin = Anchor.CentreLeft,
-                                        Size = new Vector2(EXPAND_WIDTH, ROW_HEIGHT),
-                                        Action = () => Expanded.Value = !Expanded.Value,
-                                        Child = expandIcon = new SpriteIcon
-                                        {
-                                            Anchor = Anchor.Centre,
-                                            Origin = Anchor.Centre,
-                                            Size = new Vector2(10),
-                                            Icon = FontAwesome.Solid.CaretRight,
-                                        },
-                                    },
-                                },
+                                checkbox,
+                                expandButton,
                                 rowContent = new Container { RelativeSizeAxes = Axes.Both },
                                 Actions = new FillFlowContainer
                                 {
@@ -145,29 +157,12 @@ namespace osu.Game.Screens.Manage
                             },
                         },
                     },
-                    expansion = new Container
-                    {
-                        RelativeSizeAxes = Axes.X,
-                        AutoSizeAxes = Axes.Y,
-                        Alpha = 0,
-                        Padding = new MarginPadding { Left = SELECT_WIDTH + EXPAND_WIDTH, Bottom = 6 },
-                    },
+                    expansion,
                 },
             });
 
-            if (select != null)
+            if (expandIcon != null)
             {
-                selection = select;
-
-                selection.Alpha = 0;
-
-                Selected.BindValueChanged(_ => updateSelectionVisuals(), true);
-            }
-
-            if (expand != null)
-            {
-                expand.Alpha = expandable ? 1 : 0;
-
                 Expanded.BindValueChanged(_ =>
                 {
                     expansion.Alpha = Expanded.Value ? 1 : 0;
@@ -176,10 +171,9 @@ namespace osu.Game.Screens.Manage
                     if (Expanded.Value)
                         AddExpansionContent(expansion);
 
-                    expandIcon?.Icon = Expanded.Value ? FontAwesome.Solid.CaretDown : FontAwesome.Solid.CaretRight;
+                    expandIcon.Icon = Expanded.Value ? FontAwesome.Solid.CaretDown : FontAwesome.Solid.CaretRight;
                 });
             }
-
         }
 
         [BackgroundDependencyLoader]
@@ -200,87 +194,30 @@ namespace osu.Game.Screens.Manage
         }
 
         /// <summary>
-        /// Whether the row can be selected at all.
-        /// </summary>
-        protected bool Selectable => selection != null;
-
-        /// <summary>
-        /// Whether the row takes part in the transfer buttons, as seen by their owners.
-        /// </summary>
-        public bool CanSelect => Selectable;
-
-        /// <summary>
         /// Whether the row is currently ticked, and therefore part of the entries the transfer buttons act on.
         /// </summary>
         public bool IsSelected => CanSelect && Selected.Value;
-
-        protected void SetSelectable(bool selectable)
-        {
-            if (selection == null)
-                return;
-
-            if (!selectable)
-                Selected.Value = false;
-
-            selection.FadeTo(selectable ? 1 : 0, 100);
-        }
 
         protected override void LoadComplete()
         {
             base.LoadComplete();
 
             background.Colour = colours.Background3;
-            updateSelectionVisuals();
+            Selected.BindValueChanged(_ => updateBackground(), true);
         }
 
-        private void updateSelectionVisuals()
-        {
-            if (!IsLoaded || selection == null)
-                return;
-
-            selection.Alpha = Selected.Value ? 1 : 0;
-        }
+        private void updateBackground() => background.FadeTo(IsHovered ? 0.6f : IsSelected ? 0.4f : 0, 100, Easing.OutQuint);
 
         protected override bool OnHover(HoverEvent e)
         {
-            background.FadeTo(0.6f, 100, Easing.OutQuint);
+            updateBackground();
             return false;
         }
 
         protected override void OnHoverLost(HoverLostEvent e)
         {
-            background.FadeTo(Selected.Value ? 0.4f : 0, 200, Easing.OutQuint);
+            updateBackground();
             base.OnHoverLost(e);
-        }
-
-        /// <summary>
-        /// A tick box used to include the row in the entries the transfer buttons act on.
-        /// </summary>
-        private partial class ManageSelectionToggle : OsuClickableContainer
-        {
-            private readonly SpriteIcon icon;
-
-            public ManageSelectionToggle(BindableBool selected)
-            {
-                Size = new Vector2(SELECT_WIDTH, ROW_HEIGHT);
-
-                Add(icon = new SpriteIcon
-                {
-                    Anchor = Anchor.Centre,
-                    Origin = Anchor.Centre,
-                    Size = new Vector2(14),
-                });
-
-                selected.BindValueChanged(s => icon.Icon = s.NewValue ? FontAwesome.Regular.CheckSquare : FontAwesome.Regular.Square, true);
-
-                Action = () => selected.Value = !selected.Value;
-            }
-
-            [BackgroundDependencyLoader]
-            private void load(OverlayColourProvider colours)
-            {
-                icon.Colour = colours.Content1;
-            }
         }
     }
 

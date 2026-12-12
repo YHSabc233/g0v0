@@ -2,12 +2,14 @@
 // See the LICENCE file in the repository root for full licence text.
 
 using System;
+using osu.Framework.Allocation;
 using osu.Framework.Graphics;
 using osu.Framework.Graphics.Containers;
 using osu.Framework.Graphics.Sprites;
 using osu.Game.Graphics.UserInterface;
 using osu.Game.Graphics.UserInterfaceV2;
 using osu.Game.Localisation;
+using osu.Game.Overlays;
 using osu.Game.Overlays.Dialog;
 
 namespace osu.Game.Screens.Manage
@@ -17,6 +19,9 @@ namespace osu.Game.Screens.Manage
     /// </summary>
     public partial class ManageSettingEditDialog : PopupDialog
     {
+        [Cached]
+        private readonly OverlayColourProvider colours = new OverlayColourProvider(OverlayColourScheme.Blue);
+
         public ManageSettingEditDialog(ManageSettingEntry setting, Action<string> onSave)
         {
             HeaderText = ManageScreenStrings.EditSetting(setting.Key);

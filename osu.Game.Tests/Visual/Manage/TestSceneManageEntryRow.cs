@@ -1,6 +1,7 @@
 // Copyright (c) GooGuTeam. Licensed under the MIT Licence.
 // See the LICENCE file in the repository root for full licence text.
 
+using System;
 using System.Linq;
 using System.Threading.Tasks;
 using NUnit.Framework;
@@ -8,14 +9,16 @@ using osu.Framework.Allocation;
 using osu.Framework.Graphics;
 using osu.Framework.Graphics.Containers;
 using osu.Framework.Testing;
+using osu.Game.Graphics.UserInterfaceV2;
 using osu.Game.Overlays;
 using osu.Game.Screens.Manage;
 using osuTK;
+using osuTK.Input;
 
 namespace osu.Game.Tests.Visual.Manage
 {
     [TestFixture]
-    public partial class TestSceneManageEntryRow : OsuTestScene
+    public partial class TestSceneManageEntryRow : OsuManualInputManagerTestScene
     {
         [Cached]
         private readonly OverlayColourProvider colours = new OverlayColourProvider(OverlayColourScheme.Blue);
@@ -23,6 +26,59 @@ namespace osu.Game.Tests.Visual.Manage
         private const float list_width = 420;
 
         private ManageBeatmapSetRow row = null!;
+
+        [Test]
+        public void TestNonExpandableRows()
+        {
+            ManageEntryRow[] rows = null!;
+
+            AddStep("show non-expandable rows", () =>
+            {
+                var actions = new TestActions();
+                rows = Enumerable.Range(1, 2).SelectMany(i => new ManageEntryRow[]
+                {
+                    new ManageSkinRow(new ManageSkinEntry { Name = $"Skin {i}", Creator = "Tester" }, actions),
+                    new ManageSettingRow(new ManageSettingEntry { Name = $"Setting {i}", Value = "true", Type = ManageSettingType.Boolean }, actions),
+                    new ManageScoreRow(new ManageScoreEntry { BeatmapName = $"Replay {i}", Player = "Tester" }, actions),
+                    new ManageRulesetRow(new ManageRulesetEntry { Name = $"Ruleset {i}", CanToggle = true }, actions),
+                }).ToArray();
+
+                Child = new FillFlowContainer
+                {
+                    Anchor = Anchor.Centre,
+                    Origin = Anchor.Centre,
+                    Width = 760,
+                    AutoSizeAxes = Axes.Y,
+                    Direction = FillDirection.Vertical,
+                    Spacing = new Vector2(0, 1),
+                    Children = rows,
+                };
+            });
+
+            AddUntilStep("rows loaded", () => rows.All(r => r.IsLoaded));
+            AddUntilStep("rows have their full height", () => rows.All(r => Math.Abs(r.DrawHeight - ManageEntryRow.ROW_HEIGHT) < 0.01f));
+            AddAssert("rows do not overlap", () => rows.Zip(rows.Skip(1)).All(pair =>
+                pair.First.ScreenSpaceDrawQuad.BottomLeft.Y <= pair.Second.ScreenSpaceDrawQuad.TopLeft.Y));
+        }
+
+        [Test]
+        public void TestRowCheckbox()
+        {
+            CompactCheckbox checkbox() => row.ChildrenOfType<CompactCheckbox>().Single();
+
+            AddStep("create row", () => Child = row = createRow("12345", "Test Song"));
+            AddUntilStep("unchecked checkbox visible", () => row.ChildrenOfType<CompactCheckbox>().SingleOrDefault() is { IsLoaded: true, IsPresent: true } && !row.IsSelected);
+            AddStep("move to checkbox", () => InputManager.MoveMouseTo(checkbox()));
+            AddStep("check row", () => InputManager.Click(MouseButton.Left));
+            AddAssert("row selected without expanding", () => row.IsSelected && !row.Expanded.Value);
+            AddStep("uncheck row", () => InputManager.Click(MouseButton.Left));
+            AddAssert("row unselected", () => !row.IsSelected);
+            AddStep("select through the row bindable", () => row.Selected.Value = true);
+            AddAssert("checkbox checked", () => checkbox().Current.Value);
+            AddStep("disable checkbox", () => row.Selected.Disabled = true);
+            AddStep("click disabled checkbox", () => InputManager.Click(MouseButton.Left));
+            AddAssert("row still selected", () => row.IsSelected);
+        }
 
         [Test]
         public void TestLongTitleScrollsWithinItsCell()
