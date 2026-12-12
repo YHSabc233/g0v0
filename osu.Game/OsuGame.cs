@@ -2093,7 +2093,7 @@ namespace osu.Game
         {
             base.UpdateAfterChildren();
 
-            Toolbar?.UseV2ResultsStyle.Value = ScreenStack.CurrentScreen is ResultsScreen v2Results && v2Results.Presentation.Value == ResultsPresentation.V2;
+            Toolbar?.UseV2ResultsStyle.Value = ScreenStack.CurrentScreen is ResultsScreen v2Results && v2Results.Presentation.Value is ResultsPresentation.V2 or ResultsPresentation.Argon;
 
             ScreenOffsetContainer.Padding = new MarginPadding { Top = toolbarOffset };
             overlayOffsetContainer.Padding = new MarginPadding { Top = toolbarOffset };

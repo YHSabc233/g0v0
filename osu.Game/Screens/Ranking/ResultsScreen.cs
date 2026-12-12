@@ -82,6 +82,7 @@ namespace osu.Game.Screens.Ranking
             {
                 ResultsScreenStyle.Default => ResultsPresentation.Default,
                 ResultsScreenStyle.V2 => ResultsPresentation.V2,
+                ResultsScreenStyle.Argon => ResultsPresentation.Argon,
                 ResultsScreenStyle.Legacy => ResultsPresentation.Legacy,
                 _ => skinManager.GetResultsPresentation(),
             };
@@ -204,6 +205,7 @@ namespace osu.Game.Screens.Ranking
                     {
                         Presentation = { BindTarget = presentation },
                         LayoutSkin = layoutSkin,
+                        UseArgonLayout = style == ResultsScreenStyle.Argon,
                     }
                     : directBody = new ClassicResultsBody(this, allowRetryBindable.Value),
             };
@@ -262,7 +264,7 @@ namespace osu.Game.Screens.Ranking
             {
                 skinnableView.ChromeStateChanged += updateChrome;
 
-                if (skinnableView.LayoutSkin == null)
+                if (skinnableView.LayoutSkin == null && !skinnableView.UseArgonLayout)
                 {
                     currentSkin.BindTo(skins.CurrentSkin);
                     currentSkin.BindValueChanged(_ => updatePresentation());
@@ -354,29 +356,11 @@ namespace osu.Game.Screens.Ranking
         /// </summary>
         private void updateChrome()
         {
-            bool showsGlobalBackButton;
-
-            switch (presentation.Value)
+            if (skinnableView?.HasArgonFooter != true)
             {
-                case ResultsPresentation.V2:
-                case ResultsPresentation.Legacy:
-                    showsGlobalBackButton = false;
-                    break;
-
-                case ResultsPresentation.Custom:
-                    // the argon footer takes the global footer over itself.
-                    if (skinnableView?.HasArgonFooter == true)
-                        return;
-
-                    showsGlobalBackButton = true;
-                    break;
-
-                default:
-                    showsGlobalBackButton = true;
-                    break;
+                bool showsGlobalBackButton = presentation.Value is not (ResultsPresentation.V2 or ResultsPresentation.Legacy);
+                SetFooterContent(ScreenFooterContent.Legacy(showBackButton: showsGlobalBackButton));
             }
-
-            SetFooterContent(ScreenFooterContent.Legacy(showBackButton: showsGlobalBackButton));
 
             if (hasEntered && this.IsCurrentScreen())
                 ApplyToBackground(b => b.BlurAmount.Value = backgroundBlur);
@@ -594,6 +578,7 @@ namespace osu.Game.Screens.Ranking
                 this.FadeOut(100);
 
             rankApplauseSound?.Stop();
+            skinnableView?.StopRankAudio();
             return false;
         }
 

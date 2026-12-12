@@ -270,6 +270,11 @@ namespace osu.Game.Localisation
         public static LocalisableString V2ResultsStyle => new TranslatableString(getKey(@"v2_results_style"), @"g0v0 V2");
 
         /// <summary>
+        /// "Argon (New)"
+        /// </summary>
+        public static LocalisableString ArgonResultsStyle => new TranslatableString(getKey(@"argon_results_style"), @"Argon (New)");
+
+        /// <summary>
         /// "Torii (Legacy)"
         /// </summary>
         public static LocalisableString LegacyResultsStyle => new TranslatableString(getKey(@"legacy_results_style"), @"Torii (Legacy)");

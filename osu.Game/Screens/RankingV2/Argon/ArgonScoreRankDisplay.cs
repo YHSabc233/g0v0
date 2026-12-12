@@ -208,6 +208,12 @@ namespace osu.Game.Screens.RankingV2.Argon
 
         private void updateState()
         {
+            if (gradedCircles != null)
+            {
+                StopAudio();
+                FinishAnimating();
+            }
+
             var scoreProcessor = score.Value.Ruleset.CreateInstance().CreateScoreProcessor();
 
             gradedCirclesContainer.Child = gradedCircles = new GradedCirclesV2(scoreProcessor)
@@ -514,6 +520,23 @@ namespace osu.Game.Screens.RankingV2.Argon
 
             if (scheduledApplause?.State == ScheduledDelegate.RunState.Waiting)
                 scheduledApplause.RunTask();
+
+            stopEffects();
+        }
+
+        internal void StopAudio()
+        {
+            scheduledApplause?.Cancel();
+            stopEffects();
+            applauseDSound.Stop();
+            applauseCSound.Stop();
+            applauseBSound.Stop();
+            applauseASound.Stop();
+            applauseSSound.Stop();
+        }
+
+        private void stopEffects()
+        {
             Scheduler.CancelDelayedTasks();
 
             isTicking = false;

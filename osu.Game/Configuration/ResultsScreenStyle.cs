@@ -19,5 +19,8 @@ namespace osu.Game.Configuration
 
         [LocalisableDescription(typeof(UserInterfaceStrings), nameof(UserInterfaceStrings.FollowSkinResultsStyle))]
         FollowSkin,
+
+        [LocalisableDescription(typeof(UserInterfaceStrings), nameof(UserInterfaceStrings.ArgonResultsStyle))]
+        Argon,
     }
 }

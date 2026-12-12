@@ -4,6 +4,8 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
 using osu.Framework.Allocation;
 using osu.Framework.Bindables;
 using osu.Framework.Extensions.Color4Extensions;
@@ -15,6 +17,7 @@ using osu.Framework.Graphics.Primitives;
 using osu.Framework.Graphics.Shapes;
 using osu.Framework.Graphics.Sprites;
 using osu.Framework.Input.Events;
+using osu.Framework.Logging;
 using osu.Game.Beatmaps;
 using osu.Game.Graphics;
 using osu.Game.Graphics.Containers;
@@ -23,6 +26,7 @@ using osu.Game.Graphics.UserInterface;
 using osu.Game.Localisation;
 using osu.Game.Online.API;
 using osu.Game.Recording.Export;
+using osu.Game.Rulesets.Difficulty;
 using osu.Game.Rulesets.Mods;
 using osu.Game.Scoring;
 using osu.Game.Screens.Ranking;
@@ -98,6 +102,17 @@ namespace osu.Game.Screens.RankingV2
         private OsuColour colours { get; set; } = null!;
 
         private readonly IBindable<IScoreInfo> scoreCopy = new Bindable<IScoreInfo>();
+
+        [Cached(typeof(IBindable<StarDifficulty>))]
+        private readonly Bindable<StarDifficulty> starDifficulty = new Bindable<StarDifficulty>();
+
+        [Cached(typeof(IBindable<double?>))]
+        private readonly Bindable<double?> calculatedPerformance = new Bindable<double?>();
+
+        [Resolved]
+        private BeatmapDifficultyCache difficultyCache { get; set; } = null!;
+
+        private CancellationTokenSource? calculationCancellation;
         private readonly IBindable<ResultsV2OverlayMode> activeOverlay = new Bindable<ResultsV2OverlayMode>();
 
         private ResultsLayer backgroundLayer = null!;
@@ -138,13 +153,19 @@ namespace osu.Game.Screens.RankingV2
         private bool componentsLoaded => Layers.All(l => l.ComponentsLoaded);
 
         internal Skin? LayoutSkin { get; init; }
+        internal bool UseArgonLayout { get; init; }
 
         [BackgroundDependencyLoader]
         private void load()
         {
+            pageLayer = new ResultsLayer(GlobalSkinnableContainers.Results, LayoutSkin, UseArgonLayout)
+            {
+                RelativeSizeAxes = UseArgonLayout ? Axes.Both : Axes.X,
+            };
+
             InternalChildren =
             [
-                backgroundLayer = new ResultsLayer(GlobalSkinnableContainers.ResultsBackground, LayoutSkin)
+                backgroundLayer = new ResultsLayer(GlobalSkinnableContainers.ResultsBackground, LayoutSkin, UseArgonLayout)
                 {
                     RelativeSizeAxes = Axes.Both,
                 },
@@ -158,13 +179,12 @@ namespace osu.Game.Screens.RankingV2
                     Child = scrollContent = new Container
                     {
                         RelativeSizeAxes = Axes.X,
-                        Child = pageLayer = new ResultsLayer(GlobalSkinnableContainers.Results, LayoutSkin)
-                        {
-                            RelativeSizeAxes = Axes.X,
-                        },
+                        Child = UseArgonLayout
+                            ? new DrawSizePreservingFillContainer { TargetDrawSize = new Vector2(1280, 720), Child = pageLayer }
+                            : pageLayer,
                     },
                 },
-                foregroundLayer = new ResultsLayer(GlobalSkinnableContainers.ResultsForeground, LayoutSkin)
+                foregroundLayer = new ResultsLayer(GlobalSkinnableContainers.ResultsForeground, LayoutSkin, UseArgonLayout)
                 {
                     RelativeSizeAxes = Axes.Both,
                 },
@@ -239,6 +259,13 @@ namespace osu.Game.Screens.RankingV2
             // reaches down to the lowest component, which may hang below it. (the page's height does not depend on its components,
             // so this does not feed back into itself.)
             float viewport = Scroll.DrawHeight;
+
+            if (UseArgonLayout)
+            {
+                scrollContent.Height = viewport;
+                return;
+            }
+
             float bottom = viewport;
 
             // ranking-panel) reaches down.
@@ -267,6 +294,7 @@ namespace osu.Game.Screens.RankingV2
                 return;
 
             updateChromeState();
+            updateScoreAnalysis();
 
             if (pendingEntranceAnimation)
             {
@@ -278,9 +306,70 @@ namespace osu.Game.Screens.RankingV2
         private void onScoreChanged()
         {
             updateScoreMods();
+            updateScoreAnalysis();
 
             if (displayedOverlay != ResultsV2OverlayMode.None)
                 rebuildOverlayContent(displayedOverlay);
+        }
+
+        private void updateScoreAnalysis()
+        {
+            calculationCancellation?.Cancel();
+            calculationCancellation?.Dispose();
+            calculationCancellation = null;
+
+            var selectedScore = score.Value;
+            starDifficulty.Value = new StarDifficulty(selectedScore?.Beatmap?.StarRating ?? 0, 0);
+            calculatedPerformance.Value = null;
+
+            if (!componentsLoaded || selectedScore?.Beatmap == null || !Components.Any(c => c is ArgonBeatmapInfoPanel or ArgonScoreStatisticsGrid))
+                return;
+
+            var snapshot = selectedScore is ScoreInfo localScore ? localScore.DeepClone() : selectedScore;
+            var ruleset = snapshot.Ruleset.CreateInstance();
+            var mods = snapshot.Mods.Select(mod => mod.ToMod(ruleset)).ToArray();
+            var token = (calculationCancellation = new CancellationTokenSource()).Token;
+            var difficulty = difficultyCache.GetDifficultyAsync(snapshot.Beatmap!, snapshot.Ruleset, mods, token);
+            _ = updateScoreAnalysisAsync(snapshot, difficulty, token);
+
+            async Task updateScoreAnalysisAsync(IScoreInfo scoreSnapshot, Task<StarDifficulty?> difficultyTask, CancellationToken cancellationToken)
+            {
+                try
+                {
+                    if (await difficultyTask.ConfigureAwait(false) is not StarDifficulty stars || cancellationToken.IsCancellationRequested)
+                        return;
+
+                    Schedule(() =>
+                    {
+                        if (!cancellationToken.IsCancellationRequested)
+                            starDifficulty.Value = stars;
+                    });
+
+                    if (scoreSnapshot is not ScoreInfo scoreInfo || scoreInfo.PP.HasValue || stars.DifficultyAttributes == null)
+                        return;
+
+                    var calculator = ModSpecificCalculation.CreatePerformanceCalculator(ruleset);
+                    if (calculator == null)
+                        return;
+
+                    var performance = await calculator.CalculateAsync(scoreInfo, stars.DifficultyAttributes, cancellationToken).ConfigureAwait(false);
+                    if (!double.IsFinite(performance.Total) || cancellationToken.IsCancellationRequested)
+                        return;
+
+                    Schedule(() =>
+                    {
+                        if (!cancellationToken.IsCancellationRequested)
+                            calculatedPerformance.Value = performance.Total;
+                    });
+                }
+                catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+                {
+                }
+                catch (Exception exception)
+                {
+                    Logger.Error(exception, "Could not calculate results difficulty or performance.");
+                }
+            }
         }
 
         private void updateScoreMods()
@@ -398,7 +487,16 @@ namespace osu.Game.Screens.RankingV2
                 return true;
             }
 
+            if (Presentation.Value == ResultsPresentation.Argon && !ProgressAnimation())
+                return true;
+
             return display?.OnBack() == true;
+        }
+
+        internal void StopRankAudio()
+        {
+            foreach (var rank in Components.OfType<ArgonScoreRankDisplay>())
+                rank.StopAudio();
         }
 
         /// <summary>
@@ -703,6 +801,9 @@ namespace osu.Game.Screens.RankingV2
 
         protected override void Dispose(bool isDisposing)
         {
+            calculationCancellation?.Cancel();
+            calculationCancellation?.Dispose();
+
             foreach (var layer in new[] { backgroundLayer, pageLayer, foregroundLayer })
             {
                 if (layer.IsNotNull())
@@ -719,16 +820,32 @@ namespace osu.Game.Screens.RankingV2
         private partial class ResultsLayer : SkinnableContainer
         {
             private readonly Skin? layoutSkin;
+            private readonly GlobalSkinnableContainers target;
+            private readonly bool useArgonLayout;
 
-            public ResultsLayer(GlobalSkinnableContainers target, Skin? layoutSkin)
+            public ResultsLayer(GlobalSkinnableContainers target, Skin? layoutSkin, bool useArgonLayout)
                 : base(new GlobalSkinnableContainerLookup(target))
             {
                 this.layoutSkin = layoutSkin;
+                this.target = target;
+                this.useArgonLayout = useArgonLayout;
             }
 
-            internal override bool IsEditable => layoutSkin == null;
+            internal override bool IsEditable => layoutSkin == null && !useArgonLayout;
 
-            protected override Container? GetLayout() => layoutSkin == null ? base.GetLayout() : layoutSkin.GetDrawableComponent(Lookup) as Container;
+            protected override Container? GetLayout()
+            {
+                if (useArgonLayout)
+                    return target == GlobalSkinnableContainers.Results ? new ArgonResultsLayout() : null;
+
+                return layoutSkin == null ? base.GetLayout() : layoutSkin.GetDrawableComponent(Lookup) as Container;
+            }
+
+            protected override void SkinChanged(ISkinSource skin)
+            {
+                if (!useArgonLayout || !ComponentsLoaded)
+                    base.SkinChanged(skin);
+            }
 
             protected override bool ComputeIsMaskedAway(RectangleF maskingBounds) => false;
 

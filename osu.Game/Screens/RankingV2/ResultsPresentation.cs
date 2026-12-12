@@ -4,6 +4,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using osu.Game.Screens.RankingV2.Argon;
 using osu.Game.Screens.RankingV2.Legacy;
 using osu.Game.Skinning;
 
@@ -28,6 +29,8 @@ namespace osu.Game.Screens.RankingV2
         /// Any other arrangement of results components.
         /// </summary>
         Custom,
+
+        Argon,
     }
 
     public static class ResultsPresentationExtensions
@@ -83,6 +86,9 @@ namespace osu.Game.Screens.RankingV2
 
             if (types.Any(t => t.Namespace == typeof(LegacyRankingPanel).Namespace))
                 return ResultsPresentation.Legacy;
+
+            if (types.Contains(typeof(ArgonScoreRankDisplay)) && types.Contains(typeof(ArgonResultsFooter)))
+                return ResultsPresentation.Argon;
 
             return ResultsPresentation.Custom;
         }

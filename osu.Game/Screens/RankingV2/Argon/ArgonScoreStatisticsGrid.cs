@@ -55,6 +55,9 @@ namespace osu.Game.Screens.RankingV2.Argon
         private IBindable<IScoreInfo> score { get; set; } = null!;
 
         [Resolved]
+        private IBindable<double?>? calculatedPerformance { get; set; }
+
+        [Resolved]
         private OsuColour colours { get; set; } = null!;
 
         [Resolved]
@@ -134,6 +137,7 @@ namespace osu.Game.Screens.RankingV2.Argon
             base.LoadComplete();
 
             score.BindValueChanged(_ => updateScore(), true);
+            calculatedPerformance?.BindValueChanged(_ => updateScore());
         }
 
         protected override void Update()
@@ -202,9 +206,9 @@ namespace osu.Game.Screens.RankingV2.Argon
             ppCancellation?.Cancel();
             ppCancellation = null;
 
-            if (newScore.PP.HasValue)
+            if ((newScore.PP ?? calculatedPerformance?.Value) is double pp)
             {
-                applyPerformanceDisplay(newScore, newScore.PP.Value, mods);
+                applyPerformanceDisplay(newScore, pp, mods);
                 return;
             }
 
@@ -212,7 +216,7 @@ namespace osu.Game.Screens.RankingV2.Argon
             ppCell.Alpha = 0.5f;
             ppCell.TooltipText = default;
 
-            if (difficultyCache == null || newScore.Beatmap == null || newScore is not ScoreInfo scoreInfo)
+            if (calculatedPerformance != null || difficultyCache == null || newScore.Beatmap == null || newScore is not ScoreInfo scoreInfo)
                 return;
 
             var calculator = ModSpecificCalculation.CreatePerformanceCalculator(ruleset);
