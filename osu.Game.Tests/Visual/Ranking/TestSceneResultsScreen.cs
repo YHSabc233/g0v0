@@ -18,6 +18,7 @@ using osu.Framework.Screens;
 using osu.Framework.Testing;
 using osu.Framework.Utils;
 using osu.Game.Beatmaps;
+using osu.Game.Configuration;
 using osu.Game.Database;
 using osu.Game.Graphics.Sprites;
 using osu.Game.Graphics.UserInterface;
@@ -65,6 +66,9 @@ namespace osu.Game.Tests.Visual.Ranking
         [Resolved]
         private SkinManager skins { get; set; }
 
+        [Resolved]
+        private OsuConfigManager config { get; set; }
+
         private DummyAPIAccess dummyAPI => (DummyAPIAccess)API;
 
         private BeatmapInfo beatmap;
@@ -104,6 +108,23 @@ namespace osu.Game.Tests.Visual.Ranking
         public void TearDownSteps()
         {
             AddStep("restore skin", () => skins.CurrentSkinInfo.SetDefault());
+            AddStep("restore results style", () => config.SetValue(OsuSetting.ResultsScreenStyle, ResultsScreenStyle.FollowSkin));
+        }
+
+        [TestCase(ResultsScreenStyle.Default, ResultsPresentation.Default, typeof(DefaultResultsDisplay))]
+        [TestCase(ResultsScreenStyle.V2, ResultsPresentation.V2, typeof(V2ResultsDisplay))]
+        [TestCase(ResultsScreenStyle.Legacy, ResultsPresentation.Legacy, typeof(LegacyRankingPanel))]
+        public void TestSelectedStyleOverridesSkin(ResultsScreenStyle style, ResultsPresentation presentation, Type component)
+        {
+            TestResultsScreen screen = null;
+            AddStep("choose a different skin", () => skins.CurrentSkinInfo.Value = style == ResultsScreenStyle.Default
+                ? ArgonSkin.CreateInfo().ToLiveUnmanaged()
+                : TrianglesSkin.CreateInfo().ToLiveUnmanaged());
+            AddStep("choose results style", () => config.SetValue(OsuSetting.ResultsScreenStyle, style));
+            AddStep("open results", () => Child = resultsContainer = new TestResultsContainer(screen = createResultsScreen()));
+            AddUntilStep("selected layout is loaded", () => view(screen)?.Components.Any(component.IsInstanceOfType) == true);
+            AddAssert("selected presentation", () => screen.Presentation.Value == presentation);
+            AddAssert("override layers are not editable", () => view(screen).Layers.All(layer => !layer.IsEditable));
         }
 
         [Test]

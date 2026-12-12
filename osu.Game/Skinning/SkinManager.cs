@@ -43,6 +43,10 @@ namespace osu.Game.Skinning
         /// </summary>
         public Skin DefaultClassicSkin { get; }
 
+        internal Skin DefaultArgonSkin => argonSkin;
+
+        internal Skin DefaultTrianglesSkin => trianglesSkin;
+
         private readonly AudioManager audio;
 
         private readonly Scheduler scheduler;

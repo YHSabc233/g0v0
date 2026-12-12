@@ -17,6 +17,7 @@ using osu.Framework.Input.Bindings;
 using osu.Framework.Input.Events;
 using osu.Framework.Screens;
 using osu.Game.Audio;
+using osu.Game.Configuration;
 using osu.Game.Database;
 using osu.Game.Graphics;
 using osu.Game.Input.Bindings;
@@ -64,7 +65,7 @@ namespace osu.Game.Screens.Ranking
         public virtual bool UsesSkinLayout => false;
 
         /// <summary>
-        /// What the screen presents: the skin's layout when <see cref="UsesSkinLayout"/>, or the default layout.
+        /// What the screen presents: the selected style or the skin's layout when <see cref="UsesSkinLayout"/>, otherwise the default layout.
         /// </summary>
         public IBindable<ResultsPresentation> Presentation => presentation;
 
@@ -159,14 +160,32 @@ namespace osu.Game.Screens.Ranking
         }
 
         [BackgroundDependencyLoader]
-        private void load(AudioManager audio)
+        private void load(AudioManager audio, OsuConfigManager config)
         {
             allowRetryBindable.Value = player != null && AllowRetry;
             allowWatchingReplayBindable.Value = AllowWatchingReplay;
 
             popInSample = audio.Samples.Get(@"UI/overlay-pop-in");
 
-            presentation.Value = UsesSkinLayout ? skins.GetResultsPresentation() : ResultsPresentation.Default;
+            var style = config.Get<ResultsScreenStyle>(OsuSetting.ResultsScreenStyle);
+            Skin? layoutSkin = !UsesSkinLayout ? null : style switch
+            {
+                ResultsScreenStyle.Default => skins.DefaultTrianglesSkin,
+                ResultsScreenStyle.V2 => skins.DefaultArgonSkin,
+                ResultsScreenStyle.Legacy => skins.DefaultClassicSkin,
+                _ => null,
+            };
+
+            if (UsesSkinLayout)
+            {
+                presentation.Value = style switch
+                {
+                    ResultsScreenStyle.Default => ResultsPresentation.Default,
+                    ResultsScreenStyle.V2 => ResultsPresentation.V2,
+                    ResultsScreenStyle.Legacy => ResultsPresentation.Legacy,
+                    _ => skins.GetResultsPresentation(),
+                };
+            }
 
             InternalChild = new PopoverContainer
             {
@@ -175,6 +194,7 @@ namespace osu.Game.Screens.Ranking
                     ? skinnableView = new SkinnableResultsView(animateOnLoad: player != null && !(player is ReplayPlayer && presentation.Value == ResultsPresentation.Legacy))
                     {
                         Presentation = { BindTarget = presentation },
+                        LayoutSkin = layoutSkin,
                     }
                     : directBody = new ClassicResultsBody(this, allowRetryBindable.Value),
             };
@@ -233,9 +253,12 @@ namespace osu.Game.Screens.Ranking
             {
                 skinnableView.ChromeStateChanged += updateChrome;
 
-                currentSkin.BindTo(skins.CurrentSkin);
-                currentSkin.BindValueChanged(_ => updatePresentation());
-                skins.SourceChanged += updatePresentation;
+                if (skinnableView.LayoutSkin == null)
+                {
+                    currentSkin.BindTo(skins.CurrentSkin);
+                    currentSkin.BindValueChanged(_ => updatePresentation());
+                    skins.SourceChanged += updatePresentation;
+                }
 
                 // everything at once); the other layouts play it at the end of their flair.
                 if (player != null && player is not ReplayPlayer && Score != null)

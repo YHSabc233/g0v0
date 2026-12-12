@@ -137,12 +137,14 @@ namespace osu.Game.Screens.RankingV2
 
         private bool componentsLoaded => Layers.All(l => l.ComponentsLoaded);
 
+        internal Skin? LayoutSkin { get; init; }
+
         [BackgroundDependencyLoader]
         private void load()
         {
             InternalChildren =
             [
-                backgroundLayer = new ResultsLayer(GlobalSkinnableContainers.ResultsBackground)
+                backgroundLayer = new ResultsLayer(GlobalSkinnableContainers.ResultsBackground, LayoutSkin)
                 {
                     RelativeSizeAxes = Axes.Both,
                 },
@@ -156,13 +158,13 @@ namespace osu.Game.Screens.RankingV2
                     Child = scrollContent = new Container
                     {
                         RelativeSizeAxes = Axes.X,
-                        Child = pageLayer = new ResultsLayer(GlobalSkinnableContainers.Results)
+                        Child = pageLayer = new ResultsLayer(GlobalSkinnableContainers.Results, LayoutSkin)
                         {
                             RelativeSizeAxes = Axes.X,
                         },
                     },
                 },
-                foregroundLayer = new ResultsLayer(GlobalSkinnableContainers.ResultsForeground)
+                foregroundLayer = new ResultsLayer(GlobalSkinnableContainers.ResultsForeground, LayoutSkin)
                 {
                     RelativeSizeAxes = Axes.Both,
                 },
@@ -716,10 +718,17 @@ namespace osu.Game.Screens.RankingV2
         /// </summary>
         private partial class ResultsLayer : SkinnableContainer
         {
-            public ResultsLayer(GlobalSkinnableContainers target)
+            private readonly Skin? layoutSkin;
+
+            public ResultsLayer(GlobalSkinnableContainers target, Skin? layoutSkin)
                 : base(new GlobalSkinnableContainerLookup(target))
             {
+                this.layoutSkin = layoutSkin;
             }
+
+            internal override bool IsEditable => layoutSkin == null;
+
+            protected override Container? GetLayout() => layoutSkin == null ? base.GetLayout() : layoutSkin.GetDrawableComponent(Lookup) as Container;
 
             protected override bool ComputeIsMaskedAway(RectangleF maskingBounds) => false;
 

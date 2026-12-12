@@ -16,5 +16,8 @@ namespace osu.Game.Configuration
 
         [LocalisableDescription(typeof(UserInterfaceStrings), nameof(UserInterfaceStrings.LegacyResultsStyle))]
         Legacy,
+
+        [LocalisableDescription(typeof(UserInterfaceStrings), nameof(UserInterfaceStrings.FollowSkinResultsStyle))]
+        FollowSkin,
     }
 }

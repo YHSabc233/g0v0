@@ -1,5 +1,5 @@
-﻿// Copyright (c) ppy Pty Ltd <contact@ppy.sh>. Licensed under the MIT Licence.
-// See the LICENCE-OSU file in the repository root for full licence text.
+﻿// Copyright (c) ppy Pty Ltd <contact@ppy.sh> & GooGuTeam. Licensed under the MIT Licence.
+// See the LICENCE & LICENCE-OSU file in the repository root for full licence text.
 
 #nullable disable
 
@@ -9,11 +9,14 @@ using osu.Framework.Allocation;
 using osu.Framework.Graphics;
 using osu.Framework.Graphics.Containers;
 using osu.Framework.Testing;
+using osu.Game.Configuration;
 using osu.Game.Graphics.UserInterface;
+using osu.Game.Graphics.UserInterfaceV2;
 using osu.Game.Overlays;
 using osu.Game.Overlays.Settings;
 using osu.Game.Overlays.Settings.Sections;
 using osu.Game.Overlays.Settings.Sections.Input;
+using osu.Game.Overlays.Settings.Sections.UserInterface;
 using osuTK.Input;
 
 namespace osu.Game.Tests.Visual.Settings
@@ -23,6 +26,9 @@ namespace osu.Game.Tests.Visual.Settings
     {
         private SettingsPanel settings;
         private DialogOverlay dialogOverlay;
+
+        [Resolved]
+        private OsuConfigManager config { get; set; }
 
         [SetUpSteps]
         public void SetUpSteps()
@@ -43,6 +49,26 @@ namespace osu.Game.Tests.Visual.Settings
         {
             AddStep("do nothing", () => { });
             AddToggleStep("toggle visibility", visible => settings.State.Value = visible ? Visibility.Visible : Visibility.Hidden);
+        }
+
+        [Test]
+        public void TestResultsStyle()
+        {
+            FormEnumDropdown<ResultsScreenStyle> dropdown = null;
+            AddUntilStep("wait for interface settings", () => settings.SectionsContainer.ChildrenOfType<UserInterfaceSection>().Any(section => section.IsLoaded));
+            AddStep("show results settings", () =>
+            {
+                var section = settings.SectionsContainer.ChildrenOfType<UserInterfaceSection>().Single();
+                var results = section.ChildrenOfType<ResultsSettings>().Single();
+                settings.SectionsContainer.ScrollTo(results);
+                dropdown = results.ChildrenOfType<FormEnumDropdown<ResultsScreenStyle>>().Single();
+            });
+
+            foreach (var style in new[] { ResultsScreenStyle.Default, ResultsScreenStyle.V2, ResultsScreenStyle.Legacy, ResultsScreenStyle.FollowSkin })
+            {
+                AddStep($"select {style}", () => dropdown.Current.Value = style);
+                AddAssert($"{style} saved", () => config.Get<ResultsScreenStyle>(OsuSetting.ResultsScreenStyle) == style);
+            }
         }
 
         [Test]

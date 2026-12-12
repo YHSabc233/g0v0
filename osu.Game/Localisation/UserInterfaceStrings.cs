@@ -255,14 +255,14 @@ namespace osu.Game.Localisation
         public static LocalisableString ResultsScreenStyle => new TranslatableString(getKey(@"results_screen_style"), @"Results screen style");
 
         /// <summary>
-        /// "Choose the default layout, the modern score and rank ring, or the skinnable stable-style ranking panel. Applies to newly opened results screens."
+        /// "Choose the layout for new solo play and replay results. Follow current skin to use its results layout."
         /// </summary>
-        public static LocalisableString ResultsScreenStyleDescription => new TranslatableString(getKey(@"results_screen_style_description"), @"Choose the default layout, the modern score and rank ring, or the skinnable stable-style ranking panel. Applies to newly opened results screens.");
+        public static LocalisableString ResultsScreenStyleDescription => new TranslatableString(getKey(@"results_screen_style_description"), @"Choose the layout for new solo play and replay results. Follow current skin to use its results layout.");
 
         /// <summary>
-        /// "Default"
+        /// "Original"
         /// </summary>
-        public static LocalisableString DefaultResultsStyle => new TranslatableString(getKey(@"default_results_style"), @"Default");
+        public static LocalisableString DefaultResultsStyle => new TranslatableString(getKey(@"default_results_style"), @"Original");
 
         /// <summary>
         /// "g0v0 V2"
@@ -273,6 +273,11 @@ namespace osu.Game.Localisation
         /// "Torii (Legacy)"
         /// </summary>
         public static LocalisableString LegacyResultsStyle => new TranslatableString(getKey(@"legacy_results_style"), @"Torii (Legacy)");
+
+        /// <summary>
+        /// "Follow current skin"
+        /// </summary>
+        public static LocalisableString FollowSkinResultsStyle => new TranslatableString(getKey(@"follow_skin_results_style"), @"Follow current skin");
 
         /// <summary>
         /// "Pin seasonal background"

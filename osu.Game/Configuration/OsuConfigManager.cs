@@ -34,6 +34,18 @@ namespace osu.Game.Configuration
         public OsuConfigManager(Storage storage)
             : base(storage)
         {
+            // Consume the old flags once, so they cannot override a later choice to follow the skin.
+            if (Get<ResultsScreenStyle>(OsuSetting.ResultsScreenStyle) == ResultsScreenStyle.FollowSkin)
+            {
+                if (Get<bool>(OsuSetting.LegacyStableResults))
+                    SetValue(OsuSetting.ResultsScreenStyle, ResultsScreenStyle.Legacy);
+                else if (Get<bool>(OsuSetting.UseV2ResultsScreen))
+                    SetValue(OsuSetting.ResultsScreenStyle, ResultsScreenStyle.V2);
+            }
+
+            SetValue(OsuSetting.LegacyStableResults, false);
+            SetValue(OsuSetting.UseV2ResultsScreen, false);
+
             // Merge the short-lived gameplay-only preference into the shared skin ratio.
             // Preserve an explicit selection ratio when both were configured, and consume the old value once.
             var previousGameplayRatio = Get<LegacySongSelectAspectRatio>(OsuSetting.GameplayAspectRatio);
@@ -84,6 +96,7 @@ namespace osu.Game.Configuration
 
             SetDefault(OsuSetting.SongSelectBackgroundBlur, false);
             SetDefault(OsuSetting.UseV2ResultsScreen, false);
+            SetDefault(OsuSetting.ResultsScreenStyle, ResultsScreenStyle.FollowSkin);
             SetDefault(OsuSetting.LegacyFooterUseSkin, false);
             SetDefault(OsuSetting.LegacySongSelectFooter, false);
             SetDefault(OsuSetting.LegacyStableResults, false);
@@ -563,6 +576,8 @@ namespace osu.Game.Configuration
         /// Uses the full-width results layout for solo scores.
         /// </summary>
         UseV2ResultsScreen,
+
+        ResultsScreenStyle,
         LegacyMainMenu,
         LegacyFooterUseSkin,
         LegacySongSelectFooter,
