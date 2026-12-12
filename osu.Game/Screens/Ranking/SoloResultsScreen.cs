@@ -33,9 +33,7 @@ namespace osu.Game.Screens.Ranking
         /// </summary>
         /// <param name="score">The score to display.</param>
         /// <param name="useSkinLayout">
-        /// Whether the screen should follow the skin's results layout.
-        /// Callers that merely present an already-recorded score should pass <see langword="false"/>,
-        /// so that browsing a leaderboard does not swap the whole screen to a different layout.
+        /// Whether the screen should use the configured results style. Pass <see langword="false"/> to always use the original layout.
         /// </param>
         public SoloResultsScreen(ScoreInfo score, bool useSkinLayout = true)
             : base(score)

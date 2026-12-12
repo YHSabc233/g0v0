@@ -1672,9 +1672,7 @@ namespace osu.Game.Screens.Select
                     Debug.Assert(Beatmap.Value.BeatmapInfo.Equals(score.BeatmapInfo));
                     Debug.Assert(Ruleset.Value.Equals(score.Ruleset));
 
-                    // browsing a leaderboard entry is not a just-played attempt,
-                    // so keep the default layout instead of following the skin's.
-                    this.Push(new SoloResultsScreen(score, useSkinLayout: false));
+                    this.Push(new SoloResultsScreen(score));
                     break;
 
                 case ScorePresentType.Gameplay:

@@ -1021,9 +1021,7 @@ namespace osu.Game
                         break;
 
                     case ScorePresentType.Results:
-                        // opened from a leaderboard or an import rather than from a just-played attempt,
-                        // so keep the default layout instead of following the skin's.
-                        screen.Push(new SoloResultsScreen(databasedScore.ScoreInfo, useSkinLayout: false));
+                        screen.Push(new SoloResultsScreen(databasedScore.ScoreInfo));
                         break;
                 }
             }, validScreens: validScreens);

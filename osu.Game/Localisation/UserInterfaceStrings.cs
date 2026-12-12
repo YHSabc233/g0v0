@@ -255,9 +255,9 @@ namespace osu.Game.Localisation
         public static LocalisableString ResultsScreenStyle => new TranslatableString(getKey(@"results_screen_style"), @"Results screen style");
 
         /// <summary>
-        /// "Choose the layout for new solo play and replay results. Follow current skin to use its results layout."
+        /// "Choose the layout for solo results, including scores opened from leaderboards. Follow current skin to use its results layout."
         /// </summary>
-        public static LocalisableString ResultsScreenStyleDescription => new TranslatableString(getKey(@"results_screen_style_description"), @"Choose the layout for new solo play and replay results. Follow current skin to use its results layout.");
+        public static LocalisableString ResultsScreenStyleDescription => new TranslatableString(getKey(@"results_screen_style_description"), @"Choose the layout for solo results, including scores opened from leaderboards. Follow current skin to use its results layout.");
 
         /// <summary>
         /// "Original"

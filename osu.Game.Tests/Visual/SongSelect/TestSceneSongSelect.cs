@@ -5,6 +5,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using NUnit.Framework;
+using osu.Framework.Allocation;
 using osu.Framework.Extensions;
 using osu.Framework.Graphics.Containers;
 using osu.Framework.Screens;
@@ -23,8 +24,10 @@ using osu.Game.Screens.Menu;
 using osu.Game.Screens.Play;
 using osu.Game.Screens.Play.Leaderboards;
 using osu.Game.Screens.Ranking;
+using osu.Game.Screens.RankingV2;
 using osu.Game.Screens.Select;
 using osu.Game.Screens.Select.Filter;
+using osu.Game.Skinning;
 using osu.Game.Tests.Resources;
 using osuTK.Input;
 using BeatmapCarousel = osu.Game.Screens.Select.BeatmapCarousel;
@@ -36,9 +39,17 @@ namespace osu.Game.Tests.Visual.SongSelect
 {
     public partial class TestSceneSongSelect : SongSelectTestScene
     {
-        [Test]
-        public void TestResultsScreenWhenClickingLeaderboardScore()
+        [Resolved]
+        private SkinManager skinManager { get; set; } = null!;
+
+        [TestCase(ResultsScreenStyle.Default, ResultsPresentation.Default)]
+        [TestCase(ResultsScreenStyle.V2, ResultsPresentation.V2)]
+        [TestCase(ResultsScreenStyle.Legacy, ResultsPresentation.Legacy)]
+        [TestCase(ResultsScreenStyle.Argon, ResultsPresentation.Argon)]
+        [TestCase(ResultsScreenStyle.FollowSkin, ResultsPresentation.Legacy)]
+        public void TestResultsScreenWhenClickingLeaderboardScore(ResultsScreenStyle style, ResultsPresentation presentation)
         {
+            AddStep("choose results style", () => Config.SetValue(OsuSetting.ResultsScreenStyle, style));
             LoadSongSelect();
             ImportBeatmapForRuleset(0);
 
@@ -81,7 +92,15 @@ namespace osu.Game.Tests.Visual.SongSelect
                 InputManager.MoveMouseTo(SongSelect.ChildrenOfType<BeatmapLeaderboardScore>().Single());
                 InputManager.Click(MouseButton.Left);
             });
-            AddUntilStep("wait for results screen", () => Stack.CurrentScreen is ResultsScreen);
+            if (style == ResultsScreenStyle.FollowSkin)
+            {
+                // Check the skin used by the open results screen without changing the leaderboard UI under test.
+                AddStep("switch to classic skin", () => skinManager.CurrentSkinInfo.Value = skinManager.DefaultClassicSkin.SkinInfo);
+            }
+            AddUntilStep("wait for results screen", () => Stack.CurrentScreen is ResultsScreen { IsLoaded: true });
+            AddUntilStep("results use the configured presentation", () => ((ResultsScreen)Stack.CurrentScreen).Presentation.Value == presentation);
+            if (style == ResultsScreenStyle.FollowSkin)
+                AddStep("restore skin", () => skinManager.CurrentSkinInfo.SetDefault());
         }
 
         [Test]
