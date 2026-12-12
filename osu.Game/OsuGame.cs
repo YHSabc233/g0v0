@@ -1341,7 +1341,6 @@ namespace osu.Game
             screenFrontLayer.HoldLogoBelow.BindValueChanged(_ => updateLogoDepth());
 
             // the skin decides whether the results screen is.
-            SkinManager.SourceChanged += () => Scheduler.AddOnce(updateLegacySongSelectAspectRatio);
             LocalConfig.BindWith(OsuSetting.LegacyGameplayScreens, legacyGameplayScreensEnabled);
             legacyGameplayScreensEnabled.BindValueChanged(_ => updateLegacySongSelectAspectRatio());
             LocalConfig.BindWith(OsuSetting.LegacyFooterUseSkin, legacySongSelectEnabled);
@@ -2135,8 +2134,13 @@ namespace osu.Game
             overlayContent.X = horizontalOffsetAdjust * 1.2f;
         }
 
+        private IBindable<ResultsPresentation> resultsPresentation;
+
         protected virtual void ScreenChanged([CanBeNull] IOsuScreen current, [CanBeNull] IOsuScreen newScreen)
         {
+            resultsPresentation?.UnbindAll();
+            resultsPresentation = (newScreen as ResultsScreen)?.Presentation.GetBoundCopy();
+            resultsPresentation?.BindValueChanged(_ => Scheduler.AddOnce(updateLegacySongSelectAspectRatio));
             updateLegacySongSelectAspectRatio();
 
             SentrySdk.ConfigureScope(scope =>
@@ -2214,7 +2218,7 @@ namespace osu.Game
             switch (ScreenStack.CurrentScreen)
             {
                 case SongSelect when legacySongSelectEnabled.Value:
-                case ResultsScreen { UsesSkinLayout: true } when SkinManager.GetResultsPresentation() == ResultsPresentation.Legacy:
+                case ResultsScreen results when results.GetPresentation(LocalConfig, SkinManager) == ResultsPresentation.Legacy:
                     setting = legacySongSelectAspectRatio.Value;
                     break;
 

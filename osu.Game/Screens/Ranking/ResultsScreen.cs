@@ -69,6 +69,24 @@ namespace osu.Game.Screens.Ranking
         /// </summary>
         public IBindable<ResultsPresentation> Presentation => presentation;
 
+        // The screen stack can announce a push before this screen has finished loading.
+        internal ResultsPresentation GetPresentation(OsuConfigManager config, SkinManager skinManager)
+            => IsLoaded ? presentation.Value : resolvePresentation(config.Get<ResultsScreenStyle>(OsuSetting.ResultsScreenStyle), skinManager);
+
+        private ResultsPresentation resolvePresentation(ResultsScreenStyle style, SkinManager skinManager)
+        {
+            if (!UsesSkinLayout)
+                return ResultsPresentation.Default;
+
+            return style switch
+            {
+                ResultsScreenStyle.Default => ResultsPresentation.Default,
+                ResultsScreenStyle.V2 => ResultsPresentation.V2,
+                ResultsScreenStyle.Legacy => ResultsPresentation.Legacy,
+                _ => skinManager.GetResultsPresentation(),
+            };
+        }
+
         private readonly Bindable<ResultsPresentation> presentation = new Bindable<ResultsPresentation>();
 
         protected ScorePanelList ScorePanelList => classicBody.ScorePanelList;
@@ -176,16 +194,7 @@ namespace osu.Game.Screens.Ranking
                 _ => null,
             };
 
-            if (UsesSkinLayout)
-            {
-                presentation.Value = style switch
-                {
-                    ResultsScreenStyle.Default => ResultsPresentation.Default,
-                    ResultsScreenStyle.V2 => ResultsPresentation.V2,
-                    ResultsScreenStyle.Legacy => ResultsPresentation.Legacy,
-                    _ => skins.GetResultsPresentation(),
-                };
-            }
+            presentation.Value = resolvePresentation(style, skins);
 
             InternalChild = new PopoverContainer
             {

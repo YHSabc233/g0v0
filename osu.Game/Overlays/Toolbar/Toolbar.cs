@@ -636,17 +636,13 @@ namespace osu.Game.Overlays.Toolbar
         }
 
         private SkinManager skinManager;
+        private OsuConfigManager screenConfig;
+        private IBindable<ResultsPresentation> resultsPresentation;
 
         internal void TrackScreenVisibility(OsuScreenStack stack, OsuConfigManager config, SkinManager skins)
         {
             skinManager = skins;
-
-            // skin changes arrive on the update thread.)
-            skins.SourceChanged += () =>
-            {
-                if (stack.CurrentScreen is ResultsScreen)
-                    updateScreenVisibility(stack.CurrentScreen);
-            };
+            screenConfig = config;
 
             config.BindWith(OsuSetting.LegacyGameplayScreens, legacyGameplayScreensEnabled);
             legacyGameplayScreensEnabled.BindValueChanged(_ =>
@@ -669,17 +665,24 @@ namespace osu.Game.Overlays.Toolbar
                     updateScreenVisibility(stack.CurrentScreen);
             });
 
-            stack.ScreenPushed += (_, screen) => updateScreenVisibility(screen);
-            stack.ScreenExited += (_, screen) => updateScreenVisibility(screen);
-            updateScreenVisibility(stack.CurrentScreen);
+            stack.ScreenPushed += (_, screen) => trackScreen(screen);
+            stack.ScreenExited += (_, screen) => trackScreen(screen);
+            trackScreen(stack.CurrentScreen);
+
+            void trackScreen(IScreen screen)
+            {
+                resultsPresentation?.UnbindAll();
+                resultsPresentation = (screen as ResultsScreen)?.Presentation.GetBoundCopy();
+                resultsPresentation?.BindValueChanged(_ => Scheduler.AddOnce(() => updateScreenVisibility(stack.CurrentScreen)));
+                updateScreenVisibility(screen);
+            }
         }
 
         private void updateScreenVisibility(IScreen screen)
         {
             // ScreenPushed may precede dependency loading. Do not infer presentation from child drawables
             // which do not exist yet: doing so briefly shows the toolbar while the loader is loading.
-            bool legacyResults = screen is ResultsScreen { UsesSkinLayout: true }
-                                 && skinManager?.GetResultsPresentation() == ResultsPresentation.Legacy;
+            bool legacyResults = screen is ResultsScreen results && results.GetPresentation(screenConfig, skinManager) == ResultsPresentation.Legacy;
             bool legacyLoader = screen is PlayerLoader && legacyGameplayScreensEnabled.Value;
             bool legacyMenu = screen is MainMenu && legacyMainMenuEnabled.Value;
             suppressedByScreen = (screen is SongSelect && legacySongSelectEnabled.Value) || legacyLoader || legacyResults || legacyMenu;
