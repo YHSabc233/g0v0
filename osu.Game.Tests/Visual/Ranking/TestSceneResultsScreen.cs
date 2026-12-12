@@ -112,14 +112,14 @@ namespace osu.Game.Tests.Visual.Ranking
             AddStep("restore results style", () => config.SetValue(OsuSetting.ResultsScreenStyle, ResultsScreenStyle.FollowSkin));
         }
 
-        [TestCase(ResultsScreenStyle.Default, ResultsPresentation.Default, typeof(DefaultResultsDisplay))]
+        [TestCase(ResultsScreenStyle.V1, ResultsPresentation.Default, typeof(DefaultResultsDisplay))]
         [TestCase(ResultsScreenStyle.V2, ResultsPresentation.V2, typeof(V2ResultsDisplay))]
         [TestCase(ResultsScreenStyle.Legacy, ResultsPresentation.Legacy, typeof(LegacyRankingPanel))]
         [TestCase(ResultsScreenStyle.Argon, ResultsPresentation.Argon, typeof(ArgonScoreRankDisplay))]
         public void TestSelectedStyleOverridesSkin(ResultsScreenStyle style, ResultsPresentation presentation, Type component)
         {
             TestResultsScreen screen = null;
-            AddStep("choose a different skin", () => skins.CurrentSkinInfo.Value = style == ResultsScreenStyle.Default
+            AddStep("choose a different skin", () => skins.CurrentSkinInfo.Value = style == ResultsScreenStyle.V1
                 ? ArgonSkin.CreateInfo().ToLiveUnmanaged()
                 : TrianglesSkin.CreateInfo().ToLiveUnmanaged());
             AddStep("choose results style", () => config.SetValue(OsuSetting.ResultsScreenStyle, style));

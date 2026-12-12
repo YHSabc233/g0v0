@@ -260,14 +260,14 @@ namespace osu.Game.Localisation
         public static LocalisableString ResultsScreenStyleDescription => new TranslatableString(getKey(@"results_screen_style_description"), @"Choose the layout for solo results, including scores opened from leaderboards. Follow current skin to use its results layout.");
 
         /// <summary>
-        /// "Original"
+        /// "lazer V1"
         /// </summary>
-        public static LocalisableString DefaultResultsStyle => new TranslatableString(getKey(@"default_results_style"), @"Original");
+        public static LocalisableString V1ResultsStyle => new TranslatableString(getKey(@"default_results_style"), @"lazer V1");
 
         /// <summary>
-        /// "g0v0 V2"
+        /// "g0v0! V2"
         /// </summary>
-        public static LocalisableString V2ResultsStyle => new TranslatableString(getKey(@"v2_results_style"), @"g0v0 V2");
+        public static LocalisableString V2ResultsStyle => new TranslatableString(getKey(@"v2_results_style"), @"g0v0! V2");
 
         /// <summary>
         /// "Argon (New)"
@@ -275,9 +275,9 @@ namespace osu.Game.Localisation
         public static LocalisableString ArgonResultsStyle => new TranslatableString(getKey(@"argon_results_style"), @"Argon (New)");
 
         /// <summary>
-        /// "Torii (Legacy)"
+        /// "Legacy"
         /// </summary>
-        public static LocalisableString LegacyResultsStyle => new TranslatableString(getKey(@"legacy_results_style"), @"Torii (Legacy)");
+        public static LocalisableString LegacyResultsStyle => new TranslatableString(getKey(@"legacy_results_style"), @"Legacy");
 
         /// <summary>
         /// "Follow current skin"

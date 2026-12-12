@@ -96,7 +96,7 @@ namespace osu.Game.Configuration
 
             SetDefault(OsuSetting.SongSelectBackgroundBlur, false);
             SetDefault(OsuSetting.UseV2ResultsScreen, false);
-            SetDefault(OsuSetting.ResultsScreenStyle, ResultsScreenStyle.FollowSkin);
+            SetDefault(OsuSetting.ResultsScreenStyle, ResultsScreenStyle.V2);
             SetDefault(OsuSetting.LegacyFooterUseSkin, false);
             SetDefault(OsuSetting.LegacySongSelectFooter, false);
             SetDefault(OsuSetting.LegacyStableResults, false);

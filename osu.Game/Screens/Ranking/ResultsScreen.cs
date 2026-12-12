@@ -80,7 +80,7 @@ namespace osu.Game.Screens.Ranking
 
             return style switch
             {
-                ResultsScreenStyle.Default => ResultsPresentation.Default,
+                ResultsScreenStyle.V1 => ResultsPresentation.Default,
                 ResultsScreenStyle.V2 => ResultsPresentation.V2,
                 ResultsScreenStyle.Argon => ResultsPresentation.Argon,
                 ResultsScreenStyle.Legacy => ResultsPresentation.Legacy,
@@ -189,7 +189,7 @@ namespace osu.Game.Screens.Ranking
             var style = config.Get<ResultsScreenStyle>(OsuSetting.ResultsScreenStyle);
             Skin? layoutSkin = !UsesSkinLayout ? null : style switch
             {
-                ResultsScreenStyle.Default => skins.DefaultTrianglesSkin,
+                ResultsScreenStyle.V1 => skins.DefaultTrianglesSkin,
                 ResultsScreenStyle.V2 => skins.DefaultArgonSkin,
                 ResultsScreenStyle.Legacy => skins.DefaultClassicSkin,
                 _ => null,

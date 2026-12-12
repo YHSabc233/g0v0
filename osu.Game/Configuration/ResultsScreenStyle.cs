@@ -8,17 +8,17 @@ namespace osu.Game.Configuration
 {
     public enum ResultsScreenStyle
     {
-        [LocalisableDescription(typeof(UserInterfaceStrings), nameof(UserInterfaceStrings.DefaultResultsStyle))]
-        Default,
+        [LocalisableDescription(typeof(UserInterfaceStrings), nameof(UserInterfaceStrings.FollowSkinResultsStyle))]
+        FollowSkin,
+
+        [LocalisableDescription(typeof(UserInterfaceStrings), nameof(UserInterfaceStrings.V1ResultsStyle))]
+        V1,
 
         [LocalisableDescription(typeof(UserInterfaceStrings), nameof(UserInterfaceStrings.V2ResultsStyle))]
         V2,
 
         [LocalisableDescription(typeof(UserInterfaceStrings), nameof(UserInterfaceStrings.LegacyResultsStyle))]
         Legacy,
-
-        [LocalisableDescription(typeof(UserInterfaceStrings), nameof(UserInterfaceStrings.FollowSkinResultsStyle))]
-        FollowSkin,
 
         [LocalisableDescription(typeof(UserInterfaceStrings), nameof(UserInterfaceStrings.ArgonResultsStyle))]
         Argon,

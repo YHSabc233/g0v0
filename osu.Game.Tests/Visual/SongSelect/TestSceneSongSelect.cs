@@ -42,7 +42,7 @@ namespace osu.Game.Tests.Visual.SongSelect
         [Resolved]
         private SkinManager skinManager { get; set; } = null!;
 
-        [TestCase(ResultsScreenStyle.Default, ResultsPresentation.Default)]
+        [TestCase(ResultsScreenStyle.V1, ResultsPresentation.Default)]
         [TestCase(ResultsScreenStyle.V2, ResultsPresentation.V2)]
         [TestCase(ResultsScreenStyle.Legacy, ResultsPresentation.Legacy)]
         [TestCase(ResultsScreenStyle.Argon, ResultsPresentation.Argon)]
