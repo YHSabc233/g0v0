@@ -549,13 +549,9 @@ namespace osu.Game
 
             // Fallbacks for glyphs the UI face does not carry.
             @"Fonts/Inter/Inter-Regular",
-            @"Fonts/Inter/Inter-RegularItalic",
             @"Fonts/Inter/Inter-Light",
-            @"Fonts/Inter/Inter-LightItalic",
             @"Fonts/Inter/Inter-SemiBold",
-            @"Fonts/Inter/Inter-SemiBoldItalic",
             @"Fonts/Inter/Inter-Bold",
-            @"Fonts/Inter/Inter-BoldItalic",
 
             @"Fonts/MapleMono/MapleMono-Light",
             @"Fonts/MapleMono/MapleMono-Regular",
@@ -567,11 +563,7 @@ namespace osu.Game
             @"Fonts/KTXPYingRound/KTXPYingRound",
             @"Fonts/MgenPlus/MgenPlus",
 
-            @"Fonts/Noto/Noto-Basic",
-            @"Fonts/Noto/Noto-Bopomofo",
-            @"Fonts/Noto/Noto-CJK-Basic",
-            @"Fonts/Noto/Noto-CJK-Compatibility",
-            @"Fonts/Noto/Noto-Hangul",
+            @"Fonts/Noto/Noto-CJK",
             @"Fonts/Noto/Noto-Thai",
         };
 
