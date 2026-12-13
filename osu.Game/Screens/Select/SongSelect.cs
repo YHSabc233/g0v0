@@ -475,17 +475,6 @@ namespace osu.Game.Screens.Select
             });
         }
 
-        private void showFilterControl()
-        {
-            if (FilterControl.State.Value == Visibility.Visible)
-            {
-                FilterControl.ClearTransforms(targetMember: nameof(Alpha));
-                FilterControl.FadeIn(200, Easing.OutQuint);
-            }
-            else
-                FilterControl.Show();
-        }
-
         private void hideFilterControl()
         {
             FilterControl.ReleaseSearchFocus();
@@ -526,7 +515,7 @@ namespace osu.Game.Screens.Select
             if (legacy)
                 hideFilterControl();
             else if (!carousel.VisuallyFocusSelected && (CarouselItemsPresented || checkBeatmapValidForSelection(Beatmap.Value.BeatmapInfo)))
-                showFilterControl();
+                FilterControl.Show();
 
             wedgesContainer.FadeTo(legacy ? 0 : 1, 200, Easing.OutQuint);
             legacyTopContainer.FadeTo(legacy ? 1 : 0, 200, Easing.OutQuint);
@@ -1264,7 +1253,7 @@ namespace osu.Game.Screens.Select
                 if (legacyUi.Value)
                     hideFilterControl();
                 else
-                    showFilterControl();
+                    FilterControl.Show();
             }
         }
 

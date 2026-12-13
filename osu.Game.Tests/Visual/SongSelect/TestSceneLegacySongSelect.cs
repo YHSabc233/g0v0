@@ -148,6 +148,24 @@ namespace osu.Game.Tests.Visual.SongSelect
         }
 
         [Test]
+        public void TestModernFilterAlignsAfterRepeatedShowInSameFrame()
+        {
+            loadLegacySongSelect();
+
+            FilterControl filter = null!;
+            AddStep("get the modern filter", () => filter = SongSelect.ChildrenOfType<FilterControl>().Single());
+            AddUntilStep("modern filter is fully offscreen", () => filter.Alpha == 0 && filter.X == 150);
+            AddStep("switch to modern and refresh the selection in the same frame", () =>
+            {
+                Config.SetValue(OsuSetting.LegacyFooterUseSkin, false);
+                SongSelect.Beatmap.TriggerChange();
+            });
+            AddUntilStep("modern filter is visible", () => filter.Alpha == 1);
+            AddUntilStep("horizontal animation has finished", () => !filter.Transforms.Any());
+            AddAssert("modern filter is aligned with its column", () => filter.X, () => Is.Zero);
+        }
+
+        [Test]
         public void TestLegacyOptionsWithSkin()
         {
             string? directory = Environment.GetEnvironmentVariable(@"G0V0_PREVIEW_SKIN");
