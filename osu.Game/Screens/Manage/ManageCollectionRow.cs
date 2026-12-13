@@ -5,7 +5,6 @@ using System.Linq;
 using osu.Framework.Graphics;
 using osu.Framework.Graphics.Containers;
 using osu.Framework.Graphics.Sprites;
-using osu.Game.Graphics;
 using osu.Game.Localisation;
 using osuTK;
 
@@ -27,7 +26,7 @@ namespace osu.Game.Screens.Manage
             this.collection = collection;
             this.actions = actions;
 
-            Actions.Add(new ManageRowButton(OsuIcon.Delete, ManageScreenStrings.Delete, () => _ = actions.DeleteAsync(ManageContentType.Collections, collection.Key, DisplayName)));
+            Actions.Add(ManageRowButton.Delete(() => _ = actions.DeleteAsync(ManageContentType.Collections, collection.Key, DisplayName)));
         }
 
         protected override Drawable CreateRowContent() => new GridContainer
@@ -52,7 +51,7 @@ namespace osu.Game.Screens.Manage
                     new Container
                     {
                         RelativeSizeAxes = Axes.Both,
-                        Child = new ManageRowText(12, dim: true)
+                        Child = new ManageRowText(SECONDARY_TEXT_SIZE, dim: true)
                         {
                             Anchor = Anchor.CentreRight,
                             Origin = Anchor.CentreRight,
@@ -67,7 +66,7 @@ namespace osu.Game.Screens.Manage
         {
             if (collection.Beatmaps.Count == 0)
             {
-                container.Add(new ManageRowText(11, dim: true) { Text = ManageScreenStrings.NoSearchResults });
+                container.Add(new ManageRowText(dim: true) { Text = ManageScreenStrings.NoSearchResults });
                 return;
             }
 
@@ -100,7 +99,7 @@ namespace osu.Game.Screens.Manage
                         new Container
                         {
                             RelativeSizeAxes = Axes.Both,
-                            Child = new ManageRowText(12, dim: true) { Anchor = Anchor.CentreLeft, Origin = Anchor.CentreLeft, Text = beatmap.Description },
+                            Child = new ManageRowText(PRIMARY_TEXT_SIZE, dim: true) { Anchor = Anchor.CentreLeft, Origin = Anchor.CentreLeft, Text = beatmap.Description },
                         },
                         new Container
                         {

@@ -6,7 +6,6 @@ using osu.Framework.Graphics.Containers;
 using osu.Framework.Graphics.Cursor;
 using osu.Framework.Graphics.Sprites;
 using osu.Framework.Localisation;
-using osu.Game.Graphics;
 using osu.Game.Localisation;
 using osuTK;
 
@@ -29,10 +28,12 @@ namespace osu.Game.Screens.Manage
             this.skin = skin;
             this.actions = actions;
 
+            bool editable = !skin.BuiltIn;
+
             Actions.AddRange(new Drawable[]
             {
-                new ManageRowButton(FontAwesome.Solid.FileExport, ManageScreenStrings.Export, () => _ = actions.ExportAsync(ManageContentType.Skins, skin.Key)),
-                new ManageRowButton(OsuIcon.Delete, ManageScreenStrings.Delete, () => _ = actions.DeleteAsync(ManageContentType.Skins, skin.Key, DisplayName)),
+                ManageRowButton.Export(() => _ = actions.ExportAsync(ManageContentType.Skins, skin.Key), editable),
+                ManageRowButton.Delete(() => _ = actions.DeleteAsync(ManageContentType.Skins, skin.Key, DisplayName), editable),
             });
         }
 
@@ -58,8 +59,8 @@ namespace osu.Game.Screens.Manage
                         {
                             Anchor = Anchor.CentreLeft,
                             Origin = Anchor.CentreLeft,
-                            Size = new Vector2(14),
-                            Icon = skin.BuiltIn ? FontAwesome.Solid.Lock : OsuIcon.Folder,
+                            Size = new Vector2(ICON_SIZE),
+                            Icon = skin.BuiltIn ? FontAwesome.Solid.Lock : FontAwesome.Solid.Download,
                             TooltipText = skin.BuiltIn ? ManageScreenStrings.BuiltInSkin : ManageScreenStrings.LegacySkin,
                         },
                     },
@@ -72,7 +73,7 @@ namespace osu.Game.Screens.Manage
                     {
                         RelativeSizeAxes = Axes.Both,
                         Padding = new MarginPadding { Left = 10 },
-                        Child = new ManageRowText(12, dim: true) { Anchor = Anchor.CentreLeft, Origin = Anchor.CentreLeft, Text = skin.Creator },
+                        Child = new ManageRowText(dim: true) { Anchor = Anchor.CentreLeft, Origin = Anchor.CentreLeft, Text = skin.Creator },
                     },
                 },
             },

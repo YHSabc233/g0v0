@@ -81,7 +81,7 @@ namespace osu.Game.Screens.Manage
                             },
                             new Drawable?[]
                             {
-                                new ManageRowText(12, dim: true)
+                                new ManageRowText(ManageEntryRow.SECONDARY_TEXT_SIZE, dim: true)
                                 {
                                     Padding = new MarginPadding { Top = 4, Bottom = 14 },
                                     Text = ManageScreenStrings.SyncDescription,
@@ -231,7 +231,7 @@ namespace osu.Game.Screens.Manage
                                 {
                                     new Drawable?[]
                                     {
-                                        label = new ManageRowText(12, bold: true)
+                                        label = new ManageRowText(ManageEntryRow.SECONDARY_TEXT_SIZE, bold: true)
                                         {
                                             Anchor = Anchor.CentreLeft,
                                             Origin = Anchor.CentreLeft,
@@ -268,7 +268,7 @@ namespace osu.Game.Screens.Manage
                                             Direction = FillDirection.Vertical,
                                         },
                                     },
-                                    emptyText = new ManageRowText(12, dim: true)
+                                    emptyText = new ManageRowText(ManageEntryRow.SECONDARY_TEXT_SIZE, dim: true)
                                     {
                                         Anchor = Anchor.Centre,
                                         Origin = Anchor.Centre,
@@ -343,7 +343,7 @@ namespace osu.Game.Screens.Manage
                 {
                     RelativeSizeAxes = Axes.Both,
                     Padding = new MarginPadding { Left = 28 },
-                    Child = new ManageRowText(12) { Anchor = Anchor.CentreLeft, Origin = Anchor.CentreLeft, Text = item.Name },
+                    Child = new ManageRowText(ManageEntryRow.SECONDARY_TEXT_SIZE) { Anchor = Anchor.CentreLeft, Origin = Anchor.CentreLeft, Text = item.Name },
                 });
             }
         }

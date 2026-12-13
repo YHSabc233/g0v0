@@ -60,7 +60,7 @@ namespace osu.Game.Screens.Manage
             if (statistics.IsComplete)
                 return;
 
-            flow.Add(new ManageRowText(11, dim: true)
+            flow.Add(new ManageRowText(ManageEntryRow.SECONDARY_TEXT_SIZE, dim: true)
             {
                 Margin = new MarginPadding { Left = 12, Top = 6 },
                 Text = ManageScreenStrings.Loading,
@@ -84,8 +84,8 @@ namespace osu.Game.Screens.Manage
                 {
                     new Drawable?[]
                     {
-                        new ManageRowText(12, dim: true) { Anchor = Anchor.CentreLeft, Origin = Anchor.CentreLeft, Text = label },
-                        new ManageRowText(12, fill: false) { Anchor = Anchor.CentreRight, Origin = Anchor.CentreRight, Text = value, Margin = new MarginPadding { Left = 20 } },
+                        new ManageRowText(ManageEntryRow.SECONDARY_TEXT_SIZE, dim: true) { Anchor = Anchor.CentreLeft, Origin = Anchor.CentreLeft, Text = label },
+                        new ManageRowText(ManageEntryRow.SECONDARY_TEXT_SIZE, fill: false) { Anchor = Anchor.CentreRight, Origin = Anchor.CentreRight, Text = value, Margin = new MarginPadding { Left = 20 } },
                     },
                 },
             });

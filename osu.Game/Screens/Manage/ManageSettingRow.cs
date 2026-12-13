@@ -62,7 +62,7 @@ namespace osu.Game.Screens.Manage
                             {
                                 Anchor = Anchor.CentreLeft,
                                 Origin = Anchor.CentreLeft,
-                                Size = new Vector2(14),
+                                Size = new Vector2(ICON_SIZE),
                                 Icon = ManageIconLookup.GetSettingTypeIcon(setting.Type),
                                 TooltipText = ManageScreenStrings.SettingTypeTooltip(typeDescription),
                             },
@@ -71,13 +71,13 @@ namespace osu.Game.Screens.Manage
                         {
                             RelativeSizeAxes = Axes.Both,
                             TooltipText = ManageScreenStrings.SettingTooltip(setting.Key, typeDescription),
-                            Child = new ManageRowText(12) { Anchor = Anchor.CentreLeft, Origin = Anchor.CentreLeft, Text = setting.Name },
+                            Child = new ManageRowText(mono: true) { Anchor = Anchor.CentreLeft, Origin = Anchor.CentreLeft, Text = setting.Name },
                         },
                         new Container
                         {
                             RelativeSizeAxes = Axes.Both,
                             Padding = new MarginPadding { Left = 10 },
-                            Child = new ManageRowText(11, dim: true) { Anchor = Anchor.CentreLeft, Origin = Anchor.CentreLeft, Text = setting.Value },
+                            Child = new ManageRowText(SECONDARY_TEXT_SIZE, dim: true) { Anchor = Anchor.CentreLeft, Origin = Anchor.CentreLeft, Text = setting.Value },
                         },
                     },
                 },

@@ -231,7 +231,7 @@ namespace osu.Game.Screens.Manage
                                             {
                                                 Anchor = Anchor.CentreRight,
                                                 Origin = Anchor.CentreRight,
-                                                Size = new Vector2(28),
+                                                Size = new Vector2(ManageEntryRow.BUTTON_SIZE),
                                                 IconScale = new Vector2(0.7f),
                                                 Icon = FontAwesome.Regular.CheckSquare,
                                                 TooltipText = ManageScreenStrings.SelectAll,
@@ -300,7 +300,7 @@ namespace osu.Game.Screens.Manage
                 Spacing = new Vector2(0, 16),
                 Children = new Drawable[]
                 {
-                    new ManageRowText(14, dim: true, fill: false)
+                    new ManageRowText(dim: true, fill: false)
                     {
                         Anchor = Anchor.TopCentre,
                         Origin = Anchor.TopCentre,

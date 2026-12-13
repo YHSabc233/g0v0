@@ -64,14 +64,14 @@ namespace osu.Game.Screens.Manage
                 },
             });
 
-            AddInternal(emptyText = new ManageRowText(13, dim: true)
+            AddInternal(emptyText = new ManageRowText(ManageEntryRow.PRIMARY_TEXT_SIZE, dim: true)
             {
                 Anchor = Anchor.Centre,
                 Origin = Anchor.Centre,
                 Text = ManageScreenStrings.Loading,
             });
 
-            AddInternal(loadingText = new ManageRowText(13, dim: true)
+            AddInternal(loadingText = new ManageRowText(ManageEntryRow.PRIMARY_TEXT_SIZE, dim: true)
             {
                 Anchor = Anchor.Centre,
                 Origin = Anchor.Centre,

@@ -208,7 +208,7 @@ namespace osu.Game.Screens.Manage
                 Children = new Drawable[]
                 {
                     footerBackground = new Box { RelativeSizeAxes = Axes.Both },
-                    statusText = new ManageRowText(11, dim: true)
+                    statusText = new ManageRowText(ManageEntryRow.SECONDARY_TEXT_SIZE, dim: true)
                     {
                         Anchor = Anchor.CentreLeft,
                         Origin = Anchor.CentreLeft,

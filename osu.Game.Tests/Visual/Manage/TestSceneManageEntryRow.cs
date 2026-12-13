@@ -1,7 +1,6 @@
 // Copyright (c) GooGuTeam. Licensed under the MIT Licence.
 // See the LICENCE file in the repository root for full licence text.
 
-using System;
 using System.Linq;
 using System.Threading.Tasks;
 using NUnit.Framework;
@@ -56,9 +55,40 @@ namespace osu.Game.Tests.Visual.Manage
             });
 
             AddUntilStep("rows loaded", () => rows.All(r => r.IsLoaded));
-            AddUntilStep("rows have their full height", () => rows.All(r => Math.Abs(r.DrawHeight - ManageEntryRow.ROW_HEIGHT) < 0.01f));
+            AddUntilStep("rows have their full height", () => rows.All(r => r.DrawHeight >= ManageEntryRow.ROW_HEIGHT - 0.01f));
+            AddAssert("replay rows hold two lines", () => rows.OfType<ManageScoreRow>().All(r => r.DrawHeight > ManageEntryRow.ROW_HEIGHT + 10));
             AddAssert("rows do not overlap", () => rows.Zip(rows.Skip(1)).All(pair =>
                 pair.First.ScreenSpaceDrawQuad.BottomLeft.Y <= pair.Second.ScreenSpaceDrawQuad.TopLeft.Y));
+        }
+
+        [Test]
+        public void TestBuiltInSkinKeepsDisabledActions()
+        {
+            ManageSkinRow builtIn = null!;
+            ManageSkinRow installed = null!;
+
+            AddStep("create rows", () => Child = new FillFlowContainer
+            {
+                Anchor = Anchor.Centre,
+                Origin = Anchor.Centre,
+                Width = 620,
+                AutoSizeAxes = Axes.Y,
+                Direction = FillDirection.Vertical,
+                Children = new Drawable[]
+                {
+                    builtIn = new ManageSkinRow(new ManageSkinEntry { Key = "built-in", Name = "Built-in", BuiltIn = true }, new TestActions()),
+                    installed = new ManageSkinRow(new ManageSkinEntry { Key = "installed", Name = "Installed", Creator = "Tester" }, new TestActions()),
+                },
+            });
+
+            AddUntilStep("rows loaded", () => builtIn.IsLoaded && installed.IsLoaded);
+
+            // a skin which cannot be changed keeps its buttons, disabled, so that the row is laid out like every other one.
+            AddAssert("both rows offer both actions", () => builtIn.ChildrenOfType<ManageRowButton>().Count() == 2 && installed.ChildrenOfType<ManageRowButton>().Count() == 2);
+            AddAssert("actions of the built-in skin are disabled", () => builtIn.ChildrenOfType<ManageRowButton>().All(b => !b.Enabled.Value));
+            AddAssert("actions of the installed skin are enabled", () => installed.ChildrenOfType<ManageRowButton>().All(b => b.Enabled.Value));
+            AddAssert("names share the same width", () => builtIn.ChildrenOfType<ManageRowText>().First().DrawWidth,
+                () => Is.EqualTo(installed.ChildrenOfType<ManageRowText>().First().DrawWidth).Within(0.5f));
         }
 
         [Test]
@@ -91,7 +121,10 @@ namespace osu.Game.Tests.Visual.Manage
                 Child = row = createRow("12345", new string('W', 120)),
             });
 
-            MarqueeContainer marquee() => row.ChildrenOfType<MarqueeContainer>().Single();
+            // the row scrolls both the title and the artist, so the title is singled out by its content.
+            MarqueeContainer marquee() => row.ChildrenOfType<MarqueeContainer>()
+                                             .Single(m => m.ChildrenOfType<ManageRowText>().Any(t => t.Text.ToString().StartsWith('W')));
+
             ManageRowText title() => marquee().ChildrenOfType<ManageRowText>().First();
 
             AddUntilStep("row loaded", () => row.IsLoaded);
@@ -99,7 +132,7 @@ namespace osu.Game.Tests.Visual.Manage
 
             // a marquee neither clips nor scrolls its content on its own: without a masked cell, the rest of the title is
             // drawn over the artist column until the scroll starts.
-            AddAssert("title is clipped to its cell", () => marquee().Parent is CompositeDrawable { Masking: true });
+            AddAssert("title is clipped to its cell", () => marquee().Parent is { Masking: true });
             AddUntilStep("title scrolls", () => title().ScreenSpaceDrawQuad.TopLeft.X < marquee().ScreenSpaceDrawQuad.TopLeft.X - 20);
         }
 

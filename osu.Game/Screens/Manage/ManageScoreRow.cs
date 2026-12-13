@@ -4,8 +4,6 @@
 using osu.Framework.Graphics;
 using osu.Framework.Graphics.Containers;
 using osu.Framework.Graphics.Sprites;
-using osu.Game.Graphics;
-using osu.Game.Localisation;
 using osuTK;
 
 namespace osu.Game.Screens.Manage
@@ -16,23 +14,27 @@ namespace osu.Game.Screens.Manage
     public partial class ManageScoreRow : ManageEntryRow
     {
         private const float icon_width = 34;
-        private const float difficulty_width = 150;
         private const float player_width = 150;
         private const float date_width = 150;
+
+        /// <summary>
+        /// The height of a replay row, which holds two lines rather than one.
+        /// </summary>
+        private const float row_height = ROW_HEIGHT + 20;
 
         private readonly ManageScoreEntry score;
         private readonly IManageEntryActions actions;
 
         public ManageScoreRow(ManageScoreEntry score, IManageEntryActions actions)
-            : base(score.Key, $@"{score.Player} - {score.BeatmapDescription}", score.SearchText)
+            : base(score.Key, $@"{score.Player} - {score.BeatmapDescription}", score.SearchText, height: row_height)
         {
             this.score = score;
             this.actions = actions;
 
             Actions.AddRange(new Drawable[]
             {
-                new ManageRowButton(FontAwesome.Solid.FileExport, ManageScreenStrings.Export, () => _ = actions.ExportAsync(ManageContentType.Replays, score.Key)),
-                new ManageRowButton(OsuIcon.Delete, ManageScreenStrings.Delete, () => _ = actions.DeleteAsync(ManageContentType.Replays, score.Key, DisplayName)),
+                ManageRowButton.Export(() => _ = actions.ExportAsync(ManageContentType.Replays, score.Key)),
+                ManageRowButton.Delete(() => _ = actions.DeleteAsync(ManageContentType.Replays, score.Key, DisplayName)),
             });
         }
 
@@ -44,11 +46,8 @@ namespace osu.Game.Screens.Manage
             {
                 new Dimension(GridSizeMode.Absolute, icon_width),
                 new Dimension(),
-                new Dimension(GridSizeMode.Absolute, difficulty_width),
-                new Dimension(GridSizeMode.Absolute, player_width),
-                new Dimension(GridSizeMode.Absolute, date_width),
             },
-            RowDimensions = new[] { new Dimension(GridSizeMode.Absolute, ROW_HEIGHT) },
+            RowDimensions = new[] { new Dimension(GridSizeMode.Absolute, row_height) },
             Content = new[]
             {
                 new Drawable?[]
@@ -60,36 +59,84 @@ namespace osu.Game.Screens.Manage
                         {
                             Anchor = Anchor.CentreLeft,
                             Origin = Anchor.CentreLeft,
-                            Size = new Vector2(14),
+                            Size = new Vector2(ICON_SIZE),
                             Icon = ManageIconLookup.GetRulesetIcon(score.RulesetShortName),
                         },
                     },
-                    new Container
+                    new GridContainer
                     {
                         RelativeSizeAxes = Axes.Both,
-                        Child = new ManageRowText { Anchor = Anchor.CentreLeft, Origin = Anchor.CentreLeft, Text = score.BeatmapName },
-                    },
-                    new Container
-                    {
-                        RelativeSizeAxes = Axes.Both,
-                        Padding = new MarginPadding { Left = 10 },
-                        Child = new ManageRowText(12, dim: true) { Anchor = Anchor.CentreLeft, Origin = Anchor.CentreLeft, Text = score.DifficultyName },
-                    },
-                    new Container
-                    {
-                        RelativeSizeAxes = Axes.Both,
-                        Padding = new MarginPadding { Left = 10 },
-                        Child = new ManageRowText(12, dim: true) { Anchor = Anchor.CentreLeft, Origin = Anchor.CentreLeft, Text = score.Player },
-                    },
-                    new Container
-                    {
-                        RelativeSizeAxes = Axes.Both,
-                        Padding = new MarginPadding { Left = 10 },
-                        Child = new ManageRowText(12, dim: true)
+                        RowDimensions = new[]
                         {
-                            Anchor = Anchor.CentreLeft,
-                            Origin = Anchor.CentreLeft,
-                            Text = score.Date.ToLocalTime().ToString(@"g"),
+                            new Dimension(GridSizeMode.Relative, 0.5f),
+                            new Dimension(GridSizeMode.Relative, 0.5f),
+                        },
+                        Content = new[]
+                        {
+                            new Drawable?[]
+                            {
+                                new Container
+                                {
+                                    RelativeSizeAxes = Axes.Both,
+                                    Child = new ManageRowText
+                                    {
+                                        Anchor = Anchor.CentreLeft,
+                                        Origin = Anchor.CentreLeft,
+                                        Text = score.BeatmapName,
+                                    },
+                                },
+                            },
+                            new Drawable?[]
+                            {
+                                new GridContainer
+                                {
+                                    RelativeSizeAxes = Axes.Both,
+                                    ColumnDimensions = new[]
+                                    {
+                                        new Dimension(),
+                                        new Dimension(GridSizeMode.Absolute, player_width),
+                                        new Dimension(GridSizeMode.Absolute, date_width),
+                                    },
+                                    Content = new[]
+                                    {
+                                        new Drawable?[]
+                                        {
+                                            new Container
+                                            {
+                                                RelativeSizeAxes = Axes.Both,
+                                                Child = new ManageRowText(SECONDARY_TEXT_SIZE, dim: true)
+                                                {
+                                                    Anchor = Anchor.CentreLeft,
+                                                    Origin = Anchor.CentreLeft,
+                                                    Text = score.DifficultyName,
+                                                },
+                                            },
+                                            new Container
+                                            {
+                                                RelativeSizeAxes = Axes.Both,
+                                                Padding = new MarginPadding { Left = 10 },
+                                                Child = new ManageRowText(SECONDARY_TEXT_SIZE, dim: true)
+                                                {
+                                                    Anchor = Anchor.CentreLeft,
+                                                    Origin = Anchor.CentreLeft,
+                                                    Text = score.Player,
+                                                },
+                                            },
+                                            new Container
+                                            {
+                                                RelativeSizeAxes = Axes.Both,
+                                                Padding = new MarginPadding { Left = 10 },
+                                                Child = new ManageRowText(SECONDARY_TEXT_SIZE, dim: true)
+                                                {
+                                                    Anchor = Anchor.CentreLeft,
+                                                    Origin = Anchor.CentreLeft,
+                                                    Text = score.Date.ToLocalTime().ToString(@"g"),
+                                                },
+                                            },
+                                        },
+                                    },
+                                },
+                            },
                         },
                     },
                 },

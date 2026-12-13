@@ -71,9 +71,39 @@ namespace osu.Game.Screens.Manage
                     },
                     Content = new[]
                     {
-                        new Drawable?[]
+                        new Drawable[]
                         {
-                            createAddressArea(),
+                            new OsuClickableContainer
+                            {
+                                RelativeSizeAxes = Axes.Both,
+                                Action = ShowInstancePicker,
+                                TooltipText = ManageScreenStrings.SelectInstance,
+                                Child = new Container
+                                {
+                                    RelativeSizeAxes = Axes.Both,
+                                    Children = new Drawable[]
+                                    {
+                                        new Container
+                                        {
+                                            RelativeSizeAxes = Axes.Both,
+                                            Padding = new MarginPadding { Left = 12, Right = 24 },
+                                            Child = addressText = new ManageRowText
+                                            {
+                                                Anchor = Anchor.CentreLeft,
+                                                Origin = Anchor.CentreLeft,
+                                            },
+                                        },
+                                        new SpriteIcon
+                                        {
+                                            Anchor = Anchor.CentreRight,
+                                            Origin = Anchor.CentreRight,
+                                            X = -10,
+                                            Size = new Vector2(9),
+                                            Icon = FontAwesome.Solid.ChevronDown,
+                                        },
+                                    },
+                                },
+                            },
                             new FillFlowContainer
                             {
                                 Anchor = Anchor.CentreRight,
@@ -102,6 +132,11 @@ namespace osu.Game.Screens.Manage
                     },
                 },
             });
+        }
+
+        protected override void LoadComplete()
+        {
+            base.LoadComplete();
 
             Instance.BindValueChanged(_ => updateState(), true);
         }
@@ -131,49 +166,13 @@ namespace osu.Game.Screens.Manage
             return popover;
         }
 
-        private Drawable createAddressArea()
-        {
-            return new OsuClickableContainer
-            {
-                RelativeSizeAxes = Axes.Both,
-                Action = ShowInstancePicker,
-                TooltipText = ManageScreenStrings.SelectInstance,
-                Child = new Container
-                {
-                    RelativeSizeAxes = Axes.Both,
-                    Children = new Drawable[]
-                    {
-                        new Container
-                        {
-                            RelativeSizeAxes = Axes.Both,
-                            Padding = new MarginPadding { Left = 12, Right = 24 },
-                            Child = addressText = new ManageRowText(13)
-                            {
-                                Anchor = Anchor.CentreLeft,
-                                Origin = Anchor.CentreLeft,
-                            },
-                        },
-                        new SpriteIcon
-                        {
-                            Anchor = Anchor.CentreRight,
-                            Origin = Anchor.CentreRight,
-                            X = -10,
-                            Size = new Vector2(9),
-                            Icon = FontAwesome.Solid.CaretDown,
-                            Alpha = 0.6f,
-                        },
-                    },
-                },
-            };
-        }
-
         private IconButton createButton(IconUsage icon, LocalisableString tooltip, Action action)
         {
             return new IconButton
             {
                 Anchor = Anchor.Centre,
                 Origin = Anchor.Centre,
-                Size = new Vector2(30),
+                Size = new Vector2(ManageEntryRow.BUTTON_SIZE),
                 Icon = icon,
                 IconScale = new Vector2(0.65f),
                 TooltipText = tooltip,
@@ -183,9 +182,6 @@ namespace osu.Game.Screens.Manage
 
         private void updateState()
         {
-            if (!IsLoaded)
-                return;
-
             ManageInstance? instance = Instance.Value;
 
             if (instance == null)

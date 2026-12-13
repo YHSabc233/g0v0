@@ -85,7 +85,7 @@ namespace osu.Game.Screens.Manage
                             {
                                 Anchor = Anchor.Centre,
                                 Origin = Anchor.Centre,
-                                Size = new Vector2(28),
+                                Size = new Vector2(ManageEntryRow.BUTTON_SIZE),
                                 IconScale = new Vector2(0.6f),
                                 Action = () => RightToLeft.Value = !RightToLeft.Value,
                             },
@@ -106,8 +106,8 @@ namespace osu.Game.Screens.Manage
                                 {
                                     Anchor = Anchor.TopCentre,
                                     Origin = Anchor.TopCentre,
-                                    Size = new Vector2(38),
-                                    IconScale = new Vector2(0.8f),
+                                    Size = new Vector2(ManageEntryRow.BUTTON_SIZE),
+                                    IconScale = new Vector2(0.7f),
                                     Action = () => requestTransfer(true),
                                 },
                                 separator = new Box
@@ -122,16 +122,16 @@ namespace osu.Game.Screens.Manage
                                 {
                                     Anchor = Anchor.TopCentre,
                                     Origin = Anchor.TopCentre,
-                                    Size = new Vector2(38),
-                                    IconScale = new Vector2(0.8f),
+                                    Size = new Vector2(ManageEntryRow.BUTTON_SIZE),
+                                    IconScale = new Vector2(0.7f),
                                     Action = () => requestTransfer(false),
                                 },
                                 syncButton = new IconButton
                                 {
                                     Anchor = Anchor.TopCentre,
                                     Origin = Anchor.TopCentre,
-                                    Size = new Vector2(38),
-                                    IconScale = new Vector2(0.8f),
+                                    Size = new Vector2(ManageEntryRow.BUTTON_SIZE),
+                                    IconScale = new Vector2(0.7f),
                                     Icon = FontAwesome.Solid.Sync,
                                     TooltipText = ManageScreenStrings.SyncTooltip,
                                     Action = () =>

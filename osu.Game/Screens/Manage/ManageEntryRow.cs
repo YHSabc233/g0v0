@@ -16,6 +16,7 @@ using osu.Game.Graphics.Containers;
 using osu.Game.Graphics.Sprites;
 using osu.Game.Graphics.UserInterface;
 using osu.Game.Graphics.UserInterfaceV2;
+using osu.Game.Localisation;
 using osu.Game.Overlays;
 using osuTK;
 
@@ -28,6 +29,38 @@ namespace osu.Game.Screens.Manage
     public abstract partial class ManageEntryRow : Container
     {
         public const float ROW_HEIGHT = 38;
+
+        /// <summary>
+        /// The font size of the main column of a row, which shows what the entry actually is.
+        /// </summary>
+        public const float PRIMARY_TEXT_SIZE = 16;
+
+        /// <summary>
+        /// The font size of the columns describing an entry rather than naming it.
+        /// </summary>
+        public const float SECONDARY_TEXT_SIZE = 14;
+
+        /// <summary>
+        /// The size of the icon which identifies a row.
+        /// </summary>
+        public const float ICON_SIZE = 18;
+
+        /// <summary>
+        /// The size of the per-row action buttons.
+        /// </summary>
+        public const float BUTTON_SIZE = ROW_HEIGHT - 8;
+
+        /// <summary>
+        /// The width reserved for the actions of a row.
+        /// </summary>
+        /// <remarks>
+        /// The space is reserved whether or not a row offers every action, so that the columns of all rows of a list end
+        /// at the same position. Rows which cannot offer an action show its button disabled instead of omitting it.
+        /// </remarks>
+        public const float ACTIONS_WIDTH = BUTTON_SIZE * 2 + button_spacing + actions_padding;
+
+        private const float button_spacing = 2;
+        private const float actions_padding = 8;
 
         private const float select_width = 28;
         private const float expand_width = 22;
@@ -63,7 +96,7 @@ namespace osu.Game.Screens.Manage
         [Resolved]
         private OverlayColourProvider colours { get; set; } = null!;
 
-        protected ManageEntryRow(string key, string displayName, string searchText = "", bool selectable = true, bool expandable = false)
+        protected ManageEntryRow(string key, string displayName, string searchText = "", bool selectable = true, bool expandable = false, float height = ROW_HEIGHT)
         {
             Key = key;
             DisplayName = displayName;
@@ -107,7 +140,7 @@ namespace osu.Game.Screens.Manage
                         Anchor = Anchor.Centre,
                         Origin = Anchor.Centre,
                         Size = new Vector2(10),
-                        Icon = FontAwesome.Solid.CaretRight,
+                        Icon = FontAwesome.Solid.ChevronRight,
                     },
                 };
             }
@@ -129,13 +162,13 @@ namespace osu.Game.Screens.Manage
                     {
                         RelativeSizeAxes = Axes.X,
                         // Relative-height cells and hidden controls cannot provide the row's intrinsic height.
-                        Height = ROW_HEIGHT,
+                        Height = height,
                         ColumnDimensions = new[]
                         {
                             new Dimension(GridSizeMode.Absolute, selectable ? select_width : 0),
                             new Dimension(GridSizeMode.Absolute, expandable ? expand_width : 0),
                             new Dimension(),
-                            new Dimension(GridSizeMode.AutoSize),
+                            new Dimension(GridSizeMode.Absolute, ACTIONS_WIDTH),
                         },
                         Content = new[]
                         {
@@ -151,8 +184,8 @@ namespace osu.Game.Screens.Manage
                                     RelativeSizeAxes = Axes.Y,
                                     AutoSizeAxes = Axes.X,
                                     Direction = FillDirection.Horizontal,
-                                    Spacing = new Vector2(2),
-                                    Padding = new MarginPadding { Right = 8 },
+                                    Spacing = new Vector2(button_spacing),
+                                    Padding = new MarginPadding { Right = actions_padding },
                                 },
                             },
                         },
@@ -171,7 +204,7 @@ namespace osu.Game.Screens.Manage
                     if (Expanded.Value)
                         AddExpansionContent(expansion);
 
-                    expandIcon.Icon = Expanded.Value ? FontAwesome.Solid.CaretDown : FontAwesome.Solid.CaretRight;
+                    Schedule(() => expandIcon.RotateTo(Expanded.Value ? 90 : 0, 250, Easing.OutQuint));
                 });
             }
         }
@@ -228,11 +261,11 @@ namespace osu.Game.Screens.Manage
     {
         private readonly bool dim;
 
-        public ManageRowText(float size = 13, bool bold = false, bool dim = false, bool fill = true)
+        public ManageRowText(float size = ManageEntryRow.PRIMARY_TEXT_SIZE, bool bold = false, bool mono = false, bool dim = false, bool fill = true)
         {
             this.dim = dim;
 
-            Font = OsuFont.GetFont(size: size, weight: bold ? FontWeight.SemiBold : FontWeight.Regular);
+            Font = OsuFont.GetFont(typeface: mono ? Typeface.MapleMono : default, size: size, weight: bold ? FontWeight.SemiBold : FontWeight.Regular);
 
             if (fill)
             {
@@ -255,20 +288,40 @@ namespace osu.Game.Screens.Manage
     /// <summary>
     /// An icon button sized for use inside a <see cref="ManageEntryRow"/>.
     /// </summary>
+    /// <remarks>
+    /// An action which does not apply to an entry is shown disabled rather than left out, so that every row of a list
+    /// gives its columns the same amount of room.
+    /// </remarks>
     public partial class ManageRowButton : IconButton
     {
-        public const float SIZE = ManageEntryRow.ROW_HEIGHT - 8;
+        public const float SIZE = ManageEntryRow.BUTTON_SIZE;
 
-        public ManageRowButton(IconUsage icon, LocalisableString tooltip, Action action)
+        public ManageRowButton(IconUsage icon, LocalisableString tooltip, Action action, bool enabled = true)
         {
             Icon = icon;
             TooltipText = tooltip;
+
+            // setting the action re-enables the button, so the requested state has to be applied afterwards.
             Action = action;
+            Enabled.Value = enabled;
+
             Size = new Vector2(SIZE);
             IconScale = new Vector2(0.7f);
 
             Anchor = Anchor.Centre;
             Origin = Anchor.Centre;
         }
+
+        /// <summary>
+        /// Export button template.
+        /// </summary>
+        public static ManageRowButton Export(Action action, bool enabled = true)
+            => new ManageRowButton(FontAwesome.Solid.FileExport, enabled ? ManageScreenStrings.Export : ManageScreenStrings.ActionUnavailable, action, enabled);
+
+        /// <summary>
+        /// Delete button template.
+        /// </summary>
+        public static ManageRowButton Delete(Action action, bool enabled = true)
+            => new ManageRowButton(FontAwesome.Solid.Trash, enabled ? ManageScreenStrings.Delete : ManageScreenStrings.ActionUnavailable, action, enabled);
     }
 }

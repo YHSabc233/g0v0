@@ -16,7 +16,6 @@ namespace osu.Game.Screens.Manage
     {
         private const float icon_width = 34;
         private const float version_width = 180;
-        private const float toggle_width = 62;
 
         private readonly ManageRulesetEntry ruleset;
         private readonly IManageEntryActions actions;
@@ -57,7 +56,6 @@ namespace osu.Game.Screens.Manage
                     new Dimension(GridSizeMode.Absolute, icon_width),
                     new Dimension(),
                     new Dimension(GridSizeMode.Absolute, version_width),
-                    new Dimension(GridSizeMode.Absolute, toggle_width),
                 },
                 RowDimensions = new[] { new Dimension(GridSizeMode.Absolute, ROW_HEIGHT) },
                 Content = new[]
@@ -71,7 +69,7 @@ namespace osu.Game.Screens.Manage
                             {
                                 Anchor = Anchor.CentreLeft,
                                 Origin = Anchor.CentreLeft,
-                                Size = new Vector2(14),
+                                Size = new Vector2(ICON_SIZE),
                                 Icon = ManageIconLookup.GetRulesetIcon(ruleset.ShortName),
                             },
                         },
@@ -84,14 +82,13 @@ namespace osu.Game.Screens.Manage
                         {
                             RelativeSizeAxes = Axes.Both,
                             Padding = new MarginPadding { Left = 10 },
-                            Child = new ManageRowText(11, dim: true)
+                            Child = new ManageRowText(SECONDARY_TEXT_SIZE, dim: true)
                             {
                                 Anchor = Anchor.CentreLeft,
                                 Origin = Anchor.CentreLeft,
                                 Text = string.IsNullOrEmpty(ruleset.Version) ? "—" : ruleset.Version,
                             },
                         },
-                        new Container(),
                     },
                 },
             };

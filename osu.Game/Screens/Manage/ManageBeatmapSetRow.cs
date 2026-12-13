@@ -5,7 +5,6 @@ using System.Linq;
 using osu.Framework.Graphics;
 using osu.Framework.Graphics.Containers;
 using osu.Framework.Graphics.Sprites;
-using osu.Game.Graphics;
 using osu.Game.Localisation;
 using osu.Game.Overlays;
 using osuTK;
@@ -40,8 +39,8 @@ namespace osu.Game.Screens.Manage
 
             Actions.AddRange(new Drawable[]
             {
-                new ManageRowButton(FontAwesome.Solid.FileExport, ManageScreenStrings.Export, () => _ = actions.ExportAsync(ManageContentType.Beatmaps, set.Key)),
-                new ManageRowButton(OsuIcon.Delete, ManageScreenStrings.Delete, () => _ = actions.DeleteAsync(ManageContentType.Beatmaps, set.Key, DisplayName)),
+                ManageRowButton.Export(() => _ = actions.ExportAsync(ManageContentType.Beatmaps, set.Key)),
+                ManageRowButton.Delete(() => _ = actions.DeleteAsync(ManageContentType.Beatmaps, set.Key, DisplayName)),
             });
         }
 
@@ -65,7 +64,7 @@ namespace osu.Game.Screens.Manage
                     {
                         RelativeSizeAxes = Axes.Both,
                         Padding = new MarginPadding { Right = 8 },
-                        Child = new ManageRowText(12, dim: true)
+                        Child = new ManageRowText(SECONDARY_TEXT_SIZE, mono: true, dim: true)
                         {
                             Anchor = Anchor.CentreRight,
                             Origin = Anchor.CentreRight,
@@ -82,15 +81,17 @@ namespace osu.Game.Screens.Manage
                             CreateContent = () => new ManageRowText(fill: false) { Text = set.Title },
                         },
                     },
-                    new Container
+                    new TitleCell
                     {
-                        RelativeSizeAxes = Axes.Both,
                         Padding = new MarginPadding { Left = 10 },
-                        Child = new ManageRowText(12, dim: true)
+                        Child = new MarqueeContainer
                         {
                             Anchor = Anchor.CentreLeft,
                             Origin = Anchor.CentreLeft,
-                            Text = set.Artist,
+                            CreateContent = () => new ManageRowText(SECONDARY_TEXT_SIZE, dim: true, fill: false)
+                            {
+                                Text = set.Artist,
+                            },
                         },
                     },
                 },
@@ -120,7 +121,7 @@ namespace osu.Game.Screens.Manage
                 {
                     Anchor = Anchor.CentreLeft,
                     Origin = Anchor.CentreLeft,
-                    Size = new Vector2(14),
+                    Size = new Vector2(ICON_SIZE),
                     Icon = rulesets.Length == 1 ? ManageIconLookup.GetRulesetIcon(rulesets[0]) : ManageIconLookup.MultipleRulesets,
                 },
             };
@@ -138,18 +139,17 @@ namespace osu.Game.Screens.Manage
                     new Dimension(GridSizeMode.Absolute, icon_width),
                     new Dimension(),
                     new Dimension(GridSizeMode.Absolute, mapper_width),
-                    new Dimension(GridSizeMode.Absolute, canToggleHidden ? ManageRowButton.SIZE + 8 : 0),
+                    new Dimension(GridSizeMode.Absolute, ManageRowButton.SIZE + 8),
                 },
                 RowDimensions = new[] { new Dimension(GridSizeMode.Absolute, ROW_HEIGHT - 8) },
                 Content = new[]
                 {
                     new Drawable?[]
                     {
-                        new Container
+                        new TitleCell
                         {
-                            RelativeSizeAxes = Axes.Both,
                             Padding = new MarginPadding { Right = 8 },
-                            Child = new ManageRowText(11, dim: true)
+                            Child = new ManageRowText(SECONDARY_TEXT_SIZE, mono: true, dim: true)
                             {
                                 Anchor = Anchor.CentreRight,
                                 Origin = Anchor.CentreRight,
@@ -163,30 +163,37 @@ namespace osu.Game.Screens.Manage
                             {
                                 Anchor = Anchor.CentreLeft,
                                 Origin = Anchor.CentreLeft,
-                                Size = new Vector2(12),
+                                Size = new Vector2(ICON_SIZE),
                                 Icon = ManageIconLookup.GetRulesetIcon(difficulty.RulesetShortName),
                             },
                         },
-                        new Container
+                        new TitleCell
                         {
-                            RelativeSizeAxes = Axes.Both,
-                            Child = new ManageRowText(12) { Anchor = Anchor.CentreLeft, Origin = Anchor.CentreLeft, Text = difficulty.DifficultyName },
-                        },
-                        new Container
-                        {
-                            RelativeSizeAxes = Axes.Both,
-                            Child = new ManageRowText(11, dim: true) { Anchor = Anchor.CentreLeft, Origin = Anchor.CentreLeft, Text = difficulty.Mapper },
-                        },
-                        canToggleHidden
-                            ? new Container
+                            Child = new MarqueeContainer
                             {
-                                RelativeSizeAxes = Axes.Both,
-                                Child = new ManageRowButton(
-                                    difficulty.Hidden ? FontAwesome.Regular.EyeSlash : FontAwesome.Regular.Eye,
-                                    difficulty.Hidden ? ManageScreenStrings.ShowDifficulty : ManageScreenStrings.HideDifficulty,
-                                    () => _ = actions.SetDifficultyHiddenAsync(set, difficulty, !difficulty.Hidden)),
+                                Anchor = Anchor.CentreLeft,
+                                Origin = Anchor.CentreLeft,
+                                CreateContent = () => new ManageRowText(fill: false) { Text = difficulty.DifficultyName },
                             }
-                            : new Container(),
+                        },
+                        new TitleCell
+                        {
+                            Child = new MarqueeContainer
+                            {
+                                Anchor = Anchor.CentreLeft,
+                                Origin = Anchor.CentreLeft,
+                                CreateContent = () => new ManageRowText(SECONDARY_TEXT_SIZE, dim: true, fill: false) { Text = difficulty.Mapper },
+                            }
+                        },
+                        new Container
+                        {
+                            RelativeSizeAxes = Axes.Both,
+                            Child = new ManageRowButton(
+                                difficulty.Hidden ? FontAwesome.Regular.EyeSlash : FontAwesome.Regular.Eye,
+                                canToggleHidden ? (difficulty.Hidden ? ManageScreenStrings.ShowDifficulty : ManageScreenStrings.HideDifficulty) : ManageScreenStrings.ActionUnavailable,
+                                () => _ = actions.SetDifficultyHiddenAsync(set, difficulty, !difficulty.Hidden),
+                                canToggleHidden),
+                        },
                     },
                 },
             };
