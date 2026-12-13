@@ -4,6 +4,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.IO.Compression;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -103,6 +104,56 @@ namespace osu.Game.Tests.NonVisual.Manage
             Assert.That(skins[0].Name, Is.EqualTo(@"Test Skin"));
             Assert.That(skins[0].Creator, Is.EqualTo(@"Tester"));
             Assert.That(skins[0].BuiltIn, Is.False);
+        }
+
+        [Test]
+        public async Task TestSkipsSkinAlreadyInstalledAsArchive()
+        {
+            installationPath = createInstallation();
+            string source = Path.Combine(installationPath, @"Skins", @"Test Skin");
+            ZipFile.CreateFromDirectory(source, Path.Combine(installationPath, @"Skins", @"Renamed.osk"));
+            byte[] ini = await File.ReadAllBytesAsync(Path.Combine(source, @"skin.ini"));
+            Directory.Delete(source, true);
+
+            using var instance = new StableManageInstance(installationPath);
+            var duplicate = ManageTransferItem.ForSkin(new ManageSkinEntry { Key = @"duplicate", Name = @"Another Name" }, new List<ManageFile>
+            {
+                new ManageFile { Filename = @"skin.ini", Open = () => new MemoryStream(ini) },
+            });
+            var conflict = ManageTransferItem.ForSkin(new ManageSkinEntry { Key = @"conflict", Name = @"Test Skin" }, new List<ManageFile>
+            {
+                new ManageFile { Filename = @"skin.ini", Open = () => new MemoryStream(new byte[] { 1 }) },
+            });
+
+            var result = await instance.WriteAsync(new[] { duplicate, conflict }, null, CancellationToken.None);
+            Assert.That(result.Written, Is.Zero);
+            Assert.That(result.SkippedKeys, Is.EquivalentTo(new[] { duplicate.Key, conflict.Key }));
+            Assert.That(result.ConflictKeys, Is.EqualTo(new[] { conflict.Key }));
+        }
+
+        [Test]
+        public async Task TestRecognisesExistingAndPartiallyOverlappingBeatmapSets()
+        {
+            installationPath = createInstallation();
+            using var instance = new StableManageInstance(installationPath);
+            var existing = (await instance.LoadBeatmapSetsAsync(CancellationToken.None)).Single();
+            var duplicate = ManageTransferItem.ForBeatmapSet(new ManageBeatmapSetEntry
+            {
+                Key = @"duplicate",
+                Title = @"Different Folder",
+                Difficulties = existing.Difficulties,
+            }, new List<ManageFile>());
+            var conflict = ManageTransferItem.ForBeatmapSet(new ManageBeatmapSetEntry
+            {
+                Key = @"conflict",
+                Title = @"Different Version",
+                Difficulties = new List<ManageDifficultyEntry> { existing.Difficulties[0], new ManageDifficultyEntry { MD5Hash = @"different" } },
+            }, new List<ManageFile>());
+
+            var result = await instance.WriteAsync(new[] { duplicate, conflict }, null, CancellationToken.None);
+            Assert.That(result.Written, Is.Zero);
+            Assert.That(result.SkippedKeys, Is.EquivalentTo(new[] { duplicate.Key, conflict.Key }));
+            Assert.That(result.ConflictKeys, Is.EqualTo(new[] { conflict.Key }));
         }
 
         [Test]

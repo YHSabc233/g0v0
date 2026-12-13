@@ -14,9 +14,11 @@ using osu.Framework.Testing;
 using osu.Game.Database;
 using osu.Game.Graphics.Containers;
 using osu.Game.Graphics.UserInterface;
+using osu.Game.Graphics.UserInterface.PageSelector;
 using osu.Game.Graphics.UserInterfaceV2;
 using osu.Game.Localisation;
 using osu.Game.Overlays;
+using osu.Game.Overlays.Dialog;
 using osu.Game.Screens.Manage;
 
 namespace osu.Game.Tests.Visual.Manage
@@ -111,6 +113,53 @@ namespace osu.Game.Tests.Visual.Manage
 
         private void selectTab(ManageContentType category)
             => this.ChildrenOfType<TabItem<ManageContentType>>().Single(tab => tab.Value == category).TriggerClick();
+
+        [Test]
+        public void TestPaginationPreservesSelection()
+        {
+            AddStep("create a second page of skins", () =>
+            {
+                for (int i = 0; i < 200; ++i)
+                    Directory.CreateDirectory(Path.Combine(installationPath, @"Skins", $@"Paged Skin {i:D3}"));
+            });
+            AddStep("push screen", () => Stack.Push(new ManageScreen()));
+            AddUntilStep("two panes", () => this.ChildrenOfType<ManagePane>().Count() == 2);
+            AddStep("open installation", () =>
+            {
+                leftPane = this.ChildrenOfType<ManagePane>().First();
+                leftPane.Header.Instance.Value = ManageInstance.Create(ManageInstanceKind.Stable, installationPath, out _);
+            });
+            AddStep("select skins", () => selectTab(ManageContentType.Skins));
+            AddUntilStep("first page loaded", () => leftPane.IsReady && leftPane.Rows.Count == 200);
+            AddStep("select all matches", () => leftPane.ChildrenOfType<ManageContentList>().Single().ToggleSelectMatches());
+            AddAssert("selection covers both pages", () => leftPane.SelectedKeys.Count(), () => Is.EqualTo(201));
+            AddStep("go to second page", () => leftPane.ChildrenOfType<PageSelector>().Single().CurrentPage.Value = 1);
+            AddUntilStep("last item is still selected", () => leftPane.Rows.Count == 1 && leftPane.Rows[0].IsSelected);
+            AddStep("filter to the last item", () => leftPane.ChildrenOfType<ManageContentList>().Single().Search(@"Test Skin"));
+            AddAssert("filter resets page and selection", () => leftPane.Rows.Count == 1 && !leftPane.SelectedKeys.Any());
+        }
+
+        [Test]
+        public void TestDeleteSelectedWithoutTarget()
+        {
+            AddStep("push screen", () => Stack.Push(new ManageScreen()));
+            AddUntilStep("two panes", () => this.ChildrenOfType<ManagePane>().Count() == 2);
+            AddStep("open source only", () =>
+            {
+                leftPane = this.ChildrenOfType<ManagePane>().First();
+                leftPane.Header.Instance.Value = ManageInstance.Create(ManageInstanceKind.Stable, installationPath, out _);
+            });
+            AddStep("select skins", () => selectTab(ManageContentType.Skins));
+            AddUntilStep("skin loaded", () => leftPane.IsReady && leftPane.Rows.Count == 1);
+            AddStep("tick skin", () => leftPane.Rows.Single().Selected.Value = true);
+            AddStep("delete selection", () => this.ChildrenOfType<ManageCentreBar>().Single().ChildrenOfType<IconButton>()
+                                                  .Single(button => button.TooltipText.Equals(ManageScreenStrings.DeleteSelected(1))).TriggerClick());
+            AddUntilStep("confirmation opened", () => dialogs.ChildrenOfType<PopupDialogOkButton>().Any());
+            AddAssert("skin still exists", () => Directory.Exists(Path.Combine(installationPath, @"Skins", @"Test Skin")));
+            AddStep("confirm deletion", () => dialogs.ChildrenOfType<PopupDialogOkButton>().Single().TriggerClick());
+            AddUntilStep("skin removed and list refreshed", () => leftPane.IsReady && leftPane.Rows.Count == 0
+                                                                   && !Directory.Exists(Path.Combine(installationPath, @"Skins", @"Test Skin")));
+        }
 
         [Test]
         public void TestStableInstallation()

@@ -165,7 +165,7 @@ Any data loss caused by doing so is your own responsibility.");
 
         public static LocalisableString CopySelected(int count) => new TranslatableString(getKey(@"copy_selected"), @"Copy selected items ({0})", count);
 
-        public static LocalisableString MoveSelected(int count) => new TranslatableString(getKey(@"move_selected"), @"Move selected replays ({0})", count);
+        public static LocalisableString MoveSelected(int count) => new TranslatableString(getKey(@"move_selected"), @"Move selected items ({0})", count);
 
         public static LocalisableString DeleteSelected(int count) => new TranslatableString(getKey(@"delete_selected"), @"Delete selected items ({0})", count);
 
