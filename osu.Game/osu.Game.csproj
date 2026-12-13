@@ -21,7 +21,7 @@ Full licence text: see LICENCE and LICENCE-OSU.</PackageReleaseNotes>
     <Title>g0v0!</Title>
     <PackageId>g0v0.osu.Game</PackageId>
     <Version>2026.913.0</Version>
-    <G0V0ResourcesVersion Condition="'$(G0V0ResourcesVersion)' == ''">2026.1211.0</G0V0ResourcesVersion>
+    <G0V0ResourcesVersion Condition="'$(G0V0ResourcesVersion)' == ''">2026.1213.0</G0V0ResourcesVersion>
     <PackageIcon>icon.png</PackageIcon>
     <IsPackable>true</IsPackable>
     <PackageTags>g0v0 osu game rhythm</PackageTags>
@@ -59,10 +59,6 @@ Full licence text: see LICENCE and LICENCE-OSU.</PackageReleaseNotes>
     <PackageReference Include="Microsoft.Extensions.Configuration.Abstractions" Version="10.0.13" />
     <PackageReference Include="Microsoft.Toolkit.HighPerformance" Version="7.1.2" />
     <PackageReference Include="Newtonsoft.Json" Version="13.0.4" />
-    <PackageReference Include="ppy.LocalisationAnalyser" Version="2026.611.0">
-      <PrivateAssets>all</PrivateAssets>
-      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
-    </PackageReference>
     <PackageReference Include="Realm" Version="20.1.0" />
     <PackageReference Include="Sentry" Version="6.11.0" />
     <PackageReference Include="SharpCompress" Version="0.50.4" />
