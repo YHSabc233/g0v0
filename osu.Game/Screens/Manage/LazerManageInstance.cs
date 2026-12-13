@@ -352,7 +352,8 @@ namespace osu.Game.Screens.Manage
                         Version = getRulesetVersion(info),
                         OnlineID = info.OnlineID,
                         Enabled = !disabled.Contains(info.ShortName),
-                        CanToggle = true,
+                        // the rulesets which ship with the client are always loaded, and cannot be disabled.
+                        CanToggle = !info.IsBuiltinRuleset(),
                         SearchText = ManageEntry.JoinSearchText(info.ShortName, info.Name, info.InstantiationInfo),
                     });
                 }
@@ -494,7 +495,8 @@ namespace osu.Game.Screens.Manage
             {
                 RulesetInfo? info = realm.All<RulesetInfo>().FirstOrDefault(r => r.ShortName == shortName);
 
-                if (info == null)
+                // a ruleset which ships with the client is always loaded, and the client would ignore the change anyway.
+                if (info == null || info.IsBuiltinRuleset())
                     return;
 
                 exists = true;
