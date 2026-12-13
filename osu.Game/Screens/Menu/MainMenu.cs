@@ -184,7 +184,7 @@ namespace osu.Game.Screens.Menu
                             {
                                 skinEditor?.Show();
                             },
-                            OnManage = () => this.Push(new ManageScreen()),
+                            OnManage = presentManageScreen,
                             OnSolo = loadSongSelect,
                             OnMultiplayer = () => this.Push(new Multiplayer()),
                             OnQuickPlay = loadQuickPlay,
@@ -707,6 +707,20 @@ namespace osu.Game.Screens.Menu
         }
 
         private void loadSongSelect() => this.Push(new SoloSongSelect());
+
+        /// <summary>
+        /// Opens the manage screen, but only after the warning that its operations are permanent.
+        /// </summary>
+        private void presentManageScreen()
+        {
+            if (dialogOverlay == null)
+            {
+                this.Push(new ManageScreen());
+                return;
+            }
+
+            dialogOverlay.Push(new ManageDisclaimerDialog(() => this.Push(new ManageScreen())));
+        }
 
         private void loadQuickPlay() => this.Push(new OnlinePlay.Matchmaking.Intro.ScreenIntro(MatchmakingPoolType.QuickPlay));
 

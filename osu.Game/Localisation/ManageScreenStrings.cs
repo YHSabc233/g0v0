@@ -15,6 +15,30 @@ namespace osu.Game.Localisation
         public static LocalisableString Title => new TranslatableString(getKey(@"title"), @"Manage & sync");
 
         /// <summary>
+        /// "Caution: experimental feature"
+        /// </summary>
+        public static LocalisableString DisclaimerHeader => new TranslatableString(getKey(@"disclaimer_header"), @"Caution: experimental feature");
+
+        /// <summary>
+        /// "This tool is experimental. Back up your game data as needed before making any changes.
+        /// Most operations here are permanent; do not use them if you are not sure what they do.
+        /// Any data loss caused by doing so is your own responsibility."
+        /// </summary>
+        public static LocalisableString DisclaimerBody => new TranslatableString(getKey(@"disclaimer_body"), @"This tool is experimental. Back up your game data as needed before making any changes.
+Most operations here are permanent; do not use them if you are not sure what they do.
+Any data loss caused by doing so is your own responsibility.");
+
+        /// <summary>
+        /// "I understand, continue"
+        /// </summary>
+        public static LocalisableString DisclaimerContinue => new TranslatableString(getKey(@"disclaimer_continue"), @"I understand, continue");
+
+        /// <summary>
+        /// "This action is not available for this item."
+        /// </summary>
+        public static LocalisableString ActionUnavailable => new TranslatableString(getKey(@"action_unavailable"), @"This action is not available for this item.");
+
+        /// <summary>
         /// "g0v0!"
         /// </summary>
         public static LocalisableString WordmarkPrefix => new TranslatableString(getKey(@"wordmark_prefix"), @"g0v0!");
@@ -115,9 +139,9 @@ namespace osu.Game.Localisation
         public static LocalisableString TabReplays => new TranslatableString(getKey(@"tab_replays"), @"Replays");
 
         /// <summary>
-        /// "Rules"
+        /// "Rulesets"
         /// </summary>
-        public static LocalisableString TabRulesets => new TranslatableString(getKey(@"tab_rulesets"), @"Rules");
+        public static LocalisableString TabRulesets => new TranslatableString(getKey(@"tab_rulesets"), @"Rulesets");
 
         /// <summary>
         /// "Settings"
@@ -210,9 +234,9 @@ namespace osu.Game.Localisation
         public static LocalisableString StatisticsReplays => new TranslatableString(getKey(@"statistics_replays"), @"Replays");
 
         /// <summary>
-        /// "Rules"
+        /// "Rulesets"
         /// </summary>
-        public static LocalisableString StatisticsRulesets => new TranslatableString(getKey(@"statistics_rulesets"), @"Rules");
+        public static LocalisableString StatisticsRulesets => new TranslatableString(getKey(@"statistics_rulesets"), @"Rulesets");
 
         /// <summary>
         /// "Storage used"
