@@ -335,10 +335,7 @@ namespace osu.Game.Screens.Manage
                     }
                     else
                     {
-                        string archive = ManageFileSystem.ResolvePathUnder(skinsDirectory, key + @".osk");
-
-                        if (!File.Exists(archive))
-                            archive = System.IO.Path.Combine(skinsDirectory, key);
+                        string archive = ManageFileSystem.ResolvePathUnder(skinsDirectory, key);
 
                         if (File.Exists(archive))
                         {
@@ -387,12 +384,13 @@ namespace osu.Game.Screens.Manage
                 case ManageContentType.Skins:
                     foreach (string key in keys)
                     {
-                        ManageFileSystem.DeleteDirectoryUnder(skinsDirectory, key);
+                        if (!ManageFileSystem.DeleteDirectoryUnder(skinsDirectory, key))
+                        {
+                            string archive = ManageFileSystem.ResolvePathUnder(skinsDirectory, key);
 
-                        string archive = System.IO.Path.Combine(skinsDirectory, key + @".osk");
-
-                        if (File.Exists(archive))
-                            File.Delete(archive);
+                            if (File.Exists(archive) && string.Equals(System.IO.Path.GetExtension(archive), @".osk", StringComparison.OrdinalIgnoreCase))
+                                File.Delete(archive);
+                        }
                     }
 
                     break;
@@ -443,9 +441,38 @@ namespace osu.Game.Screens.Manage
 
         public override bool SupportsWriting(ManageContentType content) => SupportsTransfer(content);
 
-        public override Task<ManageWriteResult> WriteAsync(IReadOnlyList<ManageTransferItem> items, IProgress<float>? progress, CancellationToken cancellationToken) => Task.Run(() =>
+        internal async Task<ManageStableDuplicates> BuildDuplicateIndexAsync(ManageContentType content, CancellationToken cancellationToken)
+        {
+            var index = new ManageStableDuplicates();
+
+            if (content == ManageContentType.Beatmaps)
+            {
+                foreach (ManageBeatmapSetEntry set in await LoadBeatmapSetsAsync(cancellationToken).ConfigureAwait(false))
+                    index.Add(set);
+            }
+            else if (content == ManageContentType.Skins)
+            {
+                await Task.Run(async () =>
+                {
+                    foreach (ManageSkinEntry skin in await LoadSkinsAsync(cancellationToken).ConfigureAwait(false))
+                    {
+                        cancellationToken.ThrowIfCancellationRequested();
+                        List<ManageFile> files = await GetFilesAsync(content, skin.Key, cancellationToken).ConfigureAwait(false);
+                        index.Add(skin.Name, ManageStableDuplicates.Fingerprint(files, cancellationToken));
+                    }
+                }, cancellationToken).ConfigureAwait(false);
+            }
+
+            return index;
+        }
+
+        public override Task<ManageWriteResult> WriteAsync(IReadOnlyList<ManageTransferItem> items, IProgress<float>? progress, CancellationToken cancellationToken) => Task.Run(async () =>
         {
             var result = new ManageWriteResult();
+            if (items.Count == 0)
+                return result;
+
+            ManageStableDuplicates index = await BuildDuplicateIndexAsync(items[0].Content, cancellationToken).ConfigureAwait(false);
 
             for (int i = 0; i < items.Count; i++)
             {
@@ -455,7 +482,14 @@ namespace osu.Game.Screens.Manage
 
                 try
                 {
-                    bool written = item.Content switch
+                    string? fingerprint = item.Skin == null ? null : ManageStableDuplicates.Fingerprint(item.Files, cancellationToken);
+                    ManageStableDuplicates.Match match = item.BeatmapSet != null ? index.Compare(item.BeatmapSet)
+                        : item.Skin != null ? index.Compare(item.Skin.Name, fingerprint) : ManageStableDuplicates.Match.New;
+
+                    if (match == ManageStableDuplicates.Match.Conflict)
+                        result.ConflictKeys.Add(item.Key);
+
+                    bool written = match == ManageStableDuplicates.Match.New && (item.Content switch
                     {
                         ManageContentType.Beatmaps => writeDirectory(songsDirectory, item.Name, item.Files, cancellationToken),
                         ManageContentType.Skins => writeDirectory(skinsDirectory, item.Name, item.Files, cancellationToken),
@@ -463,10 +497,17 @@ namespace osu.Game.Screens.Manage
                         ManageContentType.Collections => writeCollection(item),
                         ManageContentType.Rulesets => writeRuleset(item),
                         _ => throw new NotSupportedException(@"This content cannot be copied into an osu!stable installation."),
-                    };
+                    });
 
                     if (written)
+                    {
                         result.WrittenKeys.Add(item.Key);
+
+                        if (item.BeatmapSet != null)
+                            index.Add(item.BeatmapSet);
+                        if (item.Skin != null)
+                            index.Add(item.Skin.Name, fingerprint);
+                    }
                     else
                         result.SkippedKeys.Add(item.Key);
                 }
@@ -733,7 +774,7 @@ namespace osu.Game.Screens.Manage
                     string name = System.IO.Path.GetFileNameWithoutExtension(archive);
                     (string parsedName, string author) = readSkinIniFromArchive(archive);
 
-                    result.Add(new StableSkin(System.IO.Path.GetFileNameWithoutExtension(archive), parsedName.Length > 0 ? parsedName : name, author));
+                    result.Add(new StableSkin(System.IO.Path.GetFileName(archive), parsedName.Length > 0 ? parsedName : name, author));
                 }
             }
             catch (Exception)

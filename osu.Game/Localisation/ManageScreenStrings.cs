@@ -188,6 +188,10 @@ Any data loss caused by doing so is your own responsibility.");
         /// </summary>
         public static LocalisableString SyncTooltip => new TranslatableString(getKey(@"sync_tooltip"), @"Show the differences between both sides, then bring them in line.");
 
+        public static LocalisableString SyncConflict(string name) => new TranslatableString(getKey(@"sync_conflict"), @"Conflict: {0}", name);
+
+        public static LocalisableString TransferSummary(int written, int skipped, int conflicts) => new TranslatableString(getKey(@"transfer_summary"), @"Copied: {0} · Skipped: {1} · Conflicts: {2}", written, skipped, conflicts);
+
         /// <summary>
         /// "Reverse direction"
         /// </summary>

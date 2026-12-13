@@ -353,6 +353,8 @@ namespace osu.Game.Screens.Manage
         /// </summary>
         public string? GetIdentity(string key) => entries.TryGetValue(key, out object? entry) ? ManageTransferIdentity.Get(content, entry) : null;
 
+        internal object GetEntry(string key) => entries[key];
+
         /// <summary>
         /// Builds the item which transfers or exports a single entry.
         /// </summary>

@@ -271,7 +271,9 @@ namespace osu.Game.Screens.Manage
                                           && source.Instance != null
                                           && target.Instance != null
                                           && target.Instance.SupportsWriting(category);
-            centreBar.CanSync.Value = centreBar.CanTransfer.Value && source.Instance?.SupportsWriting(category) == true;
+            centreBar.CanSync.Value = transferCancellation == null && leftPane.IsReady && rightPane.IsReady
+                                     && ManageInstance.SupportsTransfer(category)
+                                     && (leftPane.Instance?.SupportsWriting(category) == true || rightPane.Instance?.SupportsWriting(category) == true);
             centreBar.CanMove.Value = category == ManageContentType.Replays;
             content.Disabled = transferCancellation != null;
             leftPane.Header.Locked = rightPane.Header.Locked = transferCancellation != null;
@@ -386,7 +388,7 @@ namespace osu.Game.Screens.Manage
 
             reportStatus(mode == ManageTransferMode.Move
                 ? ManageScreenStrings.MoveCompleted(result.Written)
-                : ManageScreenStrings.TransferCompleted(result.Written));
+                : ManageScreenStrings.TransferSummary(result.Written, result.Skipped - result.ConflictKeys.Count, result.ConflictKeys.Count));
         }
 
         private void reportFailure(Exception exception)
@@ -399,7 +401,7 @@ namespace osu.Game.Screens.Manage
 
         #region Sync
 
-        private void openSyncPreview()
+        private async void openSyncPreview()
         {
             if (!centreBar.CanSync.Value)
             {
@@ -407,34 +409,90 @@ namespace osu.Game.Screens.Manage
                 return;
             }
 
-            List<ManageSyncItem> onlyInLeft = findDifferences(leftPane, rightPane);
-            List<ManageSyncItem> onlyInRight = findDifferences(rightPane, leftPane);
+            using var cancellation = new CancellationTokenSource();
+            transferCancellation = cancellation;
+            updateTransferAvailability();
+            leftPane.SetBusy(true);
+            rightPane.SetBusy(true);
 
-            if (onlyInLeft.Count == 0 && onlyInRight.Count == 0)
+            try
             {
-                reportStatus(ManageScreenStrings.NothingToDo);
-                return;
-            }
+                var onlyInLeft = await findDifferencesAsync(leftPane, rightPane, cancellation.Token).ConfigureAwait(true);
+                var onlyInRight = await findDifferencesAsync(rightPane, leftPane, cancellation.Token).ConfigureAwait(true);
+                cancellation.Token.ThrowIfCancellationRequested();
 
-            syncOverlay.Present(sideName(leftPane), sideName(rightPane), onlyInLeft, onlyInRight);
+                if (onlyInLeft.Count == 0 && onlyInRight.Count == 0)
+                    reportStatus(ManageScreenStrings.NothingToDo);
+                else
+                    syncOverlay.Present(sideName(leftPane), sideName(rightPane), onlyInLeft, onlyInRight);
+            }
+            catch (OperationCanceledException)
+            {
+            }
+            catch (Exception e)
+            {
+                reportFailure(e);
+            }
+            finally
+            {
+                if (transferCancellation == cancellation)
+                {
+                    transferCancellation = null;
+                    leftPane.SetBusy(false);
+                    rightPane.SetBusy(false);
+                    updateTransferAvailability();
+                }
+            }
         }
 
-        private static List<ManageSyncItem> findDifferences(ManagePane pane, ManagePane comparedTo)
+        private static async Task<List<ManageSyncItem>> findDifferencesAsync(ManagePane pane, ManagePane comparedTo, CancellationToken cancellationToken)
         {
-            var known = new HashSet<string>(comparedTo.Rows.Select(row => comparedTo.GetIdentity(row.Key)).OfType<string>());
             var result = new List<ManageSyncItem>();
+            if (comparedTo.Instance?.SupportsWriting(pane.Content) != true)
+                return result;
+
+            ManageStableDuplicates? stableIndex = null;
+            if (comparedTo.Instance is StableManageInstance stable && pane.Content is ManageContentType.Beatmaps or ManageContentType.Skins)
+                stableIndex = await stable.BuildDuplicateIndexAsync(pane.Content, cancellationToken).ConfigureAwait(true);
+
+            var known = new HashSet<string>(comparedTo.Rows.Select(row => comparedTo.GetIdentity(row.Key)).OfType<string>());
 
             foreach (ManageEntryRow row in pane.Rows)
             {
-                string? identity = pane.GetIdentity(row.Key);
+                cancellationToken.ThrowIfCancellationRequested();
+                bool conflict = false;
 
-                if (identity == null || known.Contains(identity))
-                    continue;
+                if (stableIndex != null)
+                {
+                    ManageStableDuplicates.Match match;
+                    if (pane.GetEntry(row.Key) is ManageBeatmapSetEntry set)
+                        match = stableIndex.Compare(set);
+                    else if (pane.GetEntry(row.Key) is ManageSkinEntry { BuiltIn: false } skin && pane.Instance is { } instance)
+                    {
+                        var files = await instance.GetFilesAsync(pane.Content, row.Key, cancellationToken).ConfigureAwait(true);
+                        string? fingerprint = await Task.Run(() => ManageStableDuplicates.Fingerprint(files, cancellationToken), cancellationToken).ConfigureAwait(true);
+                        match = stableIndex.Compare(skin.Name, fingerprint);
+                    }
+                    else
+                        continue;
+
+                    if (match == ManageStableDuplicates.Match.Existing)
+                        continue;
+
+                    conflict = match == ManageStableDuplicates.Match.Conflict;
+                }
+                else
+                {
+                    string? identity = pane.GetIdentity(row.Key);
+                    if (identity == null || known.Contains(identity))
+                        continue;
+                }
 
                 result.Add(new ManageSyncItem
                 {
                     Key = row.Key,
                     Name = row.DisplayName,
+                    Conflict = conflict,
                 });
             }
 
@@ -455,12 +513,6 @@ namespace osu.Game.Screens.Manage
             if (selections.Count == 0 || !centreBar.CanSync.Value || leftInstance == null || rightInstance == null)
                 return;
 
-            if (!leftInstance.SupportsWriting(category) || !rightInstance.SupportsWriting(category))
-            {
-                reportStatus(ManageScreenStrings.NothingToDo);
-                return;
-            }
-
             using var cancellation = new CancellationTokenSource();
             transferCancellation = cancellation;
             updateTransferAvailability();
@@ -471,8 +523,10 @@ namespace osu.Game.Screens.Manage
 
             try
             {
-                List<ManageTransferItem> toRight = await buildItemsAsync(leftPane, selections.Where(s => s.FromLeft), cancellation.Token).ConfigureAwait(true);
-                List<ManageTransferItem> toLeft = await buildItemsAsync(rightPane, selections.Where(s => !s.FromLeft), cancellation.Token).ConfigureAwait(true);
+                List<ManageTransferItem> toRight = rightInstance.SupportsWriting(category)
+                    ? await buildItemsAsync(leftPane, selections.Where(s => s.FromLeft), cancellation.Token).ConfigureAwait(true) : new List<ManageTransferItem>();
+                List<ManageTransferItem> toLeft = leftInstance.SupportsWriting(category)
+                    ? await buildItemsAsync(rightPane, selections.Where(s => !s.FromLeft), cancellation.Token).ConfigureAwait(true) : new List<ManageTransferItem>();
 
                 int total = toRight.Count + toLeft.Count;
 
@@ -496,7 +550,8 @@ namespace osu.Game.Screens.Manage
                     notifications?.Post(new SimpleErrorNotification { Text = ManageScreenStrings.TransferFailed(failure.Reason) });
                 }
 
-                reportStatus(ManageScreenStrings.TransferCompleted(writtenRight.Written + writtenLeft.Written));
+                int conflicts = writtenRight.ConflictKeys.Count + writtenLeft.ConflictKeys.Count;
+                reportStatus(ManageScreenStrings.TransferSummary(writtenRight.Written + writtenLeft.Written, writtenRight.Skipped + writtenLeft.Skipped - conflicts, conflicts));
             }
             catch (OperationCanceledException)
             {

@@ -36,6 +36,8 @@ namespace osu.Game.Screens.Manage
         /// </summary>
         public List<string> SkippedKeys { get; } = new List<string>();
 
+        public List<string> ConflictKeys { get; } = new List<string>();
+
         public List<ManageWriteFailure> Failures { get; } = new List<ManageWriteFailure>();
 
         public int Written => WrittenKeys.Count;

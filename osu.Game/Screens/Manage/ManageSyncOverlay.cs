@@ -311,10 +311,13 @@ namespace osu.Game.Screens.Manage
 
             private void toggleAll()
             {
-                bool select = rows.Any(r => !r.Selected.Value);
+                bool select = rows.Any(r => !r.Item.Conflict && !r.Selected.Value);
 
                 foreach (ManageSyncRow row in rows)
-                    row.Selected.Value = select;
+                {
+                    if (!row.Item.Conflict)
+                        row.Selected.Value = select;
+                }
             }
         }
 
@@ -329,6 +332,8 @@ namespace osu.Game.Screens.Manage
             public ManageSyncRow(ManageSyncItem item)
             {
                 Item = item;
+                Selected.Value = !item.Conflict;
+                Selected.Disabled = item.Conflict;
 
                 RelativeSizeAxes = Axes.X;
                 Width = 1;
@@ -343,7 +348,7 @@ namespace osu.Game.Screens.Manage
                 {
                     RelativeSizeAxes = Axes.Both,
                     Padding = new MarginPadding { Left = 28 },
-                    Child = new ManageRowText(ManageEntryRow.SECONDARY_TEXT_SIZE) { Anchor = Anchor.CentreLeft, Origin = Anchor.CentreLeft, Text = item.Name },
+                    Child = new ManageRowText(ManageEntryRow.SECONDARY_TEXT_SIZE) { Anchor = Anchor.CentreLeft, Origin = Anchor.CentreLeft, Text = item.Conflict ? ManageScreenStrings.SyncConflict(item.Name) : item.Name },
                 });
             }
         }
