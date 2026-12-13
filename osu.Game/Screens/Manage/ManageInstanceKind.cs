@@ -48,7 +48,9 @@ namespace osu.Game.Screens.Manage
         [LocalisableDescription(typeof(ManageScreenStrings), nameof(ManageScreenStrings.TabRulesets))]
         Rulesets,
 
+#if DEBUG
         [LocalisableDescription(typeof(ManageScreenStrings), nameof(ManageScreenStrings.TabSettings))]
         Settings,
+#endif
     }
 }

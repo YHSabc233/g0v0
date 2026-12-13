@@ -89,7 +89,11 @@ namespace osu.Game.Screens.Manage
         /// Whether the content category can be moved between installations at all.
         /// </summary>
         public static bool SupportsTransfer(ManageContentType content)
+#if DEBUG
             => content is not (ManageContentType.Statistics or ManageContentType.Settings);
+#else
+            => content is not ManageContentType.Statistics;
+#endif
 
         /// <summary>
         /// Guesses the kind of installation stored in a directory.
@@ -253,9 +257,10 @@ namespace osu.Game.Screens.Manage
                 case ManageContentType.Rulesets:
                     return await LoadRulesetsAsync(cancellationToken).ConfigureAwait(false);
 
+#if DEBUG
                 case ManageContentType.Settings:
                     return await LoadSettingsAsync(cancellationToken).ConfigureAwait(false);
-
+#endif
                 default:
                     throw new ArgumentOutOfRangeException(nameof(content), content, null);
             }

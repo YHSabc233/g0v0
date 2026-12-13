@@ -94,7 +94,7 @@ namespace osu.Game.Tests.Visual.Manage
             AddStep("select skins", () => selectTab(ManageContentType.Skins));
             AddUntilStep("both lists ready", () => this.ChildrenOfType<ManagePane>().All(pane => pane.IsReady));
             AddStep("open sync preview", () => this.ChildrenOfType<ManageCentreBar>().Single().ChildrenOfType<IconButton>()
-                                                      .Single(button => button.TooltipText.Equals(ManageScreenStrings.SyncTooltip)).TriggerClick());
+                                                   .Single(button => button.TooltipText.Equals(ManageScreenStrings.SyncTooltip)).TriggerClick());
             AddUntilStep("sync preview visible", () => this.ChildrenOfType<ManageSyncOverlay>().Single().Alpha > 0.99f);
             AddStep("deselect both columns", () =>
             {
@@ -107,22 +107,6 @@ namespace osu.Game.Tests.Visual.Manage
                 foreach (IconButton button in this.ChildrenOfType<ManageSyncOverlay>().Single().ChildrenOfType<IconButton>())
                     button.TriggerClick();
             });
-        }
-
-        [Test]
-        public void TestSettingPopup()
-        {
-            AddStep("push screen", () => Stack.Push(new ManageScreen()));
-            AddUntilStep("two panes", () => this.ChildrenOfType<ManagePane>().Count() == 2);
-            AddStep("open stable installation", () =>
-            {
-                File.WriteAllLines(Path.Combine(installationPath, @"osu!.tester.cfg"), new[] { @"[Graphics]", @"ShowFPS = true" });
-                this.ChildrenOfType<ManagePane>().First().Header.Instance.Value = ManageInstance.Create(ManageInstanceKind.Stable, installationPath, out _);
-            });
-            AddStep("select settings", () => selectTab(ManageContentType.Settings));
-            AddUntilStep("setting visible", () => this.ChildrenOfType<ManageSettingRow>().Any());
-            AddStep("edit setting", () => this.ChildrenOfType<ManageSettingRow>().Single().ChildrenOfType<ManageRowButton>().Single().TriggerClick());
-            AddUntilStep("setting dialog visible", () => dialogs.ChildrenOfType<ManageSettingEditDialog>().Any());
         }
 
         private void selectTab(ManageContentType category)
@@ -193,11 +177,11 @@ namespace osu.Game.Tests.Visual.Manage
 
             // the address is a relative-width, truncating text: if it was given no room it would read as "...".
             AddUntilStep("address shows the installation", () => this.ChildrenOfType<ManagePaneHeader>().First().ChildrenOfType<ManageRowText>()
-                                                             .Any(t => t.Text.ToString() == $@"[{ManagePaneHeader.GetKindLabel(ManageInstanceKind.Stable)}] {installationPath}"));
+                                                                     .Any(t => t.Text.ToString() == $@"[{ManagePaneHeader.GetKindLabel(ManageInstanceKind.Stable)}] {installationPath}"));
 
             // a truncating text which was handed no width at all collapses to "...", which is what the address used to do.
             AddAssert("address has room to show the path", () => this.ChildrenOfType<ManagePaneHeader>().First().ChildrenOfType<ManageRowText>()
-                                                                    .Single(t => t.Text.ToString().StartsWith('[')).DrawWidth, () => Is.GreaterThan(200));
+                                                                     .Single(t => t.Text.ToString().StartsWith('[')).DrawWidth, () => Is.GreaterThan(200));
 
             // the values of the statistics sit in auto-sized columns, where a relative width would collapse to "..." too.
             AddUntilStep("statistics shown", () => this.ChildrenOfType<ManageStatisticsView>().Any());
@@ -227,7 +211,7 @@ namespace osu.Game.Tests.Visual.Manage
             AddUntilStep("two panes", () => this.ChildrenOfType<ManagePane>().Count(), () => Is.EqualTo(2));
 
             AddUntilStep("both panes offer the running installation", () => this.ChildrenOfType<RoundedButton>()
-                                                                           .Count(b => b.Text.ToString() == ManageScreenStrings.OpenCurrentInstance.ToString()),
+                                                                                .Count(b => b.Text.ToString() == ManageScreenStrings.OpenCurrentInstance.ToString()),
                 () => Is.EqualTo(2));
 
             AddStep("open running installation", () => this.ChildrenOfType<RoundedButton>()
@@ -267,7 +251,7 @@ namespace osu.Game.Tests.Visual.Manage
             });
 
             AddUntilStep("rejection reported", () => this.ChildrenOfType<ManageRowText>()
-                                                          .Any(t => t.Text.ToString() == ManageScreenStrings.InstanceAlreadyOpen.ToString()),
+                                                         .Any(t => t.Text.ToString() == ManageScreenStrings.InstanceAlreadyOpen.ToString()),
                 () => Is.True);
 
             AddAssert("right pane stayed empty", () => this.ChildrenOfType<ManagePane>().Last().Instance, () => Is.Null);
@@ -289,8 +273,8 @@ namespace osu.Game.Tests.Visual.Manage
 
             File.WriteAllText(Path.Combine(root, @"Skins", @"Test Skin", @"skin.ini"),
                 "[General]" + Environment.NewLine
-                         + "Name: Test Skin" + Environment.NewLine
-                         + "Author: Tester" + Environment.NewLine);
+                            + "Name: Test Skin" + Environment.NewLine
+                            + "Author: Tester" + Environment.NewLine);
 
             return root;
         }
