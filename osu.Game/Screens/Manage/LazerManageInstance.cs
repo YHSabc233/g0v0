@@ -439,6 +439,7 @@ namespace osu.Game.Screens.Manage
 
             mutate(realm =>
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 switch (content)
                 {
                     case ManageContentType.Beatmaps:
@@ -457,7 +458,7 @@ namespace osu.Game.Screens.Manage
                         {
                             SkinInfo? skin = realm.Find<SkinInfo>(id);
 
-                            if (skin != null)
+                            if (skin is { Protected: false })
                                 skin.DeletePending = true;
                         }
 
@@ -573,6 +574,10 @@ namespace osu.Game.Screens.Manage
         public override bool SupportsWriting(ManageContentType content)
             => content == ManageContentType.Rulesets ||
                (IsRunning || storage.SourceSchemaVersion == RealmAccess.SCHEMA_VERSION) && content is (ManageContentType.Beatmaps or ManageContentType.Skins or ManageContentType.Collections);
+
+        public override bool SupportsDeleting(ManageContentType content)
+            => (IsRunning || storage.SourceSchemaVersion == RealmAccess.SCHEMA_VERSION)
+               && content is ManageContentType.Beatmaps or ManageContentType.Skins or ManageContentType.Replays or ManageContentType.Collections;
 
         public override Task<ManageWriteResult> WriteAsync(IReadOnlyList<ManageTransferItem> items, IProgress<float>? progress, CancellationToken cancellationToken) => Task.Run(() =>
         {

@@ -73,6 +73,8 @@ namespace osu.Game.Screens.Manage
         /// </summary>
         public virtual bool SupportsWriting(ManageContentType content) => false;
 
+        public virtual bool SupportsDeleting(ManageContentType content) => false;
+
         /// <summary>
         /// Writes a batch of entries which all belong to the same content category into this installation.
         /// </summary>

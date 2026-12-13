@@ -8,6 +8,7 @@ using osu.Framework.Graphics;
 using osu.Framework.Graphics.Containers;
 using osu.Framework.Graphics.Shapes;
 using osu.Framework.Graphics.Sprites;
+using osu.Game.Graphics;
 using osu.Game.Graphics.UserInterface;
 using osu.Game.Localisation;
 using osu.Game.Overlays;
@@ -28,11 +29,6 @@ namespace osu.Game.Screens.Manage
         public readonly BindableBool RightToLeft = new BindableBool();
 
         /// <summary>
-        /// Whether shift is currently held, which turns copying into moving.
-        /// </summary>
-        public readonly BindableBool ShiftHeld = new BindableBool();
-
-        /// <summary>
         /// Whether both sides are in a state where content can be transferred between them.
         /// </summary>
         public readonly BindableBool CanTransfer = new BindableBool();
@@ -40,19 +36,20 @@ namespace osu.Game.Screens.Manage
         public readonly BindableBool CanSync = new BindableBool();
 
         public readonly BindableBool CanMove = new BindableBool();
+        public readonly BindableInt SelectedCount = new BindableInt();
+        public readonly BindableInt DeletableCount = new BindableInt();
 
-        /// <summary>
-        /// Fired with whether every entry of the category should be transferred, rather than only the ticked ones.
-        /// </summary>
-        public event Action<bool>? TransferRequested;
+        public event Action<ManageTransferMode>? TransferRequested;
+        public event Action? DeleteRequested;
 
         public event Action? SyncRequested;
 
         private readonly Box background;
         private readonly Box separator;
         private readonly IconButton directionButton;
-        private readonly IconButton copyAllButton;
         private readonly IconButton copySelectedButton;
+        private readonly IconButton moveSelectedButton;
+        private readonly IconButton deleteSelectedButton;
         private readonly IconButton syncButton;
 
         public ManageCentreBar()
@@ -102,13 +99,23 @@ namespace osu.Game.Screens.Manage
                             Spacing = new Vector2(0, 10),
                             Children = new Drawable[]
                             {
-                                copyAllButton = new IconButton
+                                copySelectedButton = new IconButton
                                 {
                                     Anchor = Anchor.TopCentre,
                                     Origin = Anchor.TopCentre,
                                     Size = new Vector2(ManageEntryRow.BUTTON_SIZE),
                                     IconScale = new Vector2(0.7f),
-                                    Action = () => requestTransfer(true),
+                                    Icon = FontAwesome.Regular.Copy,
+                                    Action = () => TransferRequested?.Invoke(ManageTransferMode.Copy),
+                                },
+                                moveSelectedButton = new IconButton
+                                {
+                                    Anchor = Anchor.TopCentre,
+                                    Origin = Anchor.TopCentre,
+                                    Size = new Vector2(ManageEntryRow.BUTTON_SIZE),
+                                    IconScale = new Vector2(0.7f),
+                                    Icon = FontAwesome.Solid.Share,
+                                    Action = () => TransferRequested?.Invoke(ManageTransferMode.Move),
                                 },
                                 separator = new Box
                                 {
@@ -118,13 +125,14 @@ namespace osu.Game.Screens.Manage
                                     Height = 1,
                                     Alpha = 0.15f,
                                 },
-                                copySelectedButton = new IconButton
+                                deleteSelectedButton = new IconButton
                                 {
                                     Anchor = Anchor.TopCentre,
                                     Origin = Anchor.TopCentre,
                                     Size = new Vector2(ManageEntryRow.BUTTON_SIZE),
                                     IconScale = new Vector2(0.7f),
-                                    Action = () => requestTransfer(false),
+                                    Icon = FontAwesome.Solid.Trash,
+                                    Action = () => DeleteRequested?.Invoke(),
                                 },
                                 syncButton = new IconButton
                                 {
@@ -151,36 +159,22 @@ namespace osu.Game.Screens.Manage
         }
 
         [BackgroundDependencyLoader]
-        private void load(OverlayColourProvider colours)
+        private void load(OverlayColourProvider colours, OsuColour osuColours)
         {
             background.Colour = colours.Background3;
+            deleteSelectedButton.IconColour = osuColours.Red;
         }
 
         protected override void LoadComplete()
         {
             base.LoadComplete();
 
-            ShiftHeld.BindValueChanged(_ => updateButtons(), true);
-            RightToLeft.BindValueChanged(_ => updateButtons());
+            RightToLeft.BindValueChanged(_ => updateButtons(), true);
             CanTransfer.BindValueChanged(_ => updateButtons());
             CanSync.BindValueChanged(_ => updateButtons());
             CanMove.BindValueChanged(_ => updateButtons());
-        }
-
-        protected override void Update()
-        {
-            base.Update();
-
-            bool shift = CanMove.Value && GetContainingInputManager()?.CurrentState.Keyboard.ShiftPressed == true;
-
-            if (ShiftHeld.Value != shift)
-                ShiftHeld.Value = shift;
-        }
-
-        private void requestTransfer(bool all)
-        {
-            if (CanTransfer.Value)
-                TransferRequested?.Invoke(all);
+            SelectedCount.BindValueChanged(_ => updateButtons());
+            DeletableCount.BindValueChanged(_ => updateButtons());
         }
 
         private void updateButtons()
@@ -188,19 +182,22 @@ namespace osu.Game.Screens.Manage
             if (!IsLoaded)
                 return;
 
-            bool shift = ShiftHeld.Value;
-
-            copyAllButton.Icon = shift ? FontAwesome.Solid.LayerGroup : FontAwesome.Solid.Copy;
-            copyAllButton.TooltipText = shift ? ManageScreenStrings.MoveAll : ManageScreenStrings.CopyAllTooltip;
-
-            copySelectedButton.Icon = shift ? FontAwesome.Solid.Share : FontAwesome.Regular.Copy;
-            copySelectedButton.TooltipText = shift ? ManageScreenStrings.Move : ManageScreenStrings.CopyTooltip;
-
             directionButton.Icon = RightToLeft.Value ? FontAwesome.Solid.ArrowLeft : FontAwesome.Solid.ArrowRight;
+            directionButton.TooltipText = ManageScreenStrings.ReverseDirection;
+            copySelectedButton.TooltipText = ManageScreenStrings.CopySelected(SelectedCount.Value);
+            moveSelectedButton.TooltipText = ManageScreenStrings.MoveSelected(SelectedCount.Value);
+            deleteSelectedButton.TooltipText = ManageScreenStrings.DeleteSelected(DeletableCount.Value);
 
-            copyAllButton.FadeTo(CanTransfer.Value ? 1 : 0.3f, 150, Easing.OutQuint);
-            copySelectedButton.FadeTo(CanTransfer.Value ? 1 : 0.3f, 150, Easing.OutQuint);
-            syncButton.FadeTo(CanSync.Value ? 1 : 0.3f, 150, Easing.OutQuint);
+            setEnabled(copySelectedButton, CanTransfer.Value && SelectedCount.Value > 0);
+            setEnabled(moveSelectedButton, CanMove.Value && SelectedCount.Value > 0);
+            setEnabled(deleteSelectedButton, DeletableCount.Value > 0);
+            setEnabled(syncButton, CanSync.Value);
+        }
+
+        private static void setEnabled(IconButton button, bool enabled)
+        {
+            button.Enabled.Value = enabled;
+            button.FadeTo(enabled ? 1 : 0.3f, 150, Easing.OutQuint);
         }
     }
 }

@@ -87,6 +87,8 @@ namespace osu.Game.Screens.Manage
         /// </summary>
         public IEnumerable<string> SelectedKeys => list.SelectedKeys;
 
+        internal IEnumerable<string> DeletableSelectedKeys => SelectedKeys.Where(key => entries.TryGetValue(key, out object? entry) && entry is not ManageSkinEntry { BuiltIn: true });
+
         private readonly Box background;
         private readonly Container viewHolder;
         private readonly ManageContentList list;
@@ -124,6 +126,7 @@ namespace osu.Game.Screens.Manage
             statistics = new ManageStatisticsView();
             emptyState = new Container { RelativeSizeAxes = Axes.Both };
             list = new ManageContentList();
+            list.SelectionChanged += () => ContentChanged?.Invoke();
             listArea = createListArea();
 
             AddInternal(background = new Box

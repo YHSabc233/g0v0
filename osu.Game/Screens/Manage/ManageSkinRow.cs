@@ -23,12 +23,13 @@ namespace osu.Game.Screens.Manage
         private readonly IManageEntryActions actions;
 
         public ManageSkinRow(ManageSkinEntry skin, IManageEntryActions actions)
-            : base(skin.Key, skin.Name, skin.SearchText, !skin.BuiltIn)
+            : base(skin.Key, skin.Name, skin.SearchText)
         {
             this.skin = skin;
             this.actions = actions;
 
             bool editable = !skin.BuiltIn;
+            Selected.Disabled = !editable;
 
             Actions.AddRange(new Drawable[]
             {

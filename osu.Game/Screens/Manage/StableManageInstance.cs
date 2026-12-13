@@ -377,13 +377,17 @@ namespace osu.Game.Screens.Manage
             {
                 case ManageContentType.Beatmaps:
                     foreach (string key in keys)
+                    {
+                        cancellationToken.ThrowIfCancellationRequested();
                         ManageFileSystem.DeleteDirectoryUnder(songsDirectory, key);
+                    }
 
                     break;
 
                 case ManageContentType.Skins:
                     foreach (string key in keys)
                     {
+                        cancellationToken.ThrowIfCancellationRequested();
                         if (!ManageFileSystem.DeleteDirectoryUnder(skinsDirectory, key))
                         {
                             string archive = ManageFileSystem.ResolvePathUnder(skinsDirectory, key);
@@ -398,6 +402,7 @@ namespace osu.Game.Screens.Manage
                 case ManageContentType.Replays:
                     foreach (string key in keys)
                     {
+                        cancellationToken.ThrowIfCancellationRequested();
                         string file = System.IO.Path.Combine(replaysDirectory, System.IO.Path.GetFileName(key));
 
                         if (File.Exists(file))
@@ -440,6 +445,8 @@ namespace osu.Game.Screens.Manage
         }
 
         public override bool SupportsWriting(ManageContentType content) => SupportsTransfer(content);
+
+        public override bool SupportsDeleting(ManageContentType content) => content is ManageContentType.Beatmaps or ManageContentType.Skins or ManageContentType.Replays or ManageContentType.Collections;
 
         internal async Task<ManageStableDuplicates> BuildDuplicateIndexAsync(ManageContentType content, CancellationToken cancellationToken)
         {

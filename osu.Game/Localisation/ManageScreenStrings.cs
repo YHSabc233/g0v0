@@ -149,11 +149,6 @@ Any data loss caused by doing so is your own responsibility.");
         public static LocalisableString TabSettings => new TranslatableString(getKey(@"tab_settings"), @"Settings");
 
         /// <summary>
-        /// "Copy all"
-        /// </summary>
-        public static LocalisableString CopyAll => new TranslatableString(getKey(@"copy_all"), @"Copy all");
-
-        /// <summary>
         /// "Copy"
         /// </summary>
         public static LocalisableString Copy => new TranslatableString(getKey(@"copy"), @"Copy");
@@ -164,24 +159,21 @@ Any data loss caused by doing so is your own responsibility.");
         public static LocalisableString Sync => new TranslatableString(getKey(@"sync"), @"Sync");
 
         /// <summary>
-        /// "Move all"
-        /// </summary>
-        public static LocalisableString MoveAll => new TranslatableString(getKey(@"move_all"), @"Move all");
-
-        /// <summary>
         /// "Move"
         /// </summary>
         public static LocalisableString Move => new TranslatableString(getKey(@"move"), @"Move");
 
-        /// <summary>
-        /// "Copy every item of this tab to the other side. Hold shift to move instead."
-        /// </summary>
-        public static LocalisableString CopyAllTooltip => new TranslatableString(getKey(@"copy_all_tooltip"), @"Copy every item of this tab to the other side. Hold shift to move instead.");
+        public static LocalisableString CopySelected(int count) => new TranslatableString(getKey(@"copy_selected"), @"Copy selected items ({0})", count);
 
-        /// <summary>
-        /// "Copy the selected items to the other side. Hold shift to move instead."
-        /// </summary>
-        public static LocalisableString CopyTooltip => new TranslatableString(getKey(@"copy_tooltip"), @"Copy the selected items to the other side. Hold shift to move instead.");
+        public static LocalisableString MoveSelected(int count) => new TranslatableString(getKey(@"move_selected"), @"Move selected replays ({0})", count);
+
+        public static LocalisableString DeleteSelected(int count) => new TranslatableString(getKey(@"delete_selected"), @"Delete selected items ({0})", count);
+
+        public static LocalisableString DeleteSelectedHeader(int count) => new TranslatableString(getKey(@"delete_selected_header"), @"Delete {0} selected item(s)?", count);
+
+        public static LocalisableString DeleteSelectedBody(LocalisableString category, string instance) => new TranslatableString(getKey(@"delete_selected_body"), @"The selected items in {0} will be permanently removed from {1}. This cannot be undone.", category, instance);
+
+        public static LocalisableString DeleteSelectedCompleted(int count) => new TranslatableString(getKey(@"delete_selected_completed"), @"Deleted {0} item(s)", count);
 
         /// <summary>
         /// "Show the differences between both sides, then bring them in line."

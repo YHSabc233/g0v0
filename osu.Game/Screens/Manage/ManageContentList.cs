@@ -144,7 +144,10 @@ namespace osu.Game.Screens.Manage
 
             updatingSelection = true;
             foreach (ManageEntryRow row in rows)
-                row.Selected.Value = selectedKeys.Contains(row.Key);
+            {
+                if (!row.Selected.Disabled)
+                    row.Selected.Value = selectedKeys.Contains(row.Key);
+            }
             updatingSelection = false;
 
             SelectionChanged?.Invoke();
@@ -183,7 +186,8 @@ namespace osu.Game.Screens.Manage
             {
                 Item item = matching[i];
                 ManageEntryRow row = item.CreateRow();
-                row.Selected.Value = selectedKeys.Contains(item.Key);
+                if (item.CanSelect)
+                    row.Selected.Value = selectedKeys.Contains(item.Key);
                 row.Expanded.Value = expandedKeys.Contains(item.Key);
                 row.Selected.BindValueChanged(change =>
                 {

@@ -8,6 +8,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using osu.Framework.Allocation;
 using osu.Framework.Bindables;
+using osu.Framework.Extensions;
 using osu.Framework.Graphics;
 using osu.Framework.Graphics.Containers;
 using osu.Framework.Graphics.Cursor;
@@ -18,6 +19,7 @@ using osu.Game.Graphics;
 using osu.Game.Graphics.UserInterface;
 using osu.Game.Localisation;
 using osu.Game.Overlays;
+using osu.Game.Overlays.Dialog;
 using osu.Game.Overlays.Notifications;
 using osu.Game.Screens.Footer;
 using osuTK;
@@ -55,6 +57,9 @@ namespace osu.Game.Screens.Manage
 
         [Resolved(canBeNull: true)]
         private INotificationOverlay? notifications { get; set; }
+
+        [Resolved(canBeNull: true)]
+        private IDialogOverlay? dialogs { get; set; }
 
         public ManageScreen()
         {
@@ -246,7 +251,8 @@ namespace osu.Game.Screens.Manage
             tabs.Current.BindTo(content);
 
             centreBar.RightToLeft.BindValueChanged(_ => updateTransferAvailability(), true);
-            centreBar.TransferRequested += all => _ = transferAsync(all);
+            centreBar.TransferRequested += mode => _ = transferAsync(mode);
+            centreBar.DeleteRequested += confirmDeleteSelected;
             centreBar.SyncRequested += openSyncPreview;
 
             leftPane.ContentChanged += updateTransferAvailability;
@@ -274,7 +280,10 @@ namespace osu.Game.Screens.Manage
             centreBar.CanSync.Value = transferCancellation == null && leftPane.IsReady && rightPane.IsReady
                                      && ManageInstance.SupportsTransfer(category)
                                      && (leftPane.Instance?.SupportsWriting(category) == true || rightPane.Instance?.SupportsWriting(category) == true);
-            centreBar.CanMove.Value = category == ManageContentType.Replays;
+            centreBar.CanMove.Value = centreBar.CanTransfer.Value && category == ManageContentType.Replays && source.Instance?.SupportsDeleting(category) == true;
+            centreBar.SelectedCount.Value = source.IsReady ? source.SelectedKeys.Count() : 0;
+            centreBar.DeletableCount.Value = transferCancellation == null && source.IsReady && dialogs != null && source.Instance?.SupportsDeleting(category) == true
+                ? source.DeletableSelectedKeys.Count() : 0;
             content.Disabled = transferCancellation != null;
             leftPane.Header.Locked = rightPane.Header.Locked = transferCancellation != null;
         }
@@ -299,9 +308,9 @@ namespace osu.Game.Screens.Manage
 
         #region Transfer
 
-        private async Task transferAsync(bool all)
+        private async Task transferAsync(ManageTransferMode mode)
         {
-            if (!centreBar.CanTransfer.Value)
+            if (!centreBar.CanTransfer.Value || (mode == ManageTransferMode.Move && !centreBar.CanMove.Value))
                 return;
 
             ManageContentType category = content.Value;
@@ -319,17 +328,13 @@ namespace osu.Game.Screens.Manage
                 return;
             }
 
-            List<string> keys = (all ? source.Items.Select(r => r.Key) : source.SelectedKeys)
-                                .Where(key => source.GetIdentity(key) != null)
-                                .ToList();
+            List<string> keys = source.SelectedKeys.ToList();
 
             if (keys.Count == 0)
             {
-                reportStatus(all ? ManageScreenStrings.NothingToDo : ManageScreenStrings.NothingSelected);
+                reportStatus(ManageScreenStrings.NothingSelected);
                 return;
             }
-
-            ManageTransferMode mode = centreBar.CanMove.Value && centreBar.ShiftHeld.Value ? ManageTransferMode.Move : ManageTransferMode.Copy;
 
             using var cancellation = new CancellationTokenSource();
             transferCancellation = cancellation;
@@ -398,6 +403,56 @@ namespace osu.Game.Screens.Manage
         }
 
         #endregion
+
+        private void confirmDeleteSelected()
+        {
+            if (centreBar.DeletableCount.Value == 0 || dialogs == null)
+                return;
+
+            ManagePane source = centreBar.RightToLeft.Value ? rightPane : leftPane;
+            ManageContentType category = content.Value;
+            if (source.Instance is not { } instance)
+                return;
+
+            string[] keys = source.DeletableSelectedKeys.ToArray();
+            dialogs.Push(new ConfirmDialog(ManageScreenStrings.DeleteSelectedHeader(keys.Length), () => _ = deleteSelectedAsync(source, instance, category, keys))
+            {
+                BodyText = ManageScreenStrings.DeleteSelectedBody(category.GetLocalisableDescription(), sideName(source)),
+            });
+        }
+
+        private async Task deleteSelectedAsync(ManagePane source, ManageInstance instance, ManageContentType category, string[] keys)
+        {
+            if (transferCancellation != null || !source.IsReady || source.Instance != instance || source.Content != category || !instance.SupportsDeleting(category))
+                return;
+
+            using var cancellation = new CancellationTokenSource();
+            transferCancellation = cancellation;
+            updateTransferAvailability();
+            source.SetBusy(true);
+
+            try
+            {
+                await instance.DeleteAsync(category, keys, cancellation.Token).ConfigureAwait(true);
+                cancellation.Token.ThrowIfCancellationRequested();
+                reportStatus(ManageScreenStrings.DeleteSelectedCompleted(keys.Length));
+            }
+            catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
+            {
+            }
+            catch (Exception e)
+            {
+                reportFailure(e);
+            }
+            finally
+            {
+                if (transferCancellation == cancellation)
+                {
+                    transferCancellation = null;
+                    source.Refresh();
+                }
+            }
+        }
 
         #region Sync
 
