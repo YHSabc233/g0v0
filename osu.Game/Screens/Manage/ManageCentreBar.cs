@@ -8,7 +8,6 @@ using osu.Framework.Graphics;
 using osu.Framework.Graphics.Containers;
 using osu.Framework.Graphics.Shapes;
 using osu.Framework.Graphics.Sprites;
-using osu.Game.Graphics;
 using osu.Game.Graphics.UserInterface;
 using osu.Game.Localisation;
 using osu.Game.Overlays;
@@ -45,7 +44,6 @@ namespace osu.Game.Screens.Manage
         public event Action? SyncRequested;
 
         private readonly Box background;
-        private readonly Box separator;
         private readonly IconButton directionButton;
         private readonly IconButton copySelectedButton;
         private readonly IconButton moveSelectedButton;
@@ -117,12 +115,14 @@ namespace osu.Game.Screens.Manage
                                     Icon = FontAwesome.Solid.Share,
                                     Action = () => TransferRequested?.Invoke(ManageTransferMode.Move),
                                 },
-                                separator = new Box
+                                new Box
                                 {
+                                    Name = "Separator",
                                     Anchor = Anchor.TopCentre,
                                     Origin = Anchor.TopCentre,
                                     Width = 26,
                                     Height = 1,
+                                    Colour = Colour4.White,
                                     Alpha = 0.15f,
                                 },
                                 deleteSelectedButton = new IconButton
@@ -154,15 +154,12 @@ namespace osu.Game.Screens.Manage
                     new Drawable?[] { new Container() },
                 },
             });
-
-            separator.Colour = Colour4.White;
         }
 
         [BackgroundDependencyLoader]
-        private void load(OverlayColourProvider colours, OsuColour osuColours)
+        private void load(OverlayColourProvider colours)
         {
             background.Colour = colours.Background3;
-            deleteSelectedButton.IconColour = osuColours.Red;
         }
 
         protected override void LoadComplete()
