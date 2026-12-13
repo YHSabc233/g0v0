@@ -561,7 +561,7 @@ namespace osu.Game.Screens.Manage
                 ManageSkinEntry skin => (skin.Key, skin.Name, skin.SearchText, !skin.BuiltIn),
                 ManageCollectionEntry collection => (collection.Key, collection.Name, collection.SearchText, true),
                 ManageScoreEntry score => (score.Key, $@"{score.Player} - {score.BeatmapDescription}", score.SearchText, true),
-                ManageRulesetEntry ruleset => (ruleset.Key, ruleset.Name, ruleset.SearchText, false),
+                ManageRulesetEntry ruleset => (ruleset.Key, ruleset.Name, ruleset.SearchText, true),
                 ManageSettingEntry setting => (setting.Key, setting.Key, setting.SearchText, false),
                 _ => throw new ArgumentOutOfRangeException(nameof(entry)),
             };

@@ -21,7 +21,7 @@ namespace osu.Game.Screens.Manage
         private readonly IManageEntryActions actions;
 
         public ManageRulesetRow(ManageRulesetEntry ruleset, IManageEntryActions actions)
-            : base(ruleset.Key, ruleset.Name, ruleset.SearchText, false)
+            : base(ruleset.Key, ruleset.Name, ruleset.SearchText)
         {
             this.ruleset = ruleset;
             this.actions = actions;
