@@ -12,6 +12,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
+using osu.Framework.Logging;
 using osu.Game.Beatmaps;
 using osu.Game.Beatmaps.Formats;
 using osu.Game.Collections;
@@ -141,7 +142,7 @@ namespace osu.Game.Screens.Manage
 
                     cancellationToken.ThrowIfCancellationRequested();
 
-                    statistics.Difficulties = realm.All<BeatmapInfo>().Where(b => b.BeatmapSet != null && !b.BeatmapSet.DeletePending).Count();
+                    statistics.Difficulties = realm.All<BeatmapInfo>().Filter(@"BeatmapSet != nil AND BeatmapSet.DeletePending == false").Count();
                     progress?.Report(statistics);
 
                     cancellationToken.ThrowIfCancellationRequested();
@@ -151,13 +152,7 @@ namespace osu.Game.Screens.Manage
 
                     cancellationToken.ThrowIfCancellationRequested();
 
-                    statistics.Replays = realm.All<ScoreInfo>().Where(s => !s.DeletePending && s.Files.Count > 0).Count();
-                    progress?.Report(statistics);
-
-                    cancellationToken.ThrowIfCancellationRequested();
-
-                    statistics.StorageBytes = ManageFileSystem.DirectorySize(storage.FileStorePath, cancellationToken)
-                                              + safeFileSize(realm.Config.DatabasePath);
+                    statistics.Replays = realm.All<ScoreInfo>().Filter(@"DeletePending == false AND Files.@count > 0").Count();
                     progress?.Report(statistics);
                 });
             }
@@ -165,9 +160,21 @@ namespace osu.Game.Screens.Manage
             {
                 throw;
             }
-            catch (Exception)
+            catch (Exception e)
             {
-                // A database which cannot be read leaves the counters at zero rather than failing the whole tab.
+                Logger.Error(e, $@"Could not read statistics from {Path}.", LoggingTarget.Database);
+            }
+
+            cancellationToken.ThrowIfCancellationRequested();
+
+            try
+            {
+                statistics.StorageBytes = ManageFileSystem.DirectorySize(storage.FileStorePath, cancellationToken, allowPartial: false)
+                                          + new System.IO.FileInfo(storage.DatabasePath).Length;
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                Logger.Error(e, $@"Could not measure storage used by {Path}.", LoggingTarget.Database);
             }
 
             statistics.IsComplete = true;
@@ -1086,16 +1093,5 @@ namespace osu.Game.Screens.Manage
 
         private static string shortId(Guid id) => id.ToString().Substring(0, 8);
 
-        private static long safeFileSize(string path)
-        {
-            try
-            {
-                return new System.IO.FileInfo(path).Length;
-            }
-            catch (Exception)
-            {
-                return 0;
-            }
-        }
     }
 }

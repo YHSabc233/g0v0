@@ -16,7 +16,7 @@ namespace osu.Game.Screens.Manage
         /// <summary>
         /// The total size of every file below <paramref name="directory"/>, in bytes.
         /// </summary>
-        public static long DirectorySize(string directory, CancellationToken cancellationToken = default)
+        public static long DirectorySize(string directory, CancellationToken cancellationToken = default, bool allowPartial = true)
         {
             if (!Directory.Exists(directory))
                 return 0;
@@ -29,7 +29,7 @@ namespace osu.Game.Screens.Manage
             {
                 files = Directory.EnumerateFiles(directory, @"*", SearchOption.AllDirectories);
             }
-            catch (Exception)
+            catch (Exception) when (allowPartial)
             {
                 return 0;
             }
@@ -44,7 +44,7 @@ namespace osu.Game.Screens.Manage
                     {
                         total += new System.IO.FileInfo(file).Length;
                     }
-                    catch (Exception)
+                    catch (Exception) when (allowPartial)
                     {
                         // Files which disappear mid-scan are simply not counted.
                     }
@@ -54,7 +54,7 @@ namespace osu.Game.Screens.Manage
             {
                 throw;
             }
-            catch (Exception)
+            catch (Exception) when (allowPartial)
             {
                 // A directory which cannot be fully enumerated contributes what could be read.
             }

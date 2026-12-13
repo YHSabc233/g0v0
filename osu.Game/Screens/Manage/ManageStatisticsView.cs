@@ -49,13 +49,16 @@ namespace osu.Game.Screens.Manage
 
             addRow(ManageScreenStrings.StatisticsClientVersion, statistics.ClientVersion ?? unknown);
             addRow(ManageScreenStrings.StatisticsDatabaseVersion, statistics.DatabaseVersion ?? "—");
-            addRow(ManageScreenStrings.StatisticsBeatmapSets, statistics.BeatmapSets.ToString());
-            addRow(ManageScreenStrings.StatisticsDifficulties, statistics.Difficulties.ToString());
-            addRow(ManageScreenStrings.StatisticsSkins, statistics.Skins.ToString());
-            addRow(ManageScreenStrings.StatisticsCollections, statistics.Collections.ToString());
-            addRow(ManageScreenStrings.StatisticsReplays, statistics.Replays.ToString());
-            addRow(ManageScreenStrings.StatisticsRulesets, statistics.Rulesets.ToString());
-            addRow(ManageScreenStrings.StatisticsStorage, formatSize(statistics.StorageBytes));
+            LocalisableString unavailable = statistics.IsComplete ? ManageScreenStrings.Unknown : @"—";
+            addRow(ManageScreenStrings.StatisticsBeatmapSets, formatCount(statistics.BeatmapSets));
+            addRow(ManageScreenStrings.StatisticsDifficulties, formatCount(statistics.Difficulties));
+            addRow(ManageScreenStrings.StatisticsSkins, formatCount(statistics.Skins));
+            addRow(ManageScreenStrings.StatisticsCollections, formatCount(statistics.Collections));
+            addRow(ManageScreenStrings.StatisticsReplays, formatCount(statistics.Replays));
+            addRow(ManageScreenStrings.StatisticsRulesets, formatCount(statistics.Rulesets));
+            addRow(ManageScreenStrings.StatisticsStorage, statistics.StorageBytes is long bytes ? formatSize(bytes) : unavailable);
+
+            LocalisableString formatCount(int? count) => count is int value ? value.ToString() : unavailable;
 
             if (statistics.IsComplete)
                 return;
@@ -67,7 +70,7 @@ namespace osu.Game.Screens.Manage
             });
         }
 
-        private void addRow(LocalisableString label, string value)
+        private void addRow(LocalisableString label, LocalisableString value)
         {
             flow.Add(new GridContainer
             {

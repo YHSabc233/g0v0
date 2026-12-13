@@ -1,8 +1,6 @@
 // Copyright (c) GooGuTeam. Licensed under the MIT Licence.
 // See the LICENCE file in the repository root for full licence text.
 
-using System.Collections.Generic;
-
 namespace osu.Game.Screens.Manage
 {
     /// <summary>
@@ -20,19 +18,19 @@ namespace osu.Game.Screens.Manage
         /// </summary>
         public string? DatabaseVersion { get; set; }
 
-        public int BeatmapSets { get; set; }
+        public int? BeatmapSets { get; set; }
 
-        public int Difficulties { get; set; }
+        public int? Difficulties { get; set; }
 
-        public int Skins { get; set; }
+        public int? Skins { get; set; }
 
-        public int Collections { get; set; }
+        public int? Collections { get; set; }
 
-        public int Replays { get; set; }
+        public int? Replays { get; set; }
 
-        public int Rulesets { get; set; }
+        public int? Rulesets { get; set; }
 
-        public long StorageBytes { get; set; }
+        public long? StorageBytes { get; set; }
 
         /// <summary>
         /// Whether every counter above has been populated.
@@ -43,13 +41,5 @@ namespace osu.Game.Screens.Manage
         /// </remarks>
         public bool IsComplete { get; set; }
 
-        public IEnumerable<(ManageContentType Content, int Count)> GetCounts()
-        {
-            yield return (ManageContentType.Beatmaps, BeatmapSets);
-            yield return (ManageContentType.Skins, Skins);
-            yield return (ManageContentType.Collections, Collections);
-            yield return (ManageContentType.Replays, Replays);
-            yield return (ManageContentType.Rulesets, Rulesets);
-        }
     }
 }
