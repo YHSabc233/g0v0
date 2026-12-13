@@ -4,63 +4,91 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using osu.Framework.Allocation;
 using osu.Framework.Graphics;
 using osu.Framework.Graphics.Containers;
-using osu.Framework.Graphics.Shapes;
 using osu.Framework.Localisation;
 using osu.Game.Graphics.Containers;
+using osu.Game.Graphics.UserInterface.PageSelector;
 using osu.Game.Localisation;
-using osu.Game.Overlays;
 using osuTK;
 
 namespace osu.Game.Screens.Manage
 {
-    /// <summary>
-    /// The searchable, scrollable list of entries of a single content category.
-    /// </summary>
     public partial class ManageContentList : Container
     {
-        /// <summary>
-        /// The number of entries which are drawn at once.
-        /// </summary>
-        /// <remarks>
-        /// Entries beyond this are still transferred when transferring everything, but only the first ones are built as
-        /// drawables so that installations with tens of thousands of beatmaps stay responsive.
-        /// </remarks>
-        public const int MAX_VISIBLE_ROWS = 200;
+        private const int page_size = 200;
 
+        internal sealed record Item(string Key, string DisplayName, string SearchText, Func<ManageEntryRow> CreateRow, bool CanSelect = true);
+
+        private readonly OsuScrollContainer scroll;
         private readonly FillFlowContainer flow;
         private readonly ManageRowText emptyText;
         private readonly ManageRowText loadingText;
-        private readonly ManageRowText limitText;
-        private readonly Container limitContainer;
-        private readonly Box limitBackground;
-
+        private readonly ManageRowText rangeText;
+        private readonly PageSelector pager;
+        private readonly Container footer;
+        private readonly HashSet<string> selectedKeys = new HashSet<string>(StringComparer.Ordinal);
+        private readonly HashSet<string> expandedKeys = new HashSet<string>(StringComparer.Ordinal);
         private readonly List<ManageEntryRow> rows = new List<ManageEntryRow>();
 
+        private IReadOnlyList<Item> items = Array.Empty<Item>();
+        private List<Item> matching = new List<Item>();
         private string searchTerm = string.Empty;
-        private LocalisableString emptyContentText;
+        private bool updatingPage;
+        private bool updatingSelection;
 
-        /// <summary>
-        /// Every entry of the list, whether or not it is currently drawn.
-        /// </summary>
+        internal IReadOnlyList<Item> Items => items;
         public IReadOnlyList<ManageEntryRow> Rows => rows;
+        public IEnumerable<string> SelectedKeys => selectedKeys;
+        public LocalisableString EmptyContentText { get; set; }
+        public event Action? SelectionChanged;
 
         public ManageContentList()
         {
             RelativeSizeAxes = Axes.Both;
 
-            AddInternal(new OsuScrollContainer
+            AddInternal(new GridContainer
             {
                 RelativeSizeAxes = Axes.Both,
-                Child = flow = new FillFlowContainer
+                RowDimensions = new[] { new Dimension(), new Dimension(GridSizeMode.AutoSize) },
+                Content = new[]
                 {
-                    RelativeSizeAxes = Axes.X,
-                    AutoSizeAxes = Axes.Y,
-                    Direction = FillDirection.Vertical,
-                    Spacing = new Vector2(0, 1),
-                    Padding = new MarginPadding { Bottom = 20 },
+                    new Drawable[]
+                    {
+                        scroll = new OsuScrollContainer
+                        {
+                            RelativeSizeAxes = Axes.Both,
+                            Child = flow = new FillFlowContainer
+                            {
+                                RelativeSizeAxes = Axes.X,
+                                AutoSizeAxes = Axes.Y,
+                                Direction = FillDirection.Vertical,
+                                Spacing = new Vector2(0, 1),
+                            },
+                        },
+                    },
+                    new Drawable[]
+                    {
+                        footer = new Container
+                        {
+                            RelativeSizeAxes = Axes.X,
+                            AutoSizeAxes = Axes.Y,
+                            Child = new FillFlowContainer
+                            {
+                                Anchor = Anchor.TopCentre,
+                                Origin = Anchor.TopCentre,
+                                AutoSizeAxes = Axes.Both,
+                                Direction = FillDirection.Vertical,
+                                Spacing = new Vector2(3),
+                                Padding = new MarginPadding { Top = 4 },
+                                Children = new Drawable[]
+                                {
+                                    pager = new PageSelector { Anchor = Anchor.TopCentre, Origin = Anchor.TopCentre },
+                                    rangeText = new ManageRowText(11, dim: true, fill: false) { Anchor = Anchor.TopCentre, Origin = Anchor.TopCentre },
+                                },
+                            },
+                        },
+                    },
                 },
             });
 
@@ -68,7 +96,6 @@ namespace osu.Game.Screens.Manage
             {
                 Anchor = Anchor.Centre,
                 Origin = Anchor.Centre,
-                Text = ManageScreenStrings.Loading,
             });
 
             AddInternal(loadingText = new ManageRowText(ManageEntryRow.PRIMARY_TEXT_SIZE, dim: true)
@@ -79,64 +106,50 @@ namespace osu.Game.Screens.Manage
                 Text = ManageScreenStrings.Loading,
             });
 
-            AddInternal(limitContainer = new Container
+            footer.Alpha = 0;
+            pager.CurrentPage.BindValueChanged(_ =>
             {
-                Anchor = Anchor.BottomCentre,
-                Origin = Anchor.BottomCentre,
-                RelativeSizeAxes = Axes.X,
-                AutoSizeAxes = Axes.Y,
-                Alpha = 0,
-                Children = new Drawable[]
-                {
-                    limitBackground = new Box { RelativeSizeAxes = Axes.Both },
-                    limitText = new ManageRowText(11, dim: true) { Padding = new MarginPadding { Vertical = 4, Horizontal = 10 } },
-                },
+                if (!updatingPage)
+                    showPage();
             });
         }
 
-        [BackgroundDependencyLoader]
-        private void load(OverlayColourProvider colours)
+        internal void SetItems(IReadOnlyList<Item> newItems)
         {
-            limitBackground.Colour = colours.Background5;
-        }
-
-        /// <summary>
-        /// Replaces the entries shown by the list.
-        /// </summary>
-        public void SetRows(IEnumerable<ManageEntryRow> newRows)
-        {
-            flow.Clear(false);
-
-            foreach (ManageEntryRow row in rows)
-                row.Dispose();
-
-            rows.Clear();
-            rows.AddRange(newRows);
-
+            items = newItems;
+            selectedKeys.Clear();
+            expandedKeys.Clear();
             applyFilter();
-        }
-
-        /// <summary>
-        /// The message shown when the installation has nothing to display at all.
-        /// </summary>
-        public LocalisableString EmptyContentText
-        {
-            set
-            {
-                emptyContentText = value;
-                applyFilter();
-            }
+            SelectionChanged?.Invoke();
         }
 
         public void Search(string term)
         {
+            if (searchTerm == term)
+                return;
+
             searchTerm = term;
+            selectedKeys.Clear();
             applyFilter();
+            SelectionChanged?.Invoke();
         }
 
-        /// <summary>
-        /// Shows or hides the loading indicator, which covers the list while its entries are being read.
-        /// </summary>
+        public void ToggleSelectMatches()
+        {
+            bool select = matching.Any(item => item.CanSelect && !selectedKeys.Contains(item.Key));
+            selectedKeys.Clear();
+
+            if (select)
+                selectedKeys.UnionWith(matching.Where(item => item.CanSelect).Select(item => item.Key));
+
+            updatingSelection = true;
+            foreach (ManageEntryRow row in rows)
+                row.Selected.Value = selectedKeys.Contains(row.Key);
+            updatingSelection = false;
+
+            SelectionChanged?.Invoke();
+        }
+
         public void SetLoading(bool loading)
         {
             loadingText.FadeTo(loading ? 1 : 0, 150);
@@ -145,37 +158,58 @@ namespace osu.Game.Screens.Manage
 
         private void applyFilter()
         {
-            if (!IsLoaded)
-            {
-                Schedule(applyFilter);
-                return;
-            }
-
             string[] terms = searchTerm.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+            matching = items.Where(item => ManageEntry.Matches(item.SearchText, terms)).ToList();
 
-            List<ManageEntryRow> matching = rows.Where(r => ManageEntry.Matches(r.SearchText, terms)).ToList();
-            List<ManageEntryRow> visible = matching.Take(MAX_VISIBLE_ROWS).ToList();
+            updatingPage = true;
+            pager.AvailablePages.Value = Math.Max(1, (matching.Count + page_size - 1) / page_size);
+            pager.CurrentPage.Value = 0;
+            updatingPage = false;
 
-            flow.Clear(false);
-            flow.AddRange(visible);
+            emptyText.Text = items.Count == 0 ? EmptyContentText : ManageScreenStrings.NoSearchResults;
+            emptyText.Alpha = matching.Count == 0 ? 1 : 0;
+            footer.Alpha = matching.Count > page_size ? 1 : 0;
+            showPage();
+        }
 
-            if (rows.Count == 0)
+        private void showPage()
+        {
+            flow.Clear();
+            rows.Clear();
+            int start = pager.CurrentPage.Value * page_size;
+            int end = Math.Min(start + page_size, matching.Count);
+
+            for (int i = start; i < end; i++)
             {
-                emptyText.Text = emptyContentText;
-                emptyText.FadeTo(LocalisableString.IsNullOrEmpty(emptyContentText) ? 0 : 1, 150);
-                limitContainer.FadeTo(0, 100);
-                return;
+                Item item = matching[i];
+                ManageEntryRow row = item.CreateRow();
+                row.Selected.Value = selectedKeys.Contains(item.Key);
+                row.Expanded.Value = expandedKeys.Contains(item.Key);
+                row.Selected.BindValueChanged(change =>
+                {
+                    if (updatingSelection || !item.CanSelect)
+                        return;
+
+                    if (change.NewValue)
+                        selectedKeys.Add(item.Key);
+                    else
+                        selectedKeys.Remove(item.Key);
+
+                    SelectionChanged?.Invoke();
+                });
+                row.Expanded.BindValueChanged(change =>
+                {
+                    if (change.NewValue)
+                        expandedKeys.Add(item.Key);
+                    else
+                        expandedKeys.Remove(item.Key);
+                });
+                rows.Add(row);
             }
 
-            emptyText.Text = ManageScreenStrings.NoSearchResults;
-            emptyText.FadeTo(matching.Count == 0 ? 1 : 0, 150);
-
-            bool limited = matching.Count > MAX_VISIBLE_ROWS;
-
-            if (limited)
-                limitText.Text = ManageScreenStrings.ShowingFirst(MAX_VISIBLE_ROWS, matching.Count);
-
-            limitContainer.FadeTo(limited ? 1 : 0, 150);
+            flow.AddRange(rows);
+            scroll.ScrollToStart(false);
+            rangeText.Text = ManageScreenStrings.ShowingRange(start + 1, end, matching.Count);
         }
     }
 }

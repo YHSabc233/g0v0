@@ -77,14 +77,15 @@ namespace osu.Game.Screens.Manage
         public ManageInstanceEnvironment Environment => environment;
 
         /// <summary>
-        /// Every entry of the current category, whether or not it is currently drawn.
+        /// The rows on the current page.
         /// </summary>
         public IReadOnlyList<ManageEntryRow> Rows => list.Rows;
+        internal IReadOnlyList<ManageContentList.Item> Items => list.Items;
 
         /// <summary>
         /// The keys of the entries the user ticked.
         /// </summary>
-        public IEnumerable<string> SelectedKeys => list.Rows.Where(r => r.IsSelected).Select(r => r.Key);
+        public IEnumerable<string> SelectedKeys => list.SelectedKeys;
 
         private readonly Box background;
         private readonly Container viewHolder;
@@ -440,7 +441,8 @@ namespace osu.Game.Screens.Manage
             loadCancellation = cancellation;
 
             entries.Clear();
-            list.SetRows(Array.Empty<ManageEntryRow>());
+            list.EmptyContentText = default;
+            list.SetItems(Array.Empty<ManageContentList.Item>());
             list.SetLoading(true);
             statistics.Display(null);
 
@@ -535,18 +537,33 @@ namespace osu.Game.Screens.Manage
         {
             entries.Clear();
 
-            var rows = new List<ManageEntryRow>(loaded.Count);
+            var items = new List<ManageContentList.Item>(loaded.Count);
 
             foreach (object entry in loaded)
             {
-                ManageEntryRow row = createRow(entry);
-
-                entries[row.Key] = entry;
-                rows.Add(row);
+                var item = describeEntry(entry);
+                entries[item.Key] = entry;
+                items.Add(item);
             }
 
             list.EmptyContentText = ManageScreenStrings.NoContent(content.GetLocalisableDescription());
-            list.SetRows(rows);
+            list.SetItems(items);
+        }
+
+        private ManageContentList.Item describeEntry(object entry)
+        {
+            var (key, name, searchText, selectable) = entry switch
+            {
+                ManageBeatmapSetEntry set => (set.Key, string.IsNullOrEmpty(set.Artist) ? set.Title : $@"{set.Artist} - {set.Title}", set.SearchText, true),
+                ManageSkinEntry skin => (skin.Key, skin.Name, skin.SearchText, !skin.BuiltIn),
+                ManageCollectionEntry collection => (collection.Key, collection.Name, collection.SearchText, true),
+                ManageScoreEntry score => (score.Key, $@"{score.Player} - {score.BeatmapDescription}", score.SearchText, true),
+                ManageRulesetEntry ruleset => (ruleset.Key, ruleset.Name, ruleset.SearchText, false),
+                ManageSettingEntry setting => (setting.Key, setting.Key, setting.SearchText, false),
+                _ => throw new ArgumentOutOfRangeException(nameof(entry)),
+            };
+
+            return new ManageContentList.Item(key, name, searchText, () => createRow(entry), selectable);
         }
 
         private ManageEntryRow createRow(object entry) => entry switch
@@ -585,16 +602,7 @@ namespace osu.Game.Screens.Manage
             loadCancellation = null;
         }
 
-        private void toggleSelectAll()
-        {
-            bool select = list.Rows.Any(r => r.CanSelect && !r.Selected.Value);
-
-            foreach (ManageEntryRow row in list.Rows)
-            {
-                if (row.CanSelect)
-                    row.Selected.Value = select;
-            }
-        }
+        private void toggleSelectAll() => list.ToggleSelectMatches();
 
         private ManageEntryRow? findRow(string key) => list.Rows.FirstOrDefault(r => r.Key == key);
 

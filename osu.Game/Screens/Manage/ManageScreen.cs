@@ -319,7 +319,7 @@ namespace osu.Game.Screens.Manage
                 return;
             }
 
-            List<string> keys = (all ? source.Rows.Select(r => r.Key) : source.SelectedKeys)
+            List<string> keys = (all ? source.Items.Select(r => r.Key) : source.SelectedKeys)
                                 .Where(key => source.GetIdentity(key) != null)
                                 .ToList();
 
@@ -455,9 +455,9 @@ namespace osu.Game.Screens.Manage
             if (comparedTo.Instance is StableManageInstance stable && pane.Content is ManageContentType.Beatmaps or ManageContentType.Skins)
                 stableIndex = await stable.BuildDuplicateIndexAsync(pane.Content, cancellationToken).ConfigureAwait(true);
 
-            var known = new HashSet<string>(comparedTo.Rows.Select(row => comparedTo.GetIdentity(row.Key)).OfType<string>());
+            var known = new HashSet<string>(comparedTo.Items.Select(row => comparedTo.GetIdentity(row.Key)).OfType<string>());
 
-            foreach (ManageEntryRow row in pane.Rows)
+            foreach (var row in pane.Items)
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 bool conflict = false;

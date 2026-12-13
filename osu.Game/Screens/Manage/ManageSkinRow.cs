@@ -23,7 +23,7 @@ namespace osu.Game.Screens.Manage
         private readonly IManageEntryActions actions;
 
         public ManageSkinRow(ManageSkinEntry skin, IManageEntryActions actions)
-            : base(skin.Key, skin.Name, skin.SearchText)
+            : base(skin.Key, skin.Name, skin.SearchText, !skin.BuiltIn)
         {
             this.skin = skin;
             this.actions = actions;

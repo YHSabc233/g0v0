@@ -313,9 +313,9 @@ Any data loss caused by doing so is your own responsibility.");
         public static LocalisableString NoContent(LocalisableString content) => new TranslatableString(getKey(@"no_content"), @"This installation contains no {0}", content);
 
         /// <summary>
-        /// "Showing the first {0} of {1} matches"
+        /// "Showing {0}–{1} of {2} matches"
         /// </summary>
-        public static LocalisableString ShowingFirst(int shown, int total) => new TranslatableString(getKey(@"showing_first"), @"Showing the first {0} of {1} matches", shown, total);
+        public static LocalisableString ShowingRange(int start, int end, int total) => new TranslatableString(getKey(@"showing_range"), @"Showing {0}–{1} of {2} matches", start, end, total);
 
         /// <summary>
         /// "Nothing selected"
