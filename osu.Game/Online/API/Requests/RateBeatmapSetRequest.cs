@@ -24,6 +24,11 @@ namespace osu.Game.Online.API.Requests
             req.Method = HttpMethod.Post;
             if (Rating != null)
                 req.AddParameter(@"rating", Rating.Value.ToString(CultureInfo.InvariantCulture));
+            else
+            {
+                req.ContentType = @"application/json";
+                req.AddRaw(@"{""rating"":null}");
+            }
             return req;
         }
 
