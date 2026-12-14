@@ -674,7 +674,6 @@ namespace osu.Game.Online.API
             switch (we.Message)
             {
                 case "Unauthorized":
-                case "Forbidden":
                     statusCode = HttpStatusCode.Unauthorized;
                     break;
             }
@@ -687,7 +686,6 @@ namespace osu.Game.Online.API
             switch (statusCode)
             {
                 case HttpStatusCode.Unauthorized:
-                case HttpStatusCode.Forbidden:
                     Logout();
                     break;
 
