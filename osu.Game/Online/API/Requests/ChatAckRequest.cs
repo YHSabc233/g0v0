@@ -1,6 +1,7 @@
 // Copyright (c) ppy Pty Ltd <contact@ppy.sh>. Licensed under the MIT Licence.
 // See the LICENCE-OSU file in the repository root for full licence text.
 
+using System.Globalization;
 using System.Net.Http;
 using osu.Framework.IO.Network;
 using osu.Game.Online.API.Requests.Responses;
@@ -27,10 +28,10 @@ namespace osu.Game.Online.API.Requests
         {
             var req = base.CreateWebRequest();
             req.Method = HttpMethod.Post;
-            if (SinceMessageId != null)
-                req.AddParameter(@"since", SinceMessageId.ToString());
-            if (SinceSilenceId != null)
-                req.AddParameter(@"history_since", SinceSilenceId.Value.ToString());
+            if (SinceMessageId is long messageId)
+                req.AddParameter(@"since", messageId.ToString(CultureInfo.InvariantCulture), RequestParameterType.Query);
+            if (SinceSilenceId is uint silenceId)
+                req.AddParameter(@"history_since", silenceId.ToString(CultureInfo.InvariantCulture), RequestParameterType.Query);
             return req;
         }
 
