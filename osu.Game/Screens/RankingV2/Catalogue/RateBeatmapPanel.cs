@@ -4,6 +4,7 @@
 using System;
 using System.Diagnostics;
 using System.Linq;
+using System.Net;
 using osu.Framework.Allocation;
 using osu.Framework.Audio;
 using osu.Framework.Audio.Sample;
@@ -11,6 +12,7 @@ using osu.Framework.Bindables;
 using osu.Framework.Graphics;
 using osu.Framework.Graphics.Containers;
 using osu.Framework.Graphics.Sprites;
+using osu.Framework.Localisation;
 using osu.Game.Graphics;
 using osu.Game.Graphics.UserInterface;
 using osu.Game.Localisation;
@@ -112,6 +114,8 @@ namespace osu.Game.Screens.RankingV2.Catalogue
         private void scoreChanged()
         {
             likeButton.Active.Disabled = dislikeButton.Active.Disabled = favouriteButton.Active.Disabled = false;
+            likeButton.TooltipText = dislikeButton.TooltipText = favouriteButton.TooltipText = string.Empty;
+            showRating(null);
 
             int? beatmapSetId = score.Value.Beatmap?.BeatmapSet?.OnlineID;
 
@@ -127,6 +131,9 @@ namespace osu.Game.Screens.RankingV2.Catalogue
                 var req = new GetBeatmapSetRatingRequest(beatmapSetId.Value);
                 req.Success += response =>
                 {
+                    if (score.Value.Beatmap?.BeatmapSet?.OnlineID != beatmapSetId)
+                        return;
+
                     if (!string.IsNullOrEmpty(response.DisallowRatingReason))
                     {
                         // Temporarily remove any disabled flag to avoid exception.
@@ -142,10 +149,22 @@ namespace osu.Game.Screens.RankingV2.Catalogue
 
                     loadingLayer.Hide();
                 };
+                req.Failure += error =>
+                {
+                    if (score.Value.Beatmap?.BeatmapSet?.OnlineID != beatmapSetId)
+                        return;
+
+                    // Older servers support submitting ratings without exposing a rating lookup.
+                    if (!error.HasStatusCode(HttpStatusCode.NotFound) && !error.HasStatusCode(HttpStatusCode.MethodNotAllowed))
+                        likeButton.TooltipText = dislikeButton.TooltipText = getErrorMessage(error);
+
+                    loadingLayer.Hide();
+                };
                 api.Queue(req);
             }
             else
             {
+                loadingLayer.Hide();
                 likeButton.Active.Value = dislikeButton.Active.Value = favouriteButton.Active.Value = false;
                 likeButton.Active.Disabled = dislikeButton.Active.Disabled = favouriteButton.Active.Disabled = true;
                 likeButton.TooltipText = dislikeButton.TooltipText = favouriteButton.TooltipText = ResultsScreenStrings.RateBeatmapPanelCannotRateOffline;
@@ -164,8 +183,19 @@ namespace osu.Game.Screens.RankingV2.Catalogue
             var request = new PostBeatmapFavouriteRequest(setId.Value, requestedFavouriteState ? BeatmapFavouriteAction.Favourite : BeatmapFavouriteAction.UnFavourite);
             request.Success += () =>
             {
-                favouriteButton.Active.Value = requestedFavouriteState;
                 api.LocalUserState.UpdateFavouriteBeatmapSets();
+                if (score.Value.Beatmap?.BeatmapSet?.OnlineID != setId)
+                    return;
+
+                favouriteButton.Active.Value = requestedFavouriteState;
+                loadingLayer.Hide();
+            };
+            request.Failure += error =>
+            {
+                if (score.Value.Beatmap?.BeatmapSet?.OnlineID != setId)
+                    return;
+
+                favouriteButton.TooltipText = getErrorMessage(error);
                 loadingLayer.Hide();
             };
             api.Queue(request);
@@ -181,11 +211,25 @@ namespace osu.Game.Screens.RankingV2.Catalogue
             var request = new RateBeatmapSetRequest(setId.Value, rating);
             request.Success += () =>
             {
+                if (score.Value.Beatmap?.BeatmapSet?.OnlineID != setId)
+                    return;
+
                 showRating(rating);
+                likeButton.TooltipText = dislikeButton.TooltipText = string.Empty;
+                loadingLayer.Hide();
+            };
+            request.Failure += error =>
+            {
+                if (score.Value.Beatmap?.BeatmapSet?.OnlineID != setId)
+                    return;
+
+                likeButton.TooltipText = dislikeButton.TooltipText = getErrorMessage(error);
                 loadingLayer.Hide();
             };
             api.Queue(request);
         }
+
+        private static LocalisableString getErrorMessage(Exception error) => (error as APIException)?.LocalisedMessage ?? error.Message;
 
         private void showRating(int? rating)
         {
