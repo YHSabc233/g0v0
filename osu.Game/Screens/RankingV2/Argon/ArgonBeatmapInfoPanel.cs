@@ -215,7 +215,12 @@ namespace osu.Game.Screens.RankingV2.Argon
 
             rulesetIconContainer.Clear();
             var ruleset = score.Value.Ruleset.CreateInstance();
-            rulesetIconContainer.Add(ruleset.CreateIcon().With(i => i.Size = new Vector2(icon_size)));
+            // custom rulesets may return auto-sized icons, for which setting Size directly throws.
+            rulesetIconContainer.Add(new ConstrainedIconContainer
+            {
+                RelativeSizeAxes = Axes.Both,
+                Icon = ruleset.CreateIcon(),
+            });
 
             difficultyText.CreateContent = () =>
             {

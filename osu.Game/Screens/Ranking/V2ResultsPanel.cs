@@ -596,15 +596,19 @@ namespace osu.Game.Screens.Ranking
                     Name = "Difficulty indicators",
                     Position = new Vector2(61, difficulty_strip_y),
                     Size = new Vector2(78, 34),
-                    Children = new[]
+                    Children = new Drawable[]
                     {
-                        ruleset.CreateIcon().With(d =>
+                        // ConstrainedIconContainer is required here because custom rulesets may return
+                        // auto-sized icons (Tau, Rush, Soyokaze), for which setting Size directly throws.
+                        new ConstrainedIconContainer
                         {
-                            d.Name = "Difficulty ruleset icon";
-                            d.Anchor = d.Origin = Anchor.CentreLeft;
-                            d.Size = new Vector2(20);
-                            d.Colour = difficultyColour;
-                        }),
+                            Name = "Difficulty ruleset icon",
+                            Anchor = Anchor.CentreLeft,
+                            Origin = Anchor.CentreLeft,
+                            Size = new Vector2(20),
+                            Icon = ruleset.CreateIcon(),
+                            Colour = difficultyColour,
+                        },
                         new StarRatingDisplay(starDifficulty, StarRatingDisplaySize.Small)
                         {
                             Name = "Difficulty rating",
