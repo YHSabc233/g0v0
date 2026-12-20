@@ -4,7 +4,12 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.IO.Compression;
 using System.Linq;
+using System.Security.Cryptography;
+using System.Text;
+using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
 using NUnit.Framework;
 using NUnit.Framework.Legacy;
 using osu.Framework.Bindables;
@@ -40,18 +45,276 @@ namespace osu.Game.Tests.Database
 
                 Assert.That(rulesets.TryInstallRulesetPackage(package, @"0123456789abcdef0123456789abcdef"), Is.False, "a package not matching the published hash must be rejected");
                 Assert.That(rulesetStorage.Exists(@"osu.Game.Rulesets.Osu.dll"), Is.False);
+                Assert.That(rulesetStorage.Exists(@".pending.json"), Is.False);
 
                 Assert.That(rulesets.TryInstallRulesetPackage(typeof(OsuGameBase).Assembly.Location), Is.False, "an assembly which is not named like a ruleset must be rejected");
+                Assert.That(rulesetStorage.Exists(@".pending.json"), Is.False);
 
-                // user rulesets are only discovered by a file name matching the assembly name.
+                // user rulesets are only discovered by a file name matching the assembly name. installation is staged and
+                // applied on the next launch, so the already installed assemblies are never overwritten in place.
                 Assert.That(rulesets.TryInstallRulesetPackage(package, hash), Is.True);
-                Assert.That(rulesetStorage.Exists(@"osu.Game.Rulesets.Osu.dll"), Is.True);
+                Assert.That(rulesetStorage.Exists(@"osu.Game.Rulesets.Osu.dll"), Is.False, "the assembly must be staged until the next launch");
+                Assert.That(rulesetStorage.Exists(@".pending.json"), Is.True);
+                Assert.That(rulesetStorage.ExistsDirectory(@".staging"), Is.True);
 
-                // an update renames the installed copy out of the way rather than overwriting it in place.
-                Assert.That(rulesets.TryInstallRulesetPackage(package, hash), Is.True);
+                using var nextLaunch = new RealmRulesetStore(realm, storage);
                 Assert.That(rulesetStorage.Exists(@"osu.Game.Rulesets.Osu.dll"), Is.True);
-                Assert.That(rulesetStorage.Exists(@"osu.Game.Rulesets.Osu.dll.old"), Is.True);
+                Assert.That(rulesetStorage.Exists(@".pending.json"), Is.False);
+                Assert.That(rulesetStorage.GetFiles(@".staging").Any(), Is.False, "staging directories must be cleaned up after applying");
+
+                // an update stages the new copy and replaces the installed one on the next launch.
+                Assert.That(rulesets.TryInstallRulesetPackage(package, hash), Is.True);
+                Assert.That(rulesetStorage.Exists(@".pending.json"), Is.True);
+
+                using var nextLaunch2 = new RealmRulesetStore(realm, storage);
+                Assert.That(rulesetStorage.Exists(@"osu.Game.Rulesets.Osu.dll"), Is.True);
+                Assert.That(rulesetStorage.Exists(@".pending.json"), Is.False);
+                Assert.That(rulesetStorage.Exists(@"osu.Game.Rulesets.Osu.dll.old"), Is.False, "replaced assemblies must be cleaned up after a successful launch");
             });
+        }
+
+        [Test]
+        public void TestInstallRulesetResourcePackage()
+        {
+            RunTestWithRealm((realm, storage) =>
+            {
+                using var rulesets = new RealmRulesetStore(realm, storage);
+                var rulesetStorage = storage.GetStorageForDirectory(@"rulesets");
+
+                byte[] mainAssembly = File.ReadAllBytes(typeof(OsuRuleset).Assembly.Location);
+                string mainHash;
+                using (var stream = File.OpenRead(typeof(OsuRuleset).Assembly.Location))
+                    mainHash = stream.ComputeMD5Hash();
+
+                byte[] zhSatellite = { (byte)'M', (byte)'Z', 1, 2, 3 };
+                byte[] jpSatellite = { (byte)'M', (byte)'Z', 4, 5, 6, 7 };
+
+                string package = createTempPackagePath();
+                createResourcePackage(package, @"osu", @"osu.Game.Rulesets.Osu", @"2026.1219.0", mainAssembly,
+                    new Dictionary<string, byte[]> { [@"zh-Hans"] = zhSatellite });
+                byte[] packageBytes = File.ReadAllBytes(package);
+                string packageSha256 = sha256(packageBytes);
+
+                try
+                {
+                    Assert.That(rulesets.TryInstallRulesetPackage(package, mainHash, new string('0', 64)), Is.False, "a package not matching the published sha256 must be rejected");
+                    Assert.That(rulesetStorage.Exists(@".pending.json"), Is.False);
+                    Assert.That(rulesets.TryInstallRulesetPackage(package, new string('0', 32), packageSha256), Is.False, "a main assembly not matching the published hash must be rejected");
+                    Assert.That(rulesetStorage.Exists(@".pending.json"), Is.False);
+
+                    Assert.That(rulesets.TryInstallRulesetPackage(package, mainHash, packageSha256), Is.True);
+                    Assert.That(rulesetStorage.Exists(@"osu.Game.Rulesets.Osu.dll"), Is.False, "package contents must be staged until the next launch");
+                    Assert.That(rulesetStorage.Exists(@"zh-Hans/osu.Game.Rulesets.Osu.resources.dll"), Is.False);
+                    Assert.That(rulesetStorage.Exists(@".pending.json"), Is.True);
+
+                    using (var nextLaunch = new RealmRulesetStore(realm, storage))
+                    {
+                        Assert.That(rulesetStorage.Exists(@"osu.Game.Rulesets.Osu.dll"), Is.True);
+                        Assert.That(rulesetStorage.Exists(@"zh-Hans/osu.Game.Rulesets.Osu.resources.dll"), Is.True);
+                        Assert.That(rulesetStorage.Exists(@".pending.json"), Is.False);
+                    }
+
+                    CollectionAssert.AreEqual(mainAssembly, readStorageBytes(rulesetStorage, @"osu.Game.Rulesets.Osu.dll"));
+                    CollectionAssert.AreEqual(zhSatellite, readStorageBytes(rulesetStorage, @"zh-Hans/osu.Game.Rulesets.Osu.resources.dll"));
+
+                    // a package no longer shipping a culture must have its stale satellite assemblies moved out of the way.
+                    createResourcePackage(package, @"osu", @"osu.Game.Rulesets.Osu", @"2026.1220.0", mainAssembly,
+                        new Dictionary<string, byte[]> { [@"ja"] = jpSatellite });
+                    packageSha256 = sha256(File.ReadAllBytes(package));
+
+                    Assert.That(rulesets.TryInstallRulesetPackage(package, mainHash, packageSha256), Is.True);
+
+                    using (var nextLaunch = new RealmRulesetStore(realm, storage))
+                    {
+                        Assert.That(rulesetStorage.Exists(@"ja/osu.Game.Rulesets.Osu.resources.dll"), Is.True);
+                        Assert.That(rulesetStorage.Exists(@"zh-Hans/osu.Game.Rulesets.Osu.resources.dll"), Is.False, "satellites of a removed culture must not remain installed");
+                        Assert.That(rulesetStorage.Exists(@".pending.json"), Is.False);
+                    }
+
+                    CollectionAssert.AreEqual(jpSatellite, readStorageBytes(rulesetStorage, @"ja/osu.Game.Rulesets.Osu.resources.dll"));
+                }
+                finally
+                {
+                    File.Delete(package);
+                }
+            });
+        }
+
+        [Test]
+        public void TestInstallResourcePackageRejectsInvalidArchives()
+        {
+            RunTestWithRealm((realm, storage) =>
+            {
+                using var rulesets = new RealmRulesetStore(realm, storage);
+                var rulesetStorage = storage.GetStorageForDirectory(@"rulesets");
+
+                byte[] mainAssembly = File.ReadAllBytes(typeof(OsuRuleset).Assembly.Location);
+                string mainHash;
+                using (var stream = File.OpenRead(typeof(OsuRuleset).Assembly.Location))
+                    mainHash = stream.ComputeMD5Hash();
+
+                byte[] satellite = { (byte)'M', (byte)'Z', 1, 2, 3 };
+
+                // an extra file which is not part of the manifest.
+                string package = createTempPackagePath();
+
+                try
+                {
+                    createResourcePackage(package, @"osu", @"osu.Game.Rulesets.Osu", @"2026.1219.0", mainAssembly,
+                        new Dictionary<string, byte[]> { [@"zh-Hans"] = satellite }, extraEntries: new Dictionary<string, byte[]> { [@"evil.txt"] = new byte[] { 1 } });
+
+                    Assert.That(rulesets.TryInstallRulesetPackage(package, mainHash), Is.False, "packages with unlisted entries must be rejected");
+                    Assert.That(rulesetStorage.Exists(@".pending.json"), Is.False);
+                    Assert.That(rulesetStorage.GetFiles(@".staging").Any(), Is.False, "rejected packages must not leave staging files behind");
+
+                    // a path traversal entry.
+                    createResourcePackage(package, @"osu", @"osu.Game.Rulesets.Osu", @"2026.1219.0", mainAssembly,
+                        new Dictionary<string, byte[]>(), extraEntries: new Dictionary<string, byte[]> { [@"../escaped.dll"] = satellite });
+
+                    Assert.That(rulesets.TryInstallRulesetPackage(package, mainHash), Is.False, "packages with unsafe entry paths must be rejected");
+                    Assert.That(File.Exists(storage.GetFullPath(@"escaped.dll")), Is.False);
+                    Assert.That(rulesetStorage.Exists(@".pending.json"), Is.False);
+
+                    // a manifest whose version/assembly does not match the package content.
+                    createResourcePackage(package, @"osu", @"osu.Game.Rulesets.Man", @"2026.1219.0", mainAssembly,
+                        new Dictionary<string, byte[]>());
+
+                    Assert.That(rulesets.TryInstallRulesetPackage(package, mainHash), Is.False, "a package for a different assembly must be rejected");
+                    Assert.That(rulesetStorage.Exists(@".pending.json"), Is.False);
+
+                    // a resource whose content does not match the manifest hash.
+                    using (var stream = File.Create(package))
+                    using (var archive = new ZipArchive(stream, ZipArchiveMode.Create, true))
+                    {
+                        var manifest = new JObject
+                        {
+                            ["schemaVersion"] = 1,
+                            ["rulesetId"] = @"osu",
+                            ["assemblyName"] = @"osu.Game.Rulesets.Osu",
+                            ["version"] = @"2026.1219.0",
+                            ["mainAssembly"] = new JObject
+                            {
+                                ["path"] = @"osu.Game.Rulesets.Osu.dll",
+                                ["size"] = mainAssembly.Length,
+                                ["sha256"] = sha256(mainAssembly),
+                            },
+                            ["resources"] = new JArray(new JObject
+                            {
+                                ["path"] = @"zh-Hans/osu.Game.Rulesets.Osu.resources.dll",
+                                ["culture"] = @"zh-Hans",
+                                ["size"] = satellite.Length,
+                                ["sha256"] = new string('a', 64),
+                            }),
+                        };
+
+                        writeZipEntry(archive, @"osu.Game.Rulesets.Osu.dll", mainAssembly);
+                        writeZipEntry(archive, @"zh-Hans/osu.Game.Rulesets.Osu.resources.dll", satellite);
+                        writeZipEntry(archive, @"manifest.json", Encoding.UTF8.GetBytes(manifest.ToString(Formatting.None)));
+                    }
+
+                    Assert.That(rulesets.TryInstallRulesetPackage(package, mainHash), Is.False, "a resource not matching its manifest hash must be rejected");
+                    Assert.That(rulesetStorage.Exists(@".pending.json"), Is.False);
+                }
+                finally
+                {
+                    File.Delete(package);
+                }
+            });
+        }
+
+        [Test]
+        public void TestTamperedPendingUpdateIsDiscarded()
+        {
+            RunTestWithRealm((realm, storage) =>
+            {
+                using var rulesets = new RealmRulesetStore(realm, storage);
+                var rulesetStorage = storage.GetStorageForDirectory(@"rulesets");
+
+                string package = typeof(OsuRuleset).Assembly.Location;
+                string hash;
+                using (var stream = File.OpenRead(package))
+                    hash = stream.ComputeMD5Hash();
+
+                Assert.That(rulesets.TryInstallRulesetPackage(package, hash), Is.True);
+
+                string stagingDirectory = rulesetStorage.GetDirectories(@".staging").Single();
+                string stagedFile = rulesetStorage.GetFiles(stagingDirectory, @"*.dll").Single();
+                using (var stream = rulesetStorage.GetStream(stagedFile, FileAccess.Write, FileMode.Create))
+                    stream.WriteByte(0x42);
+
+                using var nextLaunch = new RealmRulesetStore(realm, storage);
+
+                Assert.That(rulesetStorage.Exists(@"osu.Game.Rulesets.Osu.dll"), Is.False, "a tampered staged file must not be installed");
+                Assert.That(rulesetStorage.Exists(@".pending.json"), Is.False, "an invalid pending update must be discarded");
+                Assert.That(rulesetStorage.GetFiles(@".staging").Any(), Is.False);
+            });
+        }
+
+        private static string createTempPackagePath()
+            => Path.Combine(Path.GetTempPath(), $"osu-ruleset-package-{Guid.NewGuid():N}.zip");
+
+        private static string sha256(byte[] data) => Convert.ToHexStringLower(SHA256.HashData(data));
+
+        private static byte[] readStorageBytes(osu.Framework.Platform.Storage storage, string path)
+        {
+            using var stream = storage.GetStream(path);
+            using var memory = new MemoryStream();
+            stream.CopyTo(memory);
+            return memory.ToArray();
+        }
+
+        private static void writeZipEntry(ZipArchive archive, string path, byte[] contents)
+        {
+            var entry = archive.CreateEntry(path);
+            using var stream = entry.Open();
+            stream.Write(contents, 0, contents.Length);
+        }
+
+        private static void createResourcePackage(
+            string path,
+            string rulesetId,
+            string assemblyName,
+            string version,
+            byte[] mainAssembly,
+            IReadOnlyDictionary<string, byte[]> resources,
+            IReadOnlyDictionary<string, byte[]>? extraEntries = null)
+        {
+            var manifest = new JObject
+            {
+                ["schemaVersion"] = 1,
+                ["rulesetId"] = rulesetId,
+                ["assemblyName"] = assemblyName,
+                ["version"] = version,
+                ["mainAssembly"] = new JObject
+                {
+                    ["path"] = $@"{assemblyName}.dll",
+                    ["size"] = mainAssembly.Length,
+                    ["sha256"] = sha256(mainAssembly),
+                },
+                ["resources"] = new JArray(resources.Select(kv => (object)new JObject
+                {
+                    ["path"] = $@"{kv.Key}/{assemblyName}.resources.dll",
+                    ["culture"] = kv.Key,
+                    ["size"] = kv.Value.Length,
+                    ["sha256"] = sha256(kv.Value),
+                }).ToArray()),
+            };
+
+            using var stream = File.Create(path);
+            using var archive = new ZipArchive(stream, ZipArchiveMode.Create);
+
+            writeZipEntry(archive, $@"{assemblyName}.dll", mainAssembly);
+
+            foreach (var (culture, contents) in resources)
+                writeZipEntry(archive, $@"{culture}/{assemblyName}.resources.dll", contents);
+
+            if (extraEntries != null)
+            {
+                foreach (var (entryPath, contents) in extraEntries)
+                    writeZipEntry(archive, entryPath, contents);
+            }
+
+            writeZipEntry(archive, @"manifest.json", Encoding.UTF8.GetBytes(manifest.ToString(Formatting.None)));
         }
 
         [Test]

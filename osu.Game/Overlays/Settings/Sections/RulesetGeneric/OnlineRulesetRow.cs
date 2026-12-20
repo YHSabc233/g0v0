@@ -136,7 +136,7 @@ namespace osu.Game.Overlays.Settings.Sections.RulesetGeneric
 
             OnlineRulesetState state = resolveState(localRuleset, out string? currentVersion);
             string? latestVersion = versionInfo?.LatestVersion;
-            string? downloadUrl = versionInfo?.DownloadUrl;
+            string? downloadUrl = resolveDownloadUrl();
 
             InternalChildren = new Drawable[]
             {
@@ -402,10 +402,38 @@ namespace osu.Game.Overlays.Settings.Sections.RulesetGeneric
 
         private void openDownloadPage()
         {
-            if (versionInfo?.DownloadUrl is not string url)
+            if (resolveDownloadTarget() is not { } target)
                 return;
 
-            dialogOverlay?.Push(new RulesetDownloadDialog(mode, url, () => startDownload(url), () => clipboard?.SetText(url)));
+            string url = target.url;
+            dialogOverlay?.Push(new RulesetDownloadDialog(mode, url, startDownload, () => clipboard?.SetText(url)));
+        }
+
+        /// <summary>
+        /// Picks the preferred download link. Resource packages are preferred when the server provides one, because they
+        /// also contain the localized satellite assemblies; older servers only advertise a single dll link.
+        /// </summary>
+        private (string url, bool isPackage)? resolveDownloadTarget()
+        {
+            if (versionInfo == null)
+                return null;
+
+            if (!string.IsNullOrEmpty(versionInfo.PackageUrl))
+                return (versionInfo.PackageUrl!, true);
+
+            string? dllUrl = !string.IsNullOrEmpty(versionInfo.DllUrl) ? versionInfo.DllUrl : versionInfo.DownloadUrl;
+            return string.IsNullOrEmpty(dllUrl) ? null : (dllUrl!, false);
+        }
+
+        private string? resolveDownloadUrl() => resolveDownloadTarget()?.url;
+
+        private string? resolveDllFallbackUrl(string failedUrl)
+        {
+            if (versionInfo == null)
+                return null;
+
+            string? dllUrl = !string.IsNullOrEmpty(versionInfo.DllUrl) ? versionInfo.DllUrl : versionInfo.DownloadUrl;
+            return string.IsNullOrEmpty(dllUrl) || string.Equals(dllUrl, failedUrl, StringComparison.Ordinal) ? null : dllUrl;
         }
 
         private partial class RulesetDownloadDialog : PopupDialog
@@ -438,25 +466,31 @@ namespace osu.Game.Overlays.Settings.Sections.RulesetGeneric
         }
 
         /// <summary>
-        /// Downloads the ruleset package in the background and installs it into the ruleset storage.
+        /// Downloads the ruleset package in the background and stages it for installation into the ruleset storage.
         /// The installed files take effect on next launch.
         /// </summary>
-        private void startDownload(string url)
+        private void startDownload()
         {
-            if (downloadRequest != null)
+            if (downloadRequest != null || resolveDownloadTarget() is not { } target)
                 return;
 
+            var notification = new ProgressNotification { Text = NotificationsStrings.Downloading(mode.ReadableName) };
+            notifications?.Post(notification);
+
+            startDownload(target, true, notification);
+        }
+
+        private void startDownload((string url, bool isPackage) target, bool allowFallback, ProgressNotification notification)
+        {
             string temporaryPath = Path.GetTempFileName();
 
-            // the download link points at the latest release, so the file must match its published hash.
+            // the download link points at the latest release, so the main assembly must match the hash published for it.
             string? expectedHash = null;
             if (versionInfo != null && !string.IsNullOrEmpty(versionInfo.LatestVersion))
                 versionInfo.Versions.TryGetValue(versionInfo.LatestVersion, out expectedHash);
 
-            var request = downloadRequest = new FileWebRequest(temporaryPath, url);
-
-            var notification = new ProgressNotification { Text = NotificationsStrings.Downloading(mode.ReadableName) };
-            notifications?.Post(notification);
+            string? packageSha256 = target.isPackage ? versionInfo?.PackageSha256 : null;
+            var request = downloadRequest = new FileWebRequest(temporaryPath, target.url);
 
             request.DownloadProgress += (current, total) =>
             {
@@ -467,20 +501,20 @@ namespace osu.Game.Overlays.Settings.Sections.RulesetGeneric
             request.Failed += e =>
             {
                 downloadRequest = null;
-                notification.Text = $"{NotificationsStrings.RulesetException(mode.ReadableName)} {e.Message}";
-                notification.State = ProgressNotificationState.Cancelled;
+                cleanupTemporaryFile(temporaryPath);
 
                 // the failure is already communicated to the user by the notification above, so it is logged for diagnosis only.
-                Logger.GetLogger(LoggingTarget.Network).Add($"Failed to download the ruleset package from {url}.", LogLevel.Verbose, e);
+                Logger.GetLogger(LoggingTarget.Network).Add($"Failed to download the ruleset package from {target.url}.", LogLevel.Verbose, e);
 
-                try
+                if (allowFallback && target.isPackage && resolveDllFallbackUrl(target.url) is string fallbackUrl)
                 {
-                    File.Delete(temporaryPath);
+                    notification.Progress = 0;
+                    startDownload((fallbackUrl, false), false, notification);
+                    return;
                 }
-                catch
-                {
-                    // best-effort cleanup of the temporary file.
-                }
+
+                notification.Text = $"{NotificationsStrings.RulesetException(mode.ReadableName)} {e.Message}";
+                notification.State = ProgressNotificationState.Cancelled;
             };
 
             request.Finished += () =>
@@ -490,21 +524,40 @@ namespace osu.Game.Overlays.Settings.Sections.RulesetGeneric
 
                 Task.Run(() =>
                 {
-                    bool installed = rulesets.TryInstallRulesetPackage(temporaryPath, expectedHash);
-
-                    if (installed)
-                        notification.CompletionText = RulesetSettingsStrings.LocalRulesetRestartNote;
-
-                    notification.State = installed ? ProgressNotificationState.Completed : ProgressNotificationState.Cancelled;
+                    bool installed;
 
                     try
                     {
-                        File.Delete(temporaryPath);
+                        installed = rulesets.TryInstallRulesetPackage(temporaryPath, expectedHash, packageSha256);
                     }
-                    catch
+                    finally
                     {
-                        // best-effort cleanup of the temporary file.
+                        cleanupTemporaryFile(temporaryPath);
                     }
+
+                    if (installed)
+                    {
+                        notification.CompletionText = RulesetSettingsStrings.LocalRulesetRestartNote;
+                        notification.State = ProgressNotificationState.Completed;
+                        return;
+                    }
+
+                    // a rejected resource package falls back to the single assembly so that at least the main dll can be updated.
+                    if (allowFallback && target.isPackage && resolveDllFallbackUrl(target.url) is string fallbackUrl)
+                    {
+                        Schedule(() =>
+                        {
+                            if (downloadRequest == null)
+                            {
+                                notification.Progress = 0;
+                                startDownload((fallbackUrl, false), false, notification);
+                            }
+                        });
+                        return;
+                    }
+
+                    notification.Text = NotificationsStrings.RulesetException(mode.ReadableName);
+                    notification.State = ProgressNotificationState.Cancelled;
                 });
             };
 
@@ -513,6 +566,18 @@ namespace osu.Game.Overlays.Settings.Sections.RulesetGeneric
             // the outcome is handled via the `Finished` / `Failed` events above, so the returned task must not be left
             // to fault on its own (which would surface the failure as an unobserved error).
             request.PerformAsync().ContinueWith(t => t.Exception, TaskContinuationOptions.OnlyOnFaulted);
+        }
+
+        private static void cleanupTemporaryFile(string path)
+        {
+            try
+            {
+                File.Delete(path);
+            }
+            catch
+            {
+                // best-effort cleanup of the temporary file.
+            }
         }
 
         private static bool isServerSideVariant(string shortName)
