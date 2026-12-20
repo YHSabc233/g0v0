@@ -37,8 +37,34 @@ namespace osu.Game.Online.API.Requests.Private.Responses
 
         /// <summary>
         /// Release link of <see cref="LatestVersion"/>, if the server provides one.
+        /// On newer servers this points at the latest ruleset assembly.
         /// </summary>
         [JsonProperty("download_url")]
         public string? DownloadUrl { get; set; }
+
+        /// <summary>
+        /// Direct download link of the latest ruleset assembly, if the server provides one.
+        /// </summary>
+        [JsonProperty("dll_url")]
+        public string? DllUrl { get; set; }
+
+        /// <summary>
+        /// Download link of the latest resource package (main assembly, localized satellite assemblies and manifest),
+        /// if the server provides one.
+        /// </summary>
+        [JsonProperty("package_url")]
+        public string? PackageUrl { get; set; }
+
+        /// <summary>
+        /// SHA-256 hash of the latest resource package archive, if the server provides one.
+        /// </summary>
+        [JsonProperty("package_sha256")]
+        public string? PackageSha256 { get; set; }
+
+        /// <summary>
+        /// Size in bytes of the latest resource package archive, if the server provides one.
+        /// </summary>
+        [JsonProperty("package_size")]
+        public long? PackageSize { get; set; }
     }
 }
