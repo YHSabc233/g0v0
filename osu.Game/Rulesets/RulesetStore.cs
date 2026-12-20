@@ -10,7 +10,9 @@ using System.Reflection;
 using System.Runtime.Loader;
 using System.Security.Cryptography;
 using System.Text;
+using System.Threading;
 using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
 using osu.Framework;
 using osu.Framework.Bindables;
 using osu.Framework.Extensions;
@@ -39,7 +41,7 @@ namespace osu.Game.Rulesets
             AssemblyLoadContext.Default.Resolving += resolveEmbeddedRulesetSatellite;
         }
 
-        private readonly object installLock = new object();
+        private readonly Lock installLock = new Lock();
 
         protected readonly Dictionary<Assembly, Type> LoadedAssemblies = new Dictionary<Assembly, Type>();
         protected readonly HashSet<Assembly> UserRulesetAssemblies = new HashSet<Assembly>();
@@ -402,7 +404,7 @@ namespace osu.Game.Rulesets
 
             foreach (var old in superseded)
             {
-                if (old.StagingDirectory != null)
+                if (isValidStagingDirectory(old.StagingDirectory))
                     deleteStagingDirectory(old.StagingDirectory);
             }
 
@@ -412,7 +414,7 @@ namespace osu.Game.Rulesets
         private static void writePendingUpdates(Storage rulesetStorage, PendingRulesetUpdates pending)
         {
             string json = JsonConvert.SerializeObject(pending, Formatting.Indented);
-            string temporaryPath = pending_updates_filename + @".tmp";
+            const string temporaryPath = pending_updates_filename + @".tmp";
 
             using (var stream = rulesetStorage.GetStream(temporaryPath, FileAccess.Write, FileMode.Create))
             using (var writer = new StreamWriter(stream, new UTF8Encoding(false)))
@@ -425,13 +427,29 @@ namespace osu.Game.Rulesets
         {
             try
             {
-                var pending = JsonConvert.DeserializeObject<PendingRulesetUpdates>(json);
+                var root = JObject.Parse(json);
 
-                if (pending == null || pending.Version != pending_updates_schema_version || pending.Updates == null)
+                if (root[nameof(PendingRulesetUpdates.Version)] is not { Type: JTokenType.Integer } versionToken
+                    || versionToken.Value<int>() != pending_updates_schema_version)
                     return null;
 
-                pending.Updates.RemoveAll(u => u == null);
-                return pending;
+                if (root[nameof(PendingRulesetUpdates.Updates)] is not JArray updates)
+                    return null;
+
+                // json.net can populate nulls despite non-nullable annotations; reject such files up front so
+                // the in-memory model keeps its non-null guarantees.
+                foreach (JToken token in updates)
+                {
+                    if (token is not JObject update
+                        || update[nameof(PendingRulesetUpdate.AssemblyName)]?.Type != JTokenType.String
+                        || update[nameof(PendingRulesetUpdate.StagingDirectory)]?.Type != JTokenType.String
+                        || update[nameof(PendingRulesetUpdate.Sha256)]?.Type != JTokenType.String
+                        || update[nameof(PendingRulesetUpdate.Size)]?.Type != JTokenType.Integer
+                        || update[nameof(PendingRulesetUpdate.ExpectedHash)] is { Type: not JTokenType.Null and not JTokenType.String })
+                        return null;
+                }
+
+                return root.ToObject<PendingRulesetUpdates>();
             }
             catch (JsonException e)
             {
@@ -470,9 +488,6 @@ namespace osu.Game.Rulesets
 
             foreach (var update in pending.Updates)
             {
-                if (update == null)
-                    continue;
-
                 ApplyPendingResult result = applyPendingUpdate(rulesetStorage, update);
 
                 if (result == ApplyPendingResult.Applied)
@@ -492,6 +507,9 @@ namespace osu.Game.Rulesets
                 }
                 else
                 {
+                    if (!isValidStagingDirectory(update.StagingDirectory))
+                        continue;
+
                     try
                     {
                         rulesetStorage.DeleteDirectory(update.StagingDirectory);
@@ -656,7 +674,7 @@ namespace osu.Game.Rulesets
             if (string.IsNullOrEmpty(path))
                 return false;
 
-            string prefix = staging_directory_name + @"/";
+            const string prefix = staging_directory_name + @"/";
 
             if (!path.StartsWith(prefix, StringComparison.Ordinal))
                 return false;
@@ -750,7 +768,7 @@ namespace osu.Game.Rulesets
                     {
                         foreach (var update in pending.Updates)
                         {
-                            if (update?.StagingDirectory != null && isValidStagingDirectory(update.StagingDirectory))
+                            if (isValidStagingDirectory(update.StagingDirectory))
                                 referenced.Add(update.StagingDirectory);
                         }
                     }
