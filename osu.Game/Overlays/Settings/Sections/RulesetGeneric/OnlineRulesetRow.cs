@@ -402,38 +402,25 @@ namespace osu.Game.Overlays.Settings.Sections.RulesetGeneric
 
         private void openDownloadPage()
         {
-            if (resolveDownloadTarget() is not { } target)
+            string? url = resolveDownloadUrl();
+
+            if (url == null)
                 return;
 
-            string url = target.url;
             dialogOverlay?.Push(new RulesetDownloadDialog(mode, url, startDownload, () => clipboard?.SetText(url)));
         }
 
         /// <summary>
-        /// Picks the preferred download link. Resource packages are preferred when the server provides one, because they
-        /// also contain the localized satellite assemblies; older servers only advertise a single dll link.
+        /// Picks the download link of the latest ruleset assembly. Newer servers advertise <c>dll_url</c>;
+        /// older servers only provide <c>download_url</c>.
         /// </summary>
-        private (string url, bool isPackage)? resolveDownloadTarget()
-        {
-            if (versionInfo == null)
-                return null;
-
-            if (!string.IsNullOrEmpty(versionInfo.PackageUrl))
-                return (versionInfo.PackageUrl!, true);
-
-            string? dllUrl = !string.IsNullOrEmpty(versionInfo.DllUrl) ? versionInfo.DllUrl : versionInfo.DownloadUrl;
-            return string.IsNullOrEmpty(dllUrl) ? null : (dllUrl!, false);
-        }
-
-        private string? resolveDownloadUrl() => resolveDownloadTarget()?.url;
-
-        private string? resolveDllFallbackUrl(string failedUrl)
+        private string? resolveDownloadUrl()
         {
             if (versionInfo == null)
                 return null;
 
             string? dllUrl = !string.IsNullOrEmpty(versionInfo.DllUrl) ? versionInfo.DllUrl : versionInfo.DownloadUrl;
-            return string.IsNullOrEmpty(dllUrl) || string.Equals(dllUrl, failedUrl, StringComparison.Ordinal) ? null : dllUrl;
+            return string.IsNullOrEmpty(dllUrl) ? null : dllUrl;
         }
 
         private partial class RulesetDownloadDialog : PopupDialog
@@ -466,31 +453,44 @@ namespace osu.Game.Overlays.Settings.Sections.RulesetGeneric
         }
 
         /// <summary>
-        /// Downloads the ruleset package in the background and stages it for installation into the ruleset storage.
-        /// The installed files take effect on next launch.
+        /// Downloads the ruleset assembly in the background and stages it for installation into the ruleset storage.
+        /// The installed assembly takes effect on next launch.
         /// </summary>
         private void startDownload()
         {
-            if (downloadRequest != null || resolveDownloadTarget() is not { } target)
+            string? url = resolveDownloadUrl();
+
+            if (downloadRequest != null || url == null)
                 return;
 
             var notification = new ProgressNotification { Text = NotificationsStrings.Downloading(mode.ReadableName) };
             notifications?.Post(notification);
 
-            startDownload(target, true, notification);
+            startDownload(url, notification);
         }
 
-        private void startDownload((string url, bool isPackage) target, bool allowFallback, ProgressNotification notification)
+        private void startDownload(string url, ProgressNotification notification)
         {
             string temporaryPath = Path.GetTempFileName();
 
-            // the download link points at the latest release, so the main assembly must match the hash published for it.
+            // the download link points at the latest release, so the assembly must match the hash published for it.
             string? expectedHash = null;
             if (versionInfo != null && !string.IsNullOrEmpty(versionInfo.LatestVersion))
                 versionInfo.Versions.TryGetValue(versionInfo.LatestVersion, out expectedHash);
 
-            string? packageSha256 = target.isPackage ? versionInfo?.PackageSha256 : null;
-            var request = downloadRequest = new FileWebRequest(temporaryPath, target.url);
+            string? expectedSha256 = null;
+            long? expectedSize = null;
+
+            // The server links directly at the release host, so the published file metadata is the only integrity
+            // information for the download.
+            if (versionInfo?.File is { } file && file.Filename.EndsWith(@".dll", StringComparison.OrdinalIgnoreCase))
+            {
+                expectedSha256 = file.Sha256Sum;
+                if (file.Size > 0)
+                    expectedSize = file.Size;
+            }
+
+            var request = downloadRequest = new FileWebRequest(temporaryPath, url);
 
             request.DownloadProgress += (current, total) =>
             {
@@ -504,14 +504,7 @@ namespace osu.Game.Overlays.Settings.Sections.RulesetGeneric
                 cleanupTemporaryFile(temporaryPath);
 
                 // the failure is already communicated to the user by the notification above, so it is logged for diagnosis only.
-                Logger.GetLogger(LoggingTarget.Network).Add($"Failed to download the ruleset package from {target.url}.", LogLevel.Verbose, e);
-
-                if (allowFallback && target.isPackage && resolveDllFallbackUrl(target.url) is string fallbackUrl)
-                {
-                    notification.Progress = 0;
-                    startDownload((fallbackUrl, false), false, notification);
-                    return;
-                }
+                Logger.GetLogger(LoggingTarget.Network).Add($"Failed to download the ruleset from {url}.", LogLevel.Verbose, e);
 
                 notification.Text = $"{NotificationsStrings.RulesetException(mode.ReadableName)} {e.Message}";
                 notification.State = ProgressNotificationState.Cancelled;
@@ -528,7 +521,7 @@ namespace osu.Game.Overlays.Settings.Sections.RulesetGeneric
 
                     try
                     {
-                        installed = rulesets.TryInstallRulesetPackage(temporaryPath, expectedHash, packageSha256);
+                        installed = rulesets.TryInstallRulesetDll(temporaryPath, expectedHash, expectedSha256, expectedSize);
                     }
                     finally
                     {
@@ -539,20 +532,6 @@ namespace osu.Game.Overlays.Settings.Sections.RulesetGeneric
                     {
                         notification.CompletionText = RulesetSettingsStrings.LocalRulesetRestartNote;
                         notification.State = ProgressNotificationState.Completed;
-                        return;
-                    }
-
-                    // a rejected resource package falls back to the single assembly so that at least the main dll can be updated.
-                    if (allowFallback && target.isPackage && resolveDllFallbackUrl(target.url) is string fallbackUrl)
-                    {
-                        Schedule(() =>
-                        {
-                            if (downloadRequest == null)
-                            {
-                                notification.Progress = 0;
-                                startDownload((fallbackUrl, false), false, notification);
-                            }
-                        });
                         return;
                     }
 

@@ -5,14 +5,12 @@ using System;
 using System.Buffers;
 using System.Collections.Generic;
 using System.IO;
-using System.IO.Compression;
 using System.Linq;
 using System.Reflection;
+using System.Runtime.Loader;
 using System.Security.Cryptography;
 using System.Text;
-using System.Text.RegularExpressions;
 using Newtonsoft.Json;
-using Newtonsoft.Json.Linq;
 using osu.Framework;
 using osu.Framework.Bindables;
 using osu.Framework.Extensions;
@@ -28,15 +26,18 @@ namespace osu.Game.Rulesets
         private const string config_filename = @"rulesets.json";
         private const string pending_updates_filename = @".pending.json";
         private const string staging_directory_name = @".staging";
-        private const string manifest_filename = @"manifest.json";
         private const int pending_updates_schema_version = 1;
-        private const long maximum_package_file_size = 64 * 1024 * 1024;
-        private const long maximum_package_manifest_size = 1024 * 1024;
-        private const int maximum_package_entries = 256;
+        private const long maximum_ruleset_file_size = 64 * 1024 * 1024;
+        private const string embedded_satellite_resource_marker = @".satellites.";
 
-        private static readonly Regex culture_pattern = new Regex(@"^[A-Za-z0-9]+(?:[-_][A-Za-z0-9]+)*$", RegexOptions.Compiled);
-        private static readonly Regex sha256_pattern = new Regex(@"^[0-9a-fA-F]{64}$", RegexOptions.Compiled);
         private static readonly SearchValues<char> path_separators = SearchValues.Create(@"/\");
+
+        static RulesetStore()
+        {
+            // localized satellite assemblies of custom rulesets are embedded in the main ruleset assembly
+            // as manifest resources and resolved on demand instead of being loaded from culture directories.
+            AssemblyLoadContext.Default.Resolving += resolveEmbeddedRulesetSatellite;
+        }
 
         private readonly object installLock = new object();
 
@@ -164,15 +165,16 @@ namespace osu.Game.Rulesets
         }
 
         /// <summary>
-        /// Stages a downloaded ruleset package for installation on the next launch, replacing any installed copy of the same
-        /// assembly. The package may either be a single ruleset dll or a resource package zip (main assembly, localized
-        /// satellite assemblies and manifest) as published by the custom ruleset release pipeline.
+        /// Stages a downloaded ruleset assembly for installation on the next launch, replacing any installed copy of
+        /// the same assembly. Localized satellite assemblies are embedded in the main assembly and need no separate
+        /// files. The published size, SHA-256 and assembly MD5 are verified here before anything is staged.
         /// </summary>
-        /// <param name="downloadedPath">The local path of the downloaded file.</param>
-        /// <param name="expectedHash">The MD5 hash the main ruleset assembly must have, if known.</param>
-        /// <param name="packageSha256">The SHA-256 hash the downloaded resource package archive must have, if known.</param>
-        /// <returns>Whether the package was staged for installation on next launch.</returns>
-        public bool TryInstallRulesetPackage(string downloadedPath, string? expectedHash = null, string? packageSha256 = null)
+        /// <param name="downloadedPath">The local path of the downloaded dll file.</param>
+        /// <param name="expectedHash">The MD5 hash the ruleset assembly must have, if known.</param>
+        /// <param name="expectedSha256">The SHA-256 hash the downloaded file must have, if known.</param>
+        /// <param name="expectedSize">The expected size in bytes of the downloaded file, if known.</param>
+        /// <returns>Whether the assembly was staged for installation on next launch.</returns>
+        public bool TryInstallRulesetDll(string downloadedPath, string? expectedHash = null, string? expectedSha256 = null, long? expectedSize = null)
         {
             if (RulesetStorage == null)
                 return false;
@@ -181,14 +183,35 @@ namespace osu.Game.Rulesets
             {
                 try
                 {
-                    if (packageSha256 != null || isZipArchive(downloadedPath))
-                        return stageResourcePackage(downloadedPath, expectedHash, packageSha256);
+                    if (expectedSize is long size)
+                    {
+                        long actualSize = new FileInfo(downloadedPath).Length;
+
+                        if (actualSize != size)
+                        {
+                            Logger.Log($@"[Ruleset] The downloaded ruleset file does not match the expected size ({actualSize} != {size}), discarding.");
+                            return false;
+                        }
+                    }
+
+                    if (!string.IsNullOrEmpty(expectedSha256))
+                    {
+                        string actualSha256;
+                        using (var stream = File.OpenRead(downloadedPath))
+                            actualSha256 = stream.ComputeSHA2Hash();
+
+                        if (!string.Equals(actualSha256, expectedSha256, StringComparison.OrdinalIgnoreCase))
+                        {
+                            Logger.Log($@"[Ruleset] The downloaded ruleset file does not match the expected SHA-256 ({actualSha256} != {expectedSha256}), discarding.");
+                            return false;
+                        }
+                    }
 
                     return stageSingleAssembly(downloadedPath, expectedHash);
                 }
                 catch (Exception e)
                 {
-                    Logger.Error(e, @"Failed to stage the ruleset package for installation.");
+                    Logger.Error(e, @"Failed to stage the ruleset assembly for installation.");
                     return false;
                 }
             }
@@ -234,17 +257,8 @@ namespace osu.Game.Rulesets
                     AssemblyName = assemblyName,
                     StagingDirectory = stagingDirectory,
                     ExpectedHash = actualHash,
-                    Files = new List<PendingRulesetFile>
-                    {
-                        new PendingRulesetFile
-                        {
-                            TargetPath = targetPath,
-                            StagedPath = stagedPath,
-                            Size = size,
-                            Sha256 = sha256,
-                        },
-                    },
-                    RemovedFiles = collectStaleResourceFiles(assemblyName, new HashSet<string>(StringComparer.OrdinalIgnoreCase)),
+                    Size = size,
+                    Sha256 = sha256,
                 };
 
                 if (!addPendingUpdate(update))
@@ -255,196 +269,6 @@ namespace osu.Game.Rulesets
 
                 Logger.Log($@"[Ruleset] Staged ruleset assembly {targetPath} for installation on next launch.");
                 return true;
-            }
-            catch
-            {
-                deleteStagingDirectory(stagingDirectory);
-                throw;
-            }
-        }
-
-        private bool stageResourcePackage(string downloadedPath, string? expectedHash, string? packageSha256)
-        {
-            if (!string.IsNullOrEmpty(packageSha256))
-            {
-                string actualPackageSha256;
-                using (var stream = File.OpenRead(downloadedPath))
-                    actualPackageSha256 = stream.ComputeSHA2Hash();
-
-                if (!string.Equals(actualPackageSha256, packageSha256, StringComparison.OrdinalIgnoreCase))
-                {
-                    Logger.Log($@"[Ruleset] The downloaded resource package does not match the expected SHA-256 ({actualPackageSha256} != {packageSha256}), discarding.");
-                    return false;
-                }
-            }
-
-            string stagingDirectory = createStagingDirectory();
-
-            try
-            {
-                using (var fileStream = File.OpenRead(downloadedPath))
-                using (var archive = new ZipArchive(fileStream, ZipArchiveMode.Read))
-                {
-                    var entries = archive.Entries;
-
-                    if (entries.Count == 0 || entries.Count > maximum_package_entries)
-                        throw new InvalidDataException($@"Resource package has an invalid number of entries ({entries.Count}).");
-
-                    var entriesByName = new Dictionary<string, ZipArchiveEntry>(StringComparer.Ordinal);
-
-                    foreach (var entry in entries)
-                    {
-                        string name = entry.FullName;
-
-                        if (!isSafeArchivePath(name))
-                            throw new InvalidDataException($@"Resource package contains an unsafe entry path '{name}'.");
-                        if (!entriesByName.TryAdd(name, entry))
-                            throw new InvalidDataException($@"Resource package contains a duplicate entry '{name}'.");
-                    }
-
-                    if (!entriesByName.TryGetValue(manifest_filename, out var manifestEntry))
-                        throw new InvalidDataException(@"Resource package has no manifest.json.");
-                    if (manifestEntry.Length > maximum_package_manifest_size)
-                        throw new InvalidDataException(@"Resource package manifest.json is too large.");
-
-                    string manifestText;
-
-                    using (var reader = new StreamReader(manifestEntry.Open(), Encoding.UTF8))
-                        manifestText = reader.ReadToEnd();
-
-                    JObject manifest;
-
-                    try
-                    {
-                        manifest = JObject.Parse(manifestText);
-                    }
-                    catch (JsonReaderException e)
-                    {
-                        throw new InvalidDataException(@"Resource package manifest.json is not valid JSON.", e);
-                    }
-
-                    if (getManifestInt64(manifest, "schemaVersion") != 1)
-                        throw new InvalidDataException(@"Resource package has an unsupported schemaVersion.");
-                    if (getManifestString(manifest, "version") is not { Length: > 0 })
-                        throw new InvalidDataException(@"Resource package manifest has no version.");
-                    if (getManifestString(manifest, "rulesetId") is { Length: 0 })
-                        throw new InvalidDataException(@"Resource package manifest has an empty rulesetId.");
-
-                    string assemblyName = getManifestString(manifest, "assemblyName") ?? string.Empty;
-
-                    if (!isValidRulesetAssemblyName(assemblyName))
-                        throw new InvalidDataException($@"Resource package manifest has an invalid assemblyName '{assemblyName}'.");
-
-                    string mainPath = $@"{assemblyName}.dll";
-
-                    if (manifest["mainAssembly"] is not JObject mainAssembly)
-                        throw new InvalidDataException(@"Resource package manifest has no mainAssembly.");
-                    if (getManifestString(mainAssembly, "path") != mainPath)
-                        throw new InvalidDataException(@"Resource package manifest mainAssembly path does not match its assembly name.");
-
-                    var expectedFiles = new List<(string path, long size, string sha256)>
-                    {
-                        (mainPath, getRequiredSize(mainAssembly, mainPath), getRequiredSha256(mainAssembly, mainPath)),
-                    };
-
-                    var cultures = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-
-                    if (manifest["resources"] is not JArray resources)
-                        throw new InvalidDataException(@"Resource package manifest resources is not an array.");
-
-                    foreach (var token in resources)
-                    {
-                        if (token is not JObject resource)
-                            throw new InvalidDataException(@"Resource package manifest resource entry is not an object.");
-
-                        string? culture = getManifestString(resource, "culture");
-
-                        if (culture == null || !culture_pattern.IsMatch(culture))
-                            throw new InvalidDataException($@"Resource package manifest has an invalid culture '{culture}'.");
-                        if (!cultures.Add(culture))
-                            throw new InvalidDataException($@"Resource package manifest has a duplicate culture '{culture}'.");
-
-                        string resourcePath = $@"{culture}/{assemblyName}.resources.dll";
-
-                        if (getManifestString(resource, "path") != resourcePath)
-                            throw new InvalidDataException(@"Resource package manifest resource path does not match its culture.");
-
-                        expectedFiles.Add((resourcePath, getRequiredSize(resource, resourcePath), getRequiredSha256(resource, resourcePath)));
-                    }
-
-                    var expectedPaths = expectedFiles.Select(f => f.path).ToHashSet(StringComparer.Ordinal);
-                    expectedPaths.Add(manifest_filename);
-
-                    if (expectedPaths.Count != expectedFiles.Count + 1 || !expectedPaths.SetEquals(entriesByName.Keys))
-                        throw new InvalidDataException(@"Resource package entries do not match its manifest.");
-
-                    var files = new List<PendingRulesetFile>(expectedFiles.Count);
-                    string? mainMd5 = null;
-
-                    foreach (var (path, expectedSize, expectedSha256) in expectedFiles)
-                    {
-                        ZipArchiveEntry entry = entriesByName[path];
-
-                        if (entry.Length != expectedSize)
-                            throw new InvalidDataException($@"Resource package entry '{path}' size does not match its manifest.");
-
-                        string stagedPath = $@"{stagingDirectory}/{path}";
-                        long size;
-                        string sha256;
-
-                        using (var entryStream = entry.Open())
-                            (size, sha256) = writeStagedFile(entryStream, stagedPath);
-
-                        if (size != expectedSize || !string.Equals(sha256, expectedSha256, StringComparison.OrdinalIgnoreCase))
-                            throw new InvalidDataException($@"Resource package entry '{path}' does not match its manifest hash.");
-
-                        string fullStagedPath = RulesetStorage!.GetFullPath(stagedPath);
-
-                        if (!hasPeHeader(fullStagedPath))
-                            throw new InvalidDataException($@"Resource package entry '{path}' is not a PE assembly.");
-
-                        if (path == mainPath)
-                        {
-                            string? actualAssemblyName = getRulesetAssemblyName(fullStagedPath);
-
-                            if (!string.Equals(actualAssemblyName, assemblyName, StringComparison.Ordinal))
-                                throw new InvalidDataException($@"Resource package main assembly name '{actualAssemblyName}' does not match '{assemblyName}'.");
-
-                            using (var hashStream = File.OpenRead(fullStagedPath))
-                                mainMd5 = hashStream.ComputeMD5Hash();
-
-                            if (!string.IsNullOrEmpty(expectedHash) && !string.Equals(mainMd5, expectedHash, StringComparison.OrdinalIgnoreCase))
-                                throw new InvalidDataException($@"Resource package main assembly does not match the expected hash ({mainMd5} != {expectedHash}).");
-                        }
-
-                        files.Add(new PendingRulesetFile
-                        {
-                            TargetPath = path,
-                            StagedPath = stagedPath,
-                            Size = size,
-                            Sha256 = sha256,
-                        });
-                    }
-
-                    var update = new PendingRulesetUpdate
-                    {
-                        AssemblyName = assemblyName,
-                        StagingDirectory = stagingDirectory,
-                        ExpectedHash = mainMd5,
-                        PackageSha256 = packageSha256,
-                        Files = files,
-                        RemovedFiles = collectStaleResourceFiles(assemblyName, cultures),
-                    };
-
-                    if (!addPendingUpdate(update))
-                    {
-                        deleteStagingDirectory(stagingDirectory);
-                        return false;
-                    }
-
-                    Logger.Log($@"[Ruleset] Staged ruleset resource package {assemblyName} ({files.Count} files) for installation on next launch.");
-                    return true;
-                }
             }
             catch
             {
@@ -490,8 +314,8 @@ namespace osu.Game.Rulesets
             {
                 total += read;
 
-                if (total > maximum_package_file_size)
-                    throw new InvalidDataException($@"Ruleset package entry exceeds {maximum_package_file_size} bytes.");
+                if (total > maximum_ruleset_file_size)
+                    throw new InvalidDataException($@"Ruleset assembly exceeds {maximum_ruleset_file_size} bytes.");
 
                 sha256.TransformBlock(buffer, 0, read, null, 0);
                 target.Write(buffer, 0, read);
@@ -501,24 +325,40 @@ namespace osu.Game.Rulesets
             return (total, Convert.ToHexStringLower(sha256.Hash ?? Array.Empty<byte>()));
         }
 
-        private List<string> collectStaleResourceFiles(string assemblyName, HashSet<string> culturesInPackage)
+        /// <summary>
+        /// Moves satellite assemblies left behind by the former resource package flow out of the way so the
+        /// runtime resolves localized resources from the embedded satellites of the single main assembly instead.
+        /// </summary>
+        private static void moveAsideLegacySatellites(Storage rulesetStorage, string assemblyName)
         {
-            var stale = new List<string>();
-
-            foreach (string directory in RulesetStorage!.GetDirectories(@"."))
+            try
             {
-                string culture = Path.GetFileName(directory.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
+                foreach (string directory in rulesetStorage.GetDirectories(@"."))
+                {
+                    string culture = Path.GetFileName(directory.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
 
-                if (string.IsNullOrEmpty(culture) || culture.StartsWith('.') || culturesInPackage.Contains(culture))
-                    continue;
+                    if (string.IsNullOrEmpty(culture) || culture.StartsWith('.'))
+                        continue;
 
-                string path = $@"{culture}/{assemblyName}.resources.dll";
+                    string path = $@"{culture}/{assemblyName}.resources.dll";
 
-                if (RulesetStorage.Exists(path))
-                    stale.Add(path);
+                    if (!rulesetStorage.Exists(path))
+                        continue;
+
+                    try
+                    {
+                        rulesetStorage.Move(path, path + replaced_ruleset_suffix);
+                    }
+                    catch (Exception e)
+                    {
+                        Logger.Log($@"[Ruleset] Could not move aside legacy satellite assembly {path}: {e.Message}");
+                    }
+                }
             }
-
-            return stale;
+            catch (Exception e)
+            {
+                Logger.Log($@"[Ruleset] Could not enumerate ruleset directories for legacy satellite cleanup: {e.Message}");
+            }
         }
 
         private PendingRulesetUpdates loadPendingUpdates()
@@ -686,83 +526,40 @@ namespace osu.Game.Rulesets
                 return ApplyPendingResult.Discard;
             }
 
-            var appliedTargets = new List<(string target, string stagedPath, bool hadPrevious)>();
-            var movedRemoved = new List<string>();
+            string target = $@"{update.AssemblyName}.dll";
+            string stagedPath = $@"{update.StagingDirectory}/{target}";
+            string oldPath = target + replaced_ruleset_suffix;
 
             try
             {
-                foreach (var file in update.Files)
+                bool hadPrevious = rulesetStorage.Exists(target);
+
+                // an installed assembly is likely loaded by this process and cannot be overwritten in place,
+                // but it can be renamed out of the way before moving the staged copy in. the old copy is cleaned up later.
+                rulesetStorage.GetFullPath(target, true);
+
+                if (hadPrevious)
+                    rulesetStorage.Move(target, oldPath);
+
+                try
                 {
-                    string target = file.TargetPath;
-                    string oldPath = target + replaced_ruleset_suffix;
-                    bool hadPrevious = rulesetStorage.Exists(target);
-
-                    // an installed assembly (or satellite) is likely loaded by this process and cannot be overwritten in place,
-                    // but it can be renamed out of the way before moving the staged copy in. the old copy is cleaned up later.
-                    rulesetStorage.GetFullPath(target, true);
-
+                    rulesetStorage.Move(stagedPath, target);
+                }
+                catch
+                {
                     if (hadPrevious)
-                        rulesetStorage.Move(target, oldPath);
+                        rulesetStorage.Move(oldPath, target);
 
-                    appliedTargets.Add((target, file.StagedPath, hadPrevious));
-                    rulesetStorage.Move(file.StagedPath, target);
+                    throw;
                 }
 
-                foreach (string removed in update.RemovedFiles)
-                {
-                    if (!rulesetStorage.Exists(removed))
-                        continue;
-
-                    rulesetStorage.Move(removed, removed + replaced_ruleset_suffix);
-                    movedRemoved.Add(removed);
-                }
-
-                Logger.Log($@"[Ruleset] Installed ruleset {update.AssemblyName} ({update.Files.Count} files).");
+                moveAsideLegacySatellites(rulesetStorage, update.AssemblyName);
+                Logger.Log($@"[Ruleset] Installed ruleset {update.AssemblyName}.");
                 return ApplyPendingResult.Applied;
             }
             catch (Exception e)
             {
-                Logger.Error(e, $@"Failed to apply pending ruleset update for {update.AssemblyName}; restoring previous files.");
-
-                for (int i = appliedTargets.Count - 1; i >= 0; i--)
-                {
-                    var (target, stagedPath, hadPrevious) = appliedTargets[i];
-
-                    try
-                    {
-                        if (rulesetStorage.Exists(target))
-                        {
-                            try
-                            {
-                                rulesetStorage.Move(target, stagedPath);
-                            }
-                            catch
-                            {
-                                rulesetStorage.Delete(target);
-                            }
-                        }
-
-                        if (hadPrevious)
-                            rulesetStorage.Move(target + replaced_ruleset_suffix, target);
-                    }
-                    catch (Exception rollbackException)
-                    {
-                        Logger.Error(rollbackException, $@"Failed to restore ruleset file {target} after a failed update.");
-                    }
-                }
-
-                foreach (string removed in movedRemoved)
-                {
-                    try
-                    {
-                        rulesetStorage.Move(removed + replaced_ruleset_suffix, removed);
-                    }
-                    catch (Exception rollbackException)
-                    {
-                        Logger.Error(rollbackException, $@"Failed to restore ruleset file {removed} after a failed update.");
-                    }
-                }
-
+                Logger.Error(e, $@"Failed to apply pending ruleset update for {update.AssemblyName}.");
                 return ApplyPendingResult.Retry;
             }
         }
@@ -775,81 +572,50 @@ namespace osu.Game.Rulesets
                 return @"invalid staging directory";
             if (!rulesetStorage.ExistsDirectory(update.StagingDirectory))
                 return @"staging directory is missing";
-            if (update.Files == null || update.Files.Count == 0)
-                return @"no files recorded";
 
-            var targetPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            string stagedPath = $@"{update.StagingDirectory}/{update.AssemblyName}.dll";
 
-            foreach (var file in update.Files)
+            if (!rulesetStorage.Exists(stagedPath))
+                return @"staged assembly is missing";
+
+            string fullPath;
+
+            try
             {
-                if (file == null || !isValidTargetPath(update.AssemblyName, file.TargetPath))
-                    return @"invalid target path";
-                if (!targetPaths.Add(file.TargetPath))
-                    return @"duplicate target path";
-                if (!string.Equals(file.StagedPath, $@"{update.StagingDirectory}/{file.TargetPath}", StringComparison.Ordinal))
-                    return @"invalid staged path";
-                if (!rulesetStorage.Exists(file.StagedPath))
-                    return $@"staged file for {file.TargetPath} is missing";
-
-                string fullPath;
-
-                try
-                {
-                    fullPath = rulesetStorage.GetFullPath(file.StagedPath);
-                }
-                catch
-                {
-                    return @"invalid staged path";
-                }
-
-                if (!File.Exists(fullPath))
-                    return $@"staged file for {file.TargetPath} is missing";
-
-                if (new FileInfo(fullPath).Length != file.Size)
-                    return $@"staged file for {file.TargetPath} has an unexpected size";
-
-                string actualSha256;
-
-                using (var stream = File.OpenRead(fullPath))
-                    actualSha256 = stream.ComputeSHA2Hash();
-
-                if (!string.Equals(actualSha256, file.Sha256, StringComparison.OrdinalIgnoreCase))
-                    return $@"staged file for {file.TargetPath} does not match its recorded hash";
+                fullPath = rulesetStorage.GetFullPath(stagedPath);
+            }
+            catch
+            {
+                return @"invalid staged path";
             }
 
-            string mainPath = $@"{update.AssemblyName}.dll";
-            var mainFile = update.Files.FirstOrDefault(f => f != null && f.TargetPath == mainPath);
+            if (!File.Exists(fullPath))
+                return @"staged assembly is missing";
 
-            if (mainFile == null)
-                return @"main assembly is missing";
+            if (new FileInfo(fullPath).Length != update.Size)
+                return @"staged assembly has an unexpected size";
 
-            string mainFullPath = rulesetStorage.GetFullPath(mainFile.StagedPath);
+            string actualSha256;
+            using (var stream = File.OpenRead(fullPath))
+                actualSha256 = stream.ComputeSHA2Hash();
 
-            if (!isRulesetAssembly(mainFullPath))
-                return @"staged main assembly is not a ruleset assembly";
+            if (!string.Equals(actualSha256, update.Sha256, StringComparison.OrdinalIgnoreCase))
+                return @"staged assembly does not match its recorded hash";
 
-            string? actualAssemblyName = getRulesetAssemblyName(mainFullPath);
+            if (!isRulesetAssembly(fullPath))
+                return @"staged file is not a ruleset assembly";
+
+            string? actualAssemblyName = getRulesetAssemblyName(fullPath);
 
             if (!string.Equals(actualAssemblyName, update.AssemblyName, StringComparison.Ordinal))
-                return @"staged main assembly name does not match";
+                return @"staged assembly name does not match";
 
             if (!string.IsNullOrEmpty(update.ExpectedHash))
             {
-                using var stream = File.OpenRead(mainFullPath);
+                using var stream = File.OpenRead(fullPath);
 
                 if (!string.Equals(stream.ComputeMD5Hash(), update.ExpectedHash, StringComparison.OrdinalIgnoreCase))
-                    return @"staged main assembly does not match the expected hash";
-            }
-
-            if (update.RemovedFiles != null)
-            {
-                foreach (string removed in update.RemovedFiles)
-                {
-                    if (removed == null || !isValidTargetPath(update.AssemblyName, removed) || removed == mainPath)
-                        return @"invalid removed file path";
-                    if (targetPaths.Contains(removed))
-                        return @"a removed file is also being installed";
-                }
+                    return @"staged assembly does not match the expected hash";
             }
 
             return null;
@@ -899,27 +665,6 @@ namespace osu.Game.Rulesets
             return name.Length > 0 && !name.Contains('/') && isSafePathSegment(name);
         }
 
-        private static bool isValidTargetPath(string assemblyName, string? path)
-        {
-            if (string.IsNullOrEmpty(path))
-                return false;
-            if (path == $@"{assemblyName}.dll")
-                return true;
-
-            string[] parts = path.Split('/');
-            return parts.Length == 2
-                   && culture_pattern.IsMatch(parts[0])
-                   && parts[1] == $@"{assemblyName}.resources.dll";
-        }
-
-        private static bool isSafeArchivePath(string path)
-        {
-            if (string.IsNullOrEmpty(path) || path.Length > 512)
-                return false;
-
-            return path.Split('/').All(isSafePathSegment);
-        }
-
         private static bool isSafePathSegment(string segment)
         {
             if (string.IsNullOrEmpty(segment) || segment == @"." || segment == @"..")
@@ -932,61 +677,6 @@ namespace osu.Game.Rulesets
             }
 
             return true;
-        }
-
-        private static string? getManifestString(JObject obj, string property)
-            => obj.TryGetValue(property, out JToken? token) && token.Type == JTokenType.String ? token.Value<string>() : null;
-
-        private static long? getManifestInt64(JObject obj, string property)
-            => obj.TryGetValue(property, out JToken? token) && token.Type == JTokenType.Integer ? token.Value<long>() : null;
-
-        private static long getRequiredSize(JObject obj, string path)
-        {
-            long? size = getManifestInt64(obj, "size");
-
-            if (size is not > 0 || size > maximum_package_file_size)
-                throw new InvalidDataException($@"Resource package manifest entry '{path}' has an invalid size.");
-
-            return size.Value;
-        }
-
-        private static string getRequiredSha256(JObject obj, string path)
-        {
-            string? sha256 = getManifestString(obj, "sha256");
-
-            if (sha256 == null || !sha256_pattern.IsMatch(sha256))
-                throw new InvalidDataException($@"Resource package manifest entry '{path}' has an invalid sha256.");
-
-            return sha256.ToLowerInvariant();
-        }
-
-        private static bool isZipArchive(string path)
-        {
-            try
-            {
-                using var stream = File.OpenRead(path);
-                Span<byte> header = stackalloc byte[4];
-                return stream.Read(header) == 4
-                       && header[0] == (byte)'P' && header[1] == (byte)'K' && header[2] == 3 && header[3] == 4;
-            }
-            catch
-            {
-                return false;
-            }
-        }
-
-        private static bool hasPeHeader(string path)
-        {
-            try
-            {
-                using var stream = File.OpenRead(path);
-                Span<byte> header = stackalloc byte[2];
-                return stream.Read(header) == 2 && header[0] == (byte)'M' && header[1] == (byte)'Z';
-            }
-            catch
-            {
-                return false;
-            }
         }
 
         private const string replaced_ruleset_suffix = @".old";
@@ -1317,6 +1007,52 @@ namespace osu.Game.Rulesets
             }
         }
 
+        /// <summary>
+        /// Resolves localized satellite assemblies embedded in custom ruleset main assemblies as manifest resources
+        /// named <c>&lt;AssemblyName&gt;.satellites.&lt;culture&gt;</c>.
+        /// </summary>
+        private static Assembly? resolveEmbeddedRulesetSatellite(AssemblyLoadContext context, AssemblyName name)
+        {
+            string? assemblyName = name.Name;
+            string? culture = name.CultureName;
+
+            if (string.IsNullOrEmpty(assemblyName) || !assemblyName.EndsWith(@".resources", StringComparison.OrdinalIgnoreCase) || string.IsNullOrEmpty(culture))
+                return null;
+
+            string mainAssemblyName = assemblyName[..^@".resources".Length];
+
+            // only custom ruleset assemblies are handled here; other dependencies keep using the existing resolution path.
+            if (!mainAssemblyName.StartsWith($@"{ruleset_library_prefix}.", StringComparison.OrdinalIgnoreCase) || mainAssemblyName.Contains(@"Tests"))
+                return null;
+
+            var mainAssembly = context.Assemblies.FirstOrDefault(a => string.Equals(a.GetName().Name, mainAssemblyName, StringComparison.OrdinalIgnoreCase));
+
+            if (mainAssembly == null)
+                return null;
+
+            try
+            {
+                string expectedResourceName = $@"{mainAssemblyName}{embedded_satellite_resource_marker}{culture}";
+                string? resourceName = mainAssembly.GetManifestResourceNames()
+                                                   .FirstOrDefault(n => string.Equals(n, expectedResourceName, StringComparison.OrdinalIgnoreCase));
+
+                if (resourceName == null)
+                    return null;
+
+                using var stream = mainAssembly.GetManifestResourceStream(resourceName);
+
+                if (stream == null)
+                    return null;
+
+                return context.LoadFromStream(stream);
+            }
+            catch (Exception e)
+            {
+                Logger.Error(e, $@"Failed to load embedded satellite assembly for {assemblyName} ({culture}).");
+                return null;
+            }
+        }
+
         private Assembly? resolveRulesetDependencyAssembly(object? sender, ResolveEventArgs args)
         {
             var asm = new AssemblyName(args.Name);
@@ -1475,19 +1211,6 @@ namespace osu.Game.Rulesets
         public string StagingDirectory { get; set; } = string.Empty;
 
         public string? ExpectedHash { get; set; }
-
-        public string? PackageSha256 { get; set; }
-
-        public List<PendingRulesetFile> Files { get; set; } = new List<PendingRulesetFile>();
-
-        public List<string> RemovedFiles { get; set; } = new List<string>();
-    }
-
-    internal sealed class PendingRulesetFile
-    {
-        public string TargetPath { get; set; } = string.Empty;
-
-        public string StagedPath { get; set; } = string.Empty;
 
         public long Size { get; set; }
 
