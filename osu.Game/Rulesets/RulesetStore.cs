@@ -2,6 +2,7 @@
 // See the LICENCE & LICENCE-OSU file in the repository root for full licence text.
 
 using System;
+using System.Buffers;
 using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
@@ -35,6 +36,7 @@ namespace osu.Game.Rulesets
 
         private static readonly Regex culture_pattern = new Regex(@"^[A-Za-z0-9]+(?:[-_][A-Za-z0-9]+)*$", RegexOptions.Compiled);
         private static readonly Regex sha256_pattern = new Regex(@"^[0-9a-fA-F]{64}$", RegexOptions.Compiled);
+        private static readonly SearchValues<char> path_separators = SearchValues.Create(@"/\");
 
         private readonly object installLock = new object();
 
@@ -858,7 +860,7 @@ namespace osu.Game.Rulesets
                && assemblyName.StartsWith($@"{ruleset_library_prefix}.", StringComparison.OrdinalIgnoreCase)
                && !assemblyName.Contains(@"Tests")
                && assemblyName.IndexOfAny(Path.GetInvalidFileNameChars()) < 0
-               && assemblyName.IndexOfAny(new[] { '/', '\\' }) < 0;
+               && !assemblyName.AsSpan().ContainsAny(path_separators);
 
         private static string? getRulesetAssemblyName(string path)
         {
