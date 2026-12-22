@@ -16,6 +16,7 @@ using osu.Game.Configuration;
 using osu.Game.Graphics;
 using osu.Game.Graphics.Containers;
 using osu.Game.Input.Bindings;
+using osu.Game.Localisation;
 using osu.Game.Rulesets.Judgements;
 using osu.Game.Rulesets.Mods;
 using osu.Game.Rulesets.Objects;
@@ -126,11 +127,11 @@ namespace osu.Game.Screens.Play
             ReplayOverlay.Settings.AddAtStart(playbackSettings);
 
             OsuTextFlowContainer message = new OsuTextFlowContainer(cp => cp.Font = OsuFont.Style.Body) { AutoSizeAxes = Axes.Both };
-            message.AddText("Watching ");
+            message.AddText(ReplayPlayerStrings.WatchingPrefix);
             message.AddText(Score.ScoreInfo.User.Username, s => s.Font = s.Font.With(weight: FontWeight.SemiBold));
-            message.AddText(" play ");
+            message.AddText(ReplayPlayerStrings.WatchingPlay);
             message.AddText(Beatmap.Value.BeatmapInfo.GetDisplayTitleRomanisable(), s => s.Font = s.Font.With(weight: FontWeight.SemiBold));
-            message.AddText(" on ");
+            message.AddText(ReplayPlayerStrings.WatchingOn);
             message.AddArbitraryDrawable(new PlayedOnText(Score.ScoreInfo.Date, false)
             {
                 Font = OsuFont.Style.Body.With(weight: FontWeight.SemiBold),
