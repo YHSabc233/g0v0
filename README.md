@@ -41,7 +41,7 @@ the latest build from [GitHub Releases](https://github.com/GooGuTeam/g0v0/releas
 
 Desktop builds (Windows / macOS / Linux) ship with automatic updates and will follow new releases after installation;
 automatic updates can also be disabled in the update settings. To connect the client to your own server,
-see [Connect from the Client](https://docs.g0v0.top/en/lazer/deploy/login-from-client.html).
+see [Connect from the Client](https://docs.g0v0.top/en/g0v0/login-from-client.html).
 
 ## Credits
 
