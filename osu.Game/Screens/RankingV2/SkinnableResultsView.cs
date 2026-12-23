@@ -28,7 +28,11 @@ using osu.Game.Online.API;
 using osu.Game.Recording.Export;
 using osu.Game.Rulesets.Difficulty;
 using osu.Game.Rulesets.Mods;
+using osu.Game.Rulesets.UI;
+using osu.Game.Rulesets.Scoring;
 using osu.Game.Scoring;
+using osu.Game.Screens.Play;
+using osu.Game.Screens.Play.Leaderboards;
 using osu.Game.Screens.Ranking;
 using osu.Game.Screens.Ranking.Statistics;
 using osu.Game.Screens.RankingV2.Argon;
@@ -38,6 +42,7 @@ using osu.Game.Screens.RankingV2.Legacy;
 using osu.Game.Screens.Select;
 using osu.Game.Skinning;
 using osu.Game.Skinning.Select;
+using osu.Game.Utils;
 using osuTK;
 using osuTK.Graphics;
 using osuTK.Input;
@@ -108,6 +113,9 @@ namespace osu.Game.Screens.RankingV2
 
         [Cached(typeof(IBindable<double?>))]
         private readonly Bindable<double?> calculatedPerformance = new Bindable<double?>();
+
+        [Cached(typeof(IBindable<PerformanceBreakdown?>))]
+        private readonly Bindable<PerformanceBreakdown?> performanceBreakdown = new Bindable<PerformanceBreakdown?>();
 
         [Resolved]
         private BeatmapDifficultyCache difficultyCache { get; set; } = null!;
@@ -321,6 +329,7 @@ namespace osu.Game.Screens.RankingV2
             var selectedScore = score.Value;
             starDifficulty.Value = new StarDifficulty(selectedScore?.Beatmap?.StarRating ?? 0, 0);
             calculatedPerformance.Value = null;
+            performanceBreakdown.Value = null;
 
             if (!componentsLoaded || selectedScore?.Beatmap == null || !Components.Any(c => c is ArgonBeatmapInfoPanel or ArgonScoreStatisticsGrid))
                 return;
@@ -345,7 +354,7 @@ namespace osu.Game.Screens.RankingV2
                             starDifficulty.Value = stars;
                     });
 
-                    if (scoreSnapshot is not ScoreInfo scoreInfo || scoreInfo.PP.HasValue || stars.DifficultyAttributes == null)
+                    if (scoreSnapshot is not ScoreInfo scoreInfo || stars.DifficultyAttributes == null)
                         return;
 
                     var calculator = ModSpecificCalculation.CreatePerformanceCalculator(ruleset);
@@ -359,7 +368,12 @@ namespace osu.Game.Screens.RankingV2
                     Schedule(() =>
                     {
                         if (!cancellationToken.IsCancellationRequested)
+                        {
                             calculatedPerformance.Value = performance.Total;
+
+                            if (stars.PerformanceAttributes != null)
+                                performanceBreakdown.Value = new PerformanceBreakdown(performance, stars.PerformanceAttributes);
+                        }
                     });
                 }
                 catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
@@ -832,6 +846,21 @@ namespace osu.Game.Screens.RankingV2
             }
 
             internal override bool IsEditable => layoutSkin == null && !useArgonLayout;
+
+            protected override IReadOnlyDependencyContainer CreateChildDependencies(IReadOnlyDependencyContainer parent)
+                => new DependencyIsolationContainer(base.CreateChildDependencies(parent))
+                {
+                    BlockedTypes =
+                    [
+                        typeof(Player),
+                        typeof(GameplayState),
+                        typeof(ScoreProcessor),
+                        typeof(HealthProcessor),
+                        typeof(DrawableRuleset),
+                        typeof(IGameplayClock),
+                        typeof(IGameplayLeaderboardProvider),
+                    ]
+                };
 
             protected override Container? GetLayout()
             {

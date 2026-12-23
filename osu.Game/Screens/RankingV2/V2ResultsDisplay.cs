@@ -69,7 +69,7 @@ namespace osu.Game.Screens.RankingV2
                             BackAction = results.Back,
                             RankingAction = () => panel?.ToggleLeaderboard(),
                             DetailsAction = () => panel?.ToggleDetails(),
-                            RetryAction = results.AllowRetry.Value ? results.Retry : null,
+                            RetryAction = results.AllowRetry.Value ? () => results.Retry(quick: false) : null,
                         },
                     },
                 },

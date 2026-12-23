@@ -114,7 +114,7 @@ namespace osu.Game.Screens.OnlinePlay.Matchmaking.Queue
             enqueueSample = audio.Samples.Get(@"Multiplayer/Matchmaking/enqueue");
             matchFoundSample = audio.Samples.Get(@"Multiplayer/Matchmaking/match-found");
 
-            InternalChild = new InverseScalingDrawSizePreservingFillContainer
+            InternalChild = new ScaleRestrainingContainer
             {
                 RelativeSizeAxes = Axes.Both,
                 Children = new Drawable[]
@@ -124,12 +124,7 @@ namespace osu.Game.Screens.OnlinePlay.Matchmaking.Queue
                     mainGrid = new GridContainer
                     {
                         RelativeSizeAxes = Axes.Both,
-                        Padding = new MarginPadding
-                        {
-                            Horizontal = 20,
-                            Top = 20,
-                            Bottom = ScreenFooter.HEIGHT + 20
-                        },
+                        Padding = new MarginPadding(20),
                         RowDimensions =
                         [
                             new Dimension(),
@@ -536,7 +531,7 @@ namespace osu.Game.Screens.OnlinePlay.Matchmaking.Queue
                         Spacing = new Vector2(10),
                         Children = new Drawable[]
                         {
-                            new PoolSelector
+                            new Queue.PoolSelector
                             {
                                 Anchor = Anchor.TopCentre,
                                 Origin = Anchor.TopCentre,

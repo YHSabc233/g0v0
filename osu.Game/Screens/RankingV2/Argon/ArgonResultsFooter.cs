@@ -7,6 +7,7 @@ using osu.Framework.Allocation;
 using osu.Framework.Bindables;
 using osu.Framework.Graphics;
 using osu.Framework.Graphics.Containers;
+using osu.Game.Configuration;
 using osu.Game.Graphics;
 using osu.Game.Graphics.UserInterface;
 using osu.Game.Localisation;
@@ -38,6 +39,8 @@ namespace osu.Game.Screens.RankingV2.Argon
         [Resolved]
         private OsuColour colours { get; set; } = null!;
 
+        private readonly Bindable<float> uiScale = new Bindable<float>(1);
+
         [Resolved]
         private IResultsScreenV2? results { get; set; }
 
@@ -58,11 +61,12 @@ namespace osu.Game.Screens.RankingV2.Argon
         private ShearedButtonWithIcon? playAgainButton;
 
         [BackgroundDependencyLoader]
-        private void load(SkinEditor? skinEditor)
+        private void load(SkinEditor? skinEditor, OsuConfigManager configManager)
         {
             Anchor = Anchor.BottomCentre;
             Origin = Anchor.BottomCentre;
-            Y = 0;
+
+            configManager.BindWith(OsuSetting.UIScale, uiScale);
 
             if (skinEditor == null)
             {
@@ -100,6 +104,12 @@ namespace osu.Game.Screens.RankingV2.Argon
         protected override void LoadComplete()
         {
             base.LoadComplete();
+
+            uiScale.BindValueChanged(_ =>
+            {
+                Height = ScreenFooterButton.HEIGHT * uiScale.Value;
+                Y = ScreenFooter.HEIGHT * uiScale.Value;
+            }, true);
 
             if (leasedFooterContent == null)
                 return;

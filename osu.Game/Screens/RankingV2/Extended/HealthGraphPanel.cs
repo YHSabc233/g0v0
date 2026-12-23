@@ -108,7 +108,7 @@ namespace osu.Game.Screens.RankingV2.Extended
             double minTime = hpGraph.Min(hv => hv.Time);
             double maxTime = hpGraph.Max(hv => hv.Time);
             // a graph with a single sample (or all samples at the same time) has no time span; avoid producing NaN vertices.
-            double timeRange = maxTime - minTime;
+            double timeRange = Math.Max(maxTime - minTime, 1);
 
             double minHealth = Math.Clamp(hpGraph.Min(hv => hv.Health), 0, 1);
             double maxHealth = Math.Clamp(hpGraph.Max(hv => hv.Health), 0, 1);

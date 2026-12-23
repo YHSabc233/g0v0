@@ -111,7 +111,10 @@ namespace osu.Game.Screens.RankingV2
         {
         }
 
-        void Retry()
+        /// <summary>
+        /// Retries the beatmap, optionally as a quick retry (skipping the gameplay loading sequence).
+        /// </summary>
+        void Retry(bool quick = false)
         {
         }
 

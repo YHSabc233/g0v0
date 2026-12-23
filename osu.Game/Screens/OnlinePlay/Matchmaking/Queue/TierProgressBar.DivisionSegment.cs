@@ -2,9 +2,11 @@
 // See the LICENCE file in the repository root for full licence text.
 
 using osu.Framework.Allocation;
+using osu.Framework.Audio;
 using osu.Framework.Bindables;
 using osu.Framework.Extensions.LocalisationExtensions;
 using osu.Framework.Graphics;
+using osu.Framework.Graphics.Audio;
 using osu.Framework.Graphics.Colour;
 using osu.Framework.Graphics.Containers;
 using osu.Framework.Graphics.Shapes;
@@ -73,6 +75,9 @@ namespace osu.Game.Screens.OnlinePlay.Matchmaking.Queue
 
             private Container foregroundContainer = null!;
             private CompactDivisionBadge divisionBadge = null!;
+            private DrawableSample? tierUnlockSample;
+
+            public readonly Bindable<bool> WithFlair = new Bindable<bool>();
 
             public DivisionSegment(APIRankedPlayDivision division)
                 : base(division.Width)
@@ -81,7 +86,7 @@ namespace osu.Game.Screens.OnlinePlay.Matchmaking.Queue
             }
 
             [BackgroundDependencyLoader]
-            private void load()
+            private void load(AudioManager audio)
             {
                 BarContainer.Add(foregroundContainer = new Container
                 {
@@ -111,6 +116,9 @@ namespace osu.Game.Screens.OnlinePlay.Matchmaking.Queue
                         Y = 27,
                     },
                 });
+
+                if (audio.Samples.Get(@"Multiplayer/Matchmaking/Ranked/rank-tier-unlock") is { } unlockAudio)
+                    AddInternal(tierUnlockSample = new DrawableSample(unlockAudio));
             }
 
             protected override ColourInfo GetColour() => OsuColour.ForRankingTier(Division.Tier);
@@ -140,6 +148,9 @@ namespace osu.Game.Screens.OnlinePlay.Matchmaking.Queue
                 }
                 else
                 {
+                    if (WithFlair.Value && divisionBadge.Alpha < 1)
+                        tierUnlockSample?.Play();
+
                     foregroundContainer.Width = (e.NewValue - Division.StartRating) / Division.Width;
                     divisionBadge.Alpha = 1;
                 }

@@ -280,10 +280,17 @@ namespace osu.Game.Screens.Footer
 
         private void footerContentChanged()
         {
+            // Make a copy of the content so that the later `OnLoadComplete` at the end
+            // of this method doesn't potentially receive incorrect content because the
+            // one inside the bindable has changed.
+            // This can happen if the content is set first in the constructor, and then
+            // a second time sometime before or during `LoadComplete`.
+            ScreenFooterContent content = footerContent.Value;
+
             // Reset whenever footer content changes else this could get stuck in a disabled state.
             Footer.BackButton.Enabled.Value = true;
 
-            switch (footerContent.Value.Mode)
+            switch (content.Mode)
             {
                 case ScreenFooterContent.FooterMode.None:
                     updateLegacyFooter();
@@ -308,13 +315,13 @@ namespace osu.Game.Screens.Footer
 
                     Footer.SetButtons([], [], Direction.Vertical);
                     Footer.Hide();
-                    BackButton.State.Value = footerContent.Value.BackButton ? Visibility.Visible : Visibility.Hidden;
+                    BackButton.State.Value = content.BackButton ? Visibility.Visible : Visibility.Hidden;
                     break;
 
                 case ScreenFooterContent.FooterMode.Argon:
                     BackButton.State.Value = Visibility.Hidden;
                     Footer.Show();
-                    Footer.BackButton.Enabled.Value = footerContent.Value.BackButton;
+                    Footer.BackButton.Enabled.Value = content.BackButton;
 
                     var osuScreen = screenTracker.LeadingScreen as OsuScreen;
                     Debug.Assert(osuScreen != null);
@@ -329,7 +336,7 @@ namespace osu.Game.Screens.Footer
                     // however, the buttons cannot be reliably constructed at this time because the screen is possibly not loaded yet,
                     // and so buttons created at this time may not be hooked up to screen contents properly.
                     // therefore settle for the next best thing. consumers who set the actions to return empty arrays have only themselves to blame.
-                    bool anyNewButtons = footerContent.Value.LeftButtons != null || footerContent.Value.RightButtons != null;
+                    bool anyNewButtons = content.LeftButtons != null || footerContent.Value.RightButtons != null;
 
                     var direction = anyOldButtons && anyNewButtons ? Direction.Horizontal : Direction.Vertical;
 
@@ -352,11 +359,11 @@ namespace osu.Game.Screens.Footer
             {
                 // A queued load completion may belong to a screen which has already been left.
                 if (!ReferenceEquals(screenTracker.LeadingScreen, osuScreen)
-                    || footerContent.Value.Mode != ScreenFooterContent.FooterMode.Argon)
+                    || content != footerContent.Value)
                     return;
 
-                var leftButtons = footerContent.Value.LeftButtons?.Invoke().ToArray() ?? [];
-                var rightButtons = footerContent.Value.RightButtons?.Invoke().ToArray() ?? [];
+                var leftButtons = content.LeftButtons?.Invoke().ToArray() ?? [];
+                var rightButtons = content.RightButtons?.Invoke().ToArray() ?? [];
 
                 osuScreen.LoadComponentsAgainstScreenDependencies(leftButtons);
                 osuScreen.LoadComponentsAgainstScreenDependencies(rightButtons);

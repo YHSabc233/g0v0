@@ -4,10 +4,12 @@
 using System;
 using System.Linq;
 using osu.Framework.Allocation;
+using osu.Framework.Audio;
 using osu.Framework.Bindables;
 using osu.Framework.Extensions.Color4Extensions;
 using osu.Framework.Extensions.LocalisationExtensions;
 using osu.Framework.Graphics;
+using osu.Framework.Graphics.Audio;
 using osu.Framework.Graphics.Colour;
 using osu.Framework.Graphics.Containers;
 using osu.Framework.Graphics.Shapes;
@@ -19,6 +21,7 @@ using osu.Game.Configuration;
 using osu.Game.Database;
 using osu.Game.Extensions;
 using osu.Game.Graphics;
+using osu.Game.Graphics.Containers;
 using osu.Game.Graphics.Sprites;
 using osu.Game.Graphics.UserInterface;
 using osu.Game.Localisation;
@@ -36,6 +39,9 @@ namespace osu.Game.Screens.RankingV2.Argon
 {
     public partial class ArgonTotalScorePanel : CompositeDrawable, ISerialisableDrawable, IAnimatableSkinnable
     {
+        [SettingSource(typeof(SkinnableComponentStrings), nameof(SkinnableComponentStrings.TextAnimation), nameof(SkinnableComponentStrings.TextAnimationDescription))]
+        public BindableBool AnimateOnHighScore { get; } = new BindableBool(true);
+
         public static readonly ColourInfo TEXT_GRADIENT = ColourInfo.GradientVertical(Colour4.White, Colour4.FromHex(@"B2E5FE"));
 
         public static readonly ColourInfo PERFECT_GRADIENT = new ColourInfo
@@ -68,12 +74,20 @@ namespace osu.Game.Screens.RankingV2.Argon
 
         private Bindable<ScoringMode> scoringMode { get; } = new Bindable<ScoringMode>();
 
-        [BackgroundDependencyLoader]
-        private void load(OverlayColourProvider colourProvider, TextureStore textures, OsuConfigManager configManager)
+        private DrawableSample? popInSample;
+        private DrawableSample? perfectSample;
+
+        public ArgonTotalScorePanel()
         {
+            // default size specifications must reside in constructor specifically so that users can customise them
+            // putting them in BDL will lead to user values getting overridden by defaults
             Width = ArgonBeatmapInfoPanel.WIDTH * 1.3f;
             Height = 115;
+        }
 
+        [BackgroundDependencyLoader]
+        private void load(OverlayColourProvider colourProvider, OsuConfigManager configManager, AudioManager audio)
+        {
             InternalChildren =
             [
                 scoreContainer = new Container
@@ -165,6 +179,24 @@ namespace osu.Game.Screens.RankingV2.Argon
                 },
             ];
 
+            if (audio.Samples.Get(@"Results/V2/rank-swoosh-in") is { } popInAudio)
+            {
+                AddInternal(popInSample = new DrawableSample(popInAudio)
+                {
+                    Balance = { Value = -OsuGameBase.SFX_STEREO_STRENGTH },
+                    Frequency = { Value = 1.5f },
+                    Volume = { Value = 1.25f },
+                });
+            }
+
+            if (audio.Samples.Get(@"UI/bss-complete") is { } perfectAudio)
+            {
+                AddInternal(perfectSample = new DrawableSample(perfectAudio)
+                {
+                    Frequency = { Value = 3f },
+                });
+            }
+
             configManager.BindWith(OsuSetting.ScoreDisplayMode, scoringMode);
         }
 
@@ -180,6 +212,8 @@ namespace osu.Game.Screens.RankingV2.Argon
 
             score.BindValueChanged(_ => updateState());
             scoringMode.BindValueChanged(_ => updateState(), true);
+
+            AnimateOnHighScore.BindValueChanged(animate => totalScoreText.PlayAnimation = animate.NewValue, true);
         }
 
         private void updateState()
@@ -244,7 +278,7 @@ namespace osu.Game.Screens.RankingV2.Argon
 
         #region IAnimatableSkinnable
 
-        [SettingSource(typeof(SkinnableComponentStrings), nameof(SkinnableComponentStrings.AnimationSequence))]
+        [SettingSource(typeof(SkinnableComponentStrings), nameof(SkinnableComponentStrings.ScreenAnimationGroup), nameof(SkinnableComponentStrings.ScreenAnimationGroupDescription))]
         public BindableInt GroupNumber { get; } = new BindableInt(2)
         {
             MinValue = 0,
@@ -272,6 +306,8 @@ namespace osu.Game.Screens.RankingV2.Argon
 
                 totalScoreText.Current.Value = score.Value.GetDisplayScore(scoringMode.Value);
                 latestTransformEndTime = totalScoreText.LatestTransformEndTime;
+
+                Schedule(() => popInSample?.Play());
             }
 
             if (score.Value.IsPerfect())
@@ -287,6 +323,8 @@ namespace osu.Game.Screens.RankingV2.Argon
                     latestTransformEndTime = perfectIndicator.LatestTransformEndTime;
 
                     perfectIndicator.FlashColour(Colour4.White, 1000, Easing.OutSine);
+
+                    Schedule(() => perfectSample?.Play());
                 }
             }
             else
@@ -400,6 +438,8 @@ namespace osu.Game.Screens.RankingV2.Argon
 
         public partial class TotalScoreCounter : RollingCounter<long>
         {
+            public bool PlayAnimation { get; set; } = true;
+
             public const double ROLLING_DURATION = 3000;
             public const Easing ROLLING_EASING = Easing.OutPow10;
 
@@ -407,20 +447,174 @@ namespace osu.Game.Screens.RankingV2.Argon
 
             protected override Easing RollingEasing => ROLLING_EASING;
 
+            private JumpingSpriteText jumpingText = null!;
+
+            private double sampleLastPlaybackTime;
+            private DrawableSample? tickSample;
+
+            [BackgroundDependencyLoader]
+            private void load(AudioManager audio)
+            {
+                if (audio.Samples.Get(@"Results/V2/score-tick") is { } tickAudio)
+                {
+                    AddInternal(tickSample = new DrawableSample(tickAudio)
+                    {
+                        Balance = { Value = -OsuGameBase.SFX_STEREO_STRENGTH },
+                        Volume = { Value = 0.4f },
+                    });
+                }
+            }
+
             protected override IHasText CreateText()
             {
-                return new OsuSpriteText
+                return jumpingText = new JumpingSpriteText
                 {
                     Anchor = Anchor.CentreRight,
                     Origin = Anchor.CentreRight,
-                    Font = OsuFont.UI.With(size: 120, weight: FontWeight.Light, fixedWidth: true),
-                    Spacing = new Vector2(-5),
                     Colour = TEXT_GRADIENT,
                     Margin = new MarginPadding { Bottom = 15, },
                 };
             }
 
-            protected override LocalisableString FormatCount(long count) => count.ToString(@"N0");
+            protected override void Update()
+            {
+                base.Update();
+
+                // Arbitrary cutoff. Maybe should be grade based? But I think this is fine.
+                // It's nice to have different flair be specific to the stat it's attached to.
+                jumpingText.Jumping = PlayAnimation && Current.Value == DisplayedCount && Current.Value > 800_000;
+            }
+
+            protected override LocalisableString FormatCount(long count) => count.ToLocalisableString(@"N0");
+
+            protected override void UpdateDisplay()
+            {
+                base.UpdateDisplay();
+
+                if (Time.Current - sampleLastPlaybackTime <= 30)
+                    return;
+
+                tickSample?.Play();
+
+                sampleLastPlaybackTime = Time.Current;
+            }
+
+            public partial class JumpingSpriteText : CompositeDrawable, IHasText
+            {
+                public bool Jumping { get; set; }
+
+                private readonly Container<OsuSpriteText> flow;
+
+                private LocalisableString text;
+                private ILocalisedBindableString? bindableText;
+
+                private readonly BeatSyncedContainer beatSync;
+
+                private double lastJump;
+
+                [Resolved]
+                private LocalisationManager localisationManager { get; set; } = null!;
+
+                private const double jump_spacing = 1400;
+                private const double early_activation = 50;
+
+                public LocalisableString Text
+                {
+                    get => text;
+                    set
+                    {
+                        text = value;
+                        Scheduler.AddOnce(updateText);
+                    }
+                }
+
+                public JumpingSpriteText()
+                {
+                    AutoSizeAxes = Axes.Both;
+
+                    InternalChildren = new Drawable[]
+                    {
+                        flow = new Container<OsuSpriteText>
+                        {
+                            AutoSizeAxes = Axes.X,
+                            Height = 120,
+                        },
+                        beatSync = new BeatSyncedContainer
+                        {
+                            EarlyActivationMilliseconds = early_activation,
+                            MinimumBeatLength = jump_spacing,
+                        }
+                    };
+                }
+
+                protected override void LoadComplete()
+                {
+                    base.LoadComplete();
+
+                    beatSync.NewBeat += onNewBeat;
+
+                    // Don't start jumping immediately after displaying.
+                    lastJump = Time.Current;
+                }
+
+                private void updateText()
+                {
+                    bindableText?.UnbindAll();
+                    bindableText = localisationManager.GetLocalisedBindableString(text);
+                    bindableText.BindValueChanged(t =>
+                    {
+                        if (t.NewValue.Length == flow.Count)
+                        {
+                            // Optimised replace (avoid sprite text reconstruction).
+                            for (int i = 0; i < t.NewValue.Length; i++)
+                                flow[i].Text = t.NewValue[i].ToString();
+                        }
+                        else
+                        {
+                            flow.Clear();
+
+                            float xPos = 0;
+
+                            foreach (char s in t.NewValue)
+                            {
+                                flow.Add(new OsuSpriteText
+                                {
+                                    Text = s.ToString(),
+                                    X = xPos,
+                                    Font = OsuFont.UI.With(size: 120, weight: FontWeight.Light, fixedWidth: true),
+                                });
+
+                                // ballpark visually
+                                xPos += s >= '0' && s <= '9' ? 60 : 16;
+                            }
+                        }
+                    }, true);
+                }
+
+                private void onNewBeat()
+                {
+                    double now = Time.Current;
+
+                    // Apply debounce here because `BeatSyncedContainer` may fire too often on beatmaps with many manual timing points.
+                    if (Jumping && now - lastJump > jump_spacing - early_activation)
+                    {
+                        lastJump = now;
+                        jump();
+                    }
+                }
+
+                private void jump()
+                {
+                    for (int i = 0; i < flow.Count; i++)
+                    {
+                        flow[i]
+                            .Delay(i * 40)
+                            .MoveToY(-20, 200, Easing.OutSine)
+                            .Then()
+                            .MoveToY(0, 200, Easing.InSine);
+                    }
+                }
+            }
         }
     }
 }

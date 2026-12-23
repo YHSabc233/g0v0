@@ -7,9 +7,11 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using osu.Framework.Allocation;
+using osu.Framework.Audio;
 using osu.Framework.Bindables;
 using osu.Framework.Extensions.LocalisationExtensions;
 using osu.Framework.Graphics;
+using osu.Framework.Graphics.Audio;
 using osu.Framework.Graphics.Colour;
 using osu.Framework.Graphics.Containers;
 using osu.Framework.Graphics.Cursor;
@@ -61,16 +63,25 @@ namespace osu.Game.Screens.RankingV2.Argon
         private OsuColour colours { get; set; } = null!;
 
         [Resolved]
+        private IBindable<PerformanceBreakdown?>? performanceBreakdown { get; set; }
+
+        [Resolved]
         private BeatmapDifficultyCache? difficultyCache { get; set; }
 
         private CancellationTokenSource? ppCancellation;
 
+        public ArgonScoreStatisticsGrid()
+        {
+            AutoSizeAxes = Axes.Y;
+
+            // default size specifications must reside in constructor specifically so that users can customise them
+            // putting them in BDL will lead to user values getting overridden by defaults
+            Width = 610;
+        }
+
         [BackgroundDependencyLoader]
         private void load()
         {
-            AutoSizeAxes = Axes.Y;
-            Width = 600;
-
             InternalChild = new FillFlowContainer
             {
                 RelativeSizeAxes = Axes.X,
@@ -138,6 +149,7 @@ namespace osu.Game.Screens.RankingV2.Argon
 
             score.BindValueChanged(_ => updateScore(), true);
             calculatedPerformance?.BindValueChanged(_ => updateScore());
+            performanceBreakdown?.BindValueChanged(_ => updateScore());
         }
 
         protected override void Update()
@@ -157,7 +169,8 @@ namespace osu.Game.Screens.RankingV2.Argon
             accuracyCell.Value = newScore.Accuracy.FormatAccuracy();
             accuracyCell.AccentColour = newScore.Accuracy == 1 ? ArgonTotalScorePanel.PERFECT_GRADIENT : null;
 
-            comboCell.Value = LocalisableString.Interpolate($"{newScore.MaxCombo}x");
+            comboCell.Value = newScore.MaxCombo.ToLocalisableString(@"N0");
+            comboCell.MaxValue = LocalisableString.Interpolate($@"{newScore.GetMaximumAchievableCombo():N0}x");
             comboCell.AccentColour = newScore.IsPerfect() ? ArgonTotalScorePanel.PERFECT_GRADIENT : null;
 
             setPerformanceValue(newScore, ruleset, mods);
@@ -172,8 +185,9 @@ namespace osu.Game.Screens.RankingV2.Argon
                 {
                     Caption = s.DisplayName,
                     Value = s.Count.ToLocalisableString(@"N0"),
-                    BaseFontSize = 32,
-                    AccentColour = colours.ForHitResult(s.Result),
+                    ValueFontSize = 32,
+                    MaxValueFontSize = 20,
+                    AccentColour = s.Result == HitResult.Miss ? colours.Red1 : colours.ForHitResult(s.Result),
                 }).ToArray<Drawable>(),
             };
             basicStatsSecondRow.Content = new[]
@@ -182,7 +196,8 @@ namespace osu.Game.Screens.RankingV2.Argon
                 {
                     Caption = s.DisplayName,
                     Value = s.Count.ToLocalisableString(@"N0"),
-                    BaseFontSize = 32,
+                    ValueFontSize = 32,
+                    MaxValueFontSize = 20,
                     AccentColour = colours.ForHitResult(s.Result),
                 }).ToArray<Drawable>(),
             };
@@ -193,7 +208,8 @@ namespace osu.Game.Screens.RankingV2.Argon
                     Caption = s.DisplayName,
                     Value = s.Count.ToLocalisableString(@"N0"),
                     MaxValue = s.MaxCount?.ToLocalisableString(@"N0"),
-                    BaseFontSize = 28,
+                    ValueFontSize = 28,
+                    MaxValueFontSize = 16,
                 }).ToArray<Drawable>(),
             };
 
@@ -206,17 +222,21 @@ namespace osu.Game.Screens.RankingV2.Argon
             ppCancellation?.Cancel();
             ppCancellation = null;
 
-            if ((newScore.PP ?? calculatedPerformance?.Value) is double pp)
+            ppCell.Value = "-";
+            ppCell.MaxValue = null;
+            ppCell.Alpha = 0.5f;
+            ppCell.TooltipText = default;
+            ppCell.AccentColour = null;
+
+            double? pp = performanceBreakdown?.Value?.Performance.Total ?? newScore.PP ?? calculatedPerformance?.Value;
+
+            if (pp is double ppValue)
             {
-                applyPerformanceDisplay(newScore, pp, mods);
+                applyPerformanceDisplay(newScore, ppValue, mods, performanceBreakdown?.Value?.PerfectPerformance.Total);
                 return;
             }
 
-            ppCell.Value = "-";
-            ppCell.Alpha = 0.5f;
-            ppCell.TooltipText = default;
-
-            if (calculatedPerformance != null || difficultyCache == null || newScore.Beatmap == null || newScore is not ScoreInfo scoreInfo)
+            if (calculatedPerformance != null || performanceBreakdown != null || difficultyCache == null || newScore.Beatmap == null || newScore is not ScoreInfo scoreInfo)
                 return;
 
             var calculator = ModSpecificCalculation.CreatePerformanceCalculator(ruleset);
@@ -241,10 +261,12 @@ namespace osu.Game.Screens.RankingV2.Argon
                     if (!double.IsFinite(total) || token.IsCancellationRequested)
                         return;
 
+                    double? maxPP = difficulty.Value.PerformanceAttributes?.Total;
+
                     Schedule(() =>
                     {
                         if (!token.IsCancellationRequested && score.Value == newScore)
-                            applyPerformanceDisplay(newScore, total, mods);
+                            applyPerformanceDisplay(newScore, total, mods, maxPP);
                     });
                 }
                 catch (OperationCanceledException)
@@ -256,9 +278,21 @@ namespace osu.Game.Screens.RankingV2.Argon
             }, token);
         }
 
-        private void applyPerformanceDisplay(IScoreInfo newScore, double pp, IEnumerable<Mod> mods)
+        private void applyPerformanceDisplay(IScoreInfo newScore, double pp, IEnumerable<Mod> mods, double? maxPP)
         {
-            ppCell.Value = LocalisableString.Interpolate($@"{(int)Math.Round(pp, MidpointRounding.AwayFromZero):N0}pp");
+            bool perfect = false;
+
+            if (maxPP is double maxPPValue)
+            {
+                ppCell.Value = ((int)Math.Round(pp, MidpointRounding.AwayFromZero)).ToLocalisableString(@"N0");
+                ppCell.MaxValue = LocalisableString.Interpolate($@"{(int)Math.Round(maxPPValue, MidpointRounding.AwayFromZero):N0}pp");
+                perfect = Precision.AlmostEquals(pp, maxPPValue);
+            }
+            else
+            {
+                ppCell.Value = LocalisableString.Interpolate($@"{(int)Math.Round(pp, MidpointRounding.AwayFromZero):N0}pp");
+                ppCell.MaxValue = null;
+            }
 
             if (newScore.Beatmap?.Status.GrantsPerformancePoints() != true)
             {
@@ -280,6 +314,8 @@ namespace osu.Game.Screens.RankingV2.Argon
                 ppCell.Alpha = 1f;
                 ppCell.TooltipText = default;
             }
+
+            ppCell.AccentColour = perfect ? ArgonTotalScorePanel.PERFECT_GRADIENT : null;
         }
 
         protected override void Dispose(bool isDisposing)
@@ -304,7 +340,7 @@ namespace osu.Game.Screens.RankingV2.Argon
 
         #region IAnimatableSkinnable
 
-        [SettingSource(typeof(SkinnableComponentStrings), nameof(SkinnableComponentStrings.AnimationSequence))]
+        [SettingSource(typeof(SkinnableComponentStrings), nameof(SkinnableComponentStrings.ScreenAnimationGroup), nameof(SkinnableComponentStrings.ScreenAnimationGroupDescription))]
         public BindableInt GroupNumber { get; } = new BindableInt(3)
         {
             MinValue = 0,
@@ -370,7 +406,8 @@ namespace osu.Game.Screens.RankingV2.Argon
                 }
             }
 
-            public float BaseFontSize { get; init; } = 36;
+            public float ValueFontSize { get; init; } = 36;
+            public float MaxValueFontSize { get; init; } = 20;
 
             private ColourInfo? accentColour { get; set; }
 
@@ -394,16 +431,18 @@ namespace osu.Game.Screens.RankingV2.Argon
 
             private const float padding = 5;
 
+            private DrawableSample? cellAppearSample;
+
             [Resolved]
             private OverlayColourProvider colourProvider { get; set; } = null!;
 
             [BackgroundDependencyLoader]
-            private void load()
+            private void load(AudioManager audio)
             {
                 RelativeSizeAxes = Axes.X;
                 // constant height ensures correctness of transition playback
                 // (no jumps from sudden autosize adjustments once components become present)
-                Height = BaseFontSize + (BaseFontSize - 12) + 2 * padding;
+                Height = ValueFontSize + (ValueFontSize - 12) + 2 * padding;
                 Shear = -OsuGame.SHEAR;
                 Padding = new MarginPadding { Right = padding, };
                 Margin = new MarginPadding { Bottom = padding, };
@@ -437,7 +476,8 @@ namespace osu.Game.Screens.RankingV2.Argon
                                 captionText = new OsuSpriteText
                                 {
                                     Text = Caption.ToUpper(),
-                                    Font = OsuFont.Default.With(size: BaseFontSize - 12, weight: FontWeight.Bold),
+                                    Blending = BlendingParameters.Additive,
+                                    Font = OsuFont.Default.With(size: ValueFontSize - 12, weight: FontWeight.Bold),
                                 },
                                 new FillFlowContainer
                                 {
@@ -451,21 +491,32 @@ namespace osu.Game.Screens.RankingV2.Argon
                                         {
                                             Anchor = Anchor.BottomLeft,
                                             Origin = Anchor.BottomLeft,
-                                            Font = OsuFont.Default.With(size: BaseFontSize),
+                                            Blending = BlendingParameters.Additive,
+                                            Font = OsuFont.Default.With(size: ValueFontSize),
                                         },
                                         maxValueText = new OsuSpriteText
                                         {
                                             Anchor = Anchor.BottomLeft,
                                             Origin = Anchor.BottomLeft,
-                                            Font = OsuFont.Default.With(size: BaseFontSize - 10),
+                                            Font = OsuFont.Default.With(size: MaxValueFontSize),
+                                            Blending = BlendingParameters.Additive,
                                             Margin = new MarginPadding { Bottom = 2 },
                                         },
                                     ],
                                 },
                             ],
-                        }
+                        },
                     ]
                 };
+
+                if (audio.Samples.Get(@"UI/item-swap") is { } cellAudio)
+                {
+                    AddInternal(cellAppearSample = new DrawableSample(cellAudio)
+                    {
+                        Balance = { Value = -OsuGameBase.SFX_STEREO_STRENGTH },
+                        Frequency = { Value = 1.25f },
+                    });
+                }
             }
 
             protected override void LoadComplete()
@@ -482,7 +533,7 @@ namespace osu.Game.Screens.RankingV2.Argon
 
                 if (AccentColour != null)
                 {
-                    backgroundBox.Colour = Interpolation.ValueAt(0.05, (ColourInfo)colourProvider.Background5, AccentColour.Value, 0, 1);
+                    backgroundBox.Colour = Interpolation.ValueAt(0.01, (ColourInfo)colourProvider.Background5, AccentColour.Value, 0, 1);
                     contentContainer.BorderThickness = 2;
                     contentContainer.BorderColour = AccentColour.Value;
                     captionText.Colour = valueText.Colour = maxValueText.Colour = ColourInfo.GradientVertical(AccentColour.Value.TopLeft, AccentColour.Value.BottomRight);
@@ -506,6 +557,13 @@ namespace osu.Game.Screens.RankingV2.Argon
                     contentContainer.FadeIn(cell_fade_in_time, Easing.OutQuint)
                                     .MoveToOffset(new Vector2(30, 0), cell_fade_in_time, Easing.OutQuint);
 
+                    Schedule(() =>
+                    {
+                        if (cellAppearSample == null) return;
+
+                        cellAppearSample.Frequency.Value += RNG.NextDouble(-0.25f, 0.25f);
+                        cellAppearSample.Play();
+                    });
                     return contentContainer.LatestTransformEndTime;
                 }
             }
@@ -524,8 +582,10 @@ namespace osu.Game.Screens.RankingV2.Argon
 
             private Container contentContainer = null!;
 
+            private DrawableSample? cellAppearSample;
+
             [BackgroundDependencyLoader]
-            private void load(OverlayColourProvider colourProvider)
+            private void load(OverlayColourProvider colourProvider, AudioManager audio)
             {
                 // constant height ensures correctness of transition playback
                 // (no jumps from sudden autosize adjustments once components become present)
@@ -571,9 +631,18 @@ namespace osu.Game.Screens.RankingV2.Argon
                                     ExpansionMode = ExpansionMode.AlwaysExpanded
                                 }
                             ],
-                        }
+                        },
                     ]
                 };
+
+                if (audio.Samples.Get(@"UI/item-swap") is { } cellAudio)
+                {
+                    AddInternal(cellAppearSample = new DrawableSample(cellAudio)
+                    {
+                        Balance = { Value = -OsuGameBase.SFX_STEREO_STRENGTH },
+                        Frequency = { Value = 1.25f },
+                    });
+                }
             }
 
             public double StartAnimating(double startTime)
@@ -585,6 +654,12 @@ namespace osu.Game.Screens.RankingV2.Argon
                 {
                     contentContainer.FadeIn(cell_fade_in_time, Easing.OutQuint)
                                     .MoveToOffset(new Vector2(30, 0), cell_fade_in_time, Easing.OutQuint);
+
+                    Schedule(() =>
+                    {
+                        cellAppearSample?.Frequency.Value += RNG.NextDouble(-0.25f, 0.25f);
+                        cellAppearSample?.Play();
+                    });
 
                     return contentContainer.LatestTransformEndTime;
                 }

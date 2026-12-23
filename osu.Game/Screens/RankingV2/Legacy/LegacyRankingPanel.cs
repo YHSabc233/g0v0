@@ -445,7 +445,7 @@ namespace osu.Game.Screens.RankingV2.Legacy
 
         #region IAnimatableSkinnable
 
-        [SettingSource(typeof(SkinnableComponentStrings), nameof(SkinnableComponentStrings.AnimationSequence))]
+        [SettingSource(typeof(SkinnableComponentStrings), nameof(SkinnableComponentStrings.ScreenAnimationGroup), nameof(SkinnableComponentStrings.ScreenAnimationGroupDescription))]
         public BindableInt GroupNumber { get; } = new BindableInt
         {
             MinValue = 0,
@@ -626,7 +626,12 @@ namespace osu.Game.Screens.RankingV2.Legacy
             {
                 if (element is Sprite elementSprite && !string.IsNullOrEmpty(ElementName))
                 {
-                    elementSprite.Texture = skin.GetTextures(ElementName, default, default, true, "-", null, out _).FirstOrDefault()
+                    // the specific method of choosing whether to use the suffix-less sprite or the first frame of animation is pretty convoluted, see
+                    // https://github.com/peppy/osu-stable-reference/blob/fa1197b286f491fbb80653332234675acd705b67/osu!/Graphics/Textures/TextureManager.cs#L285-L295
+                    // this is *probably* close enough until someone reports a skin where that is not the case
+                    elementSprite.Texture = skin.GetTexture(ElementName)
+                                            ?? skin.GetTextures(ElementName, default, default, true, "-", null, out _).FirstOrDefault()
+                                            ?? classicFallback?.GetTexture(ElementName)
                                             ?? classicFallback?.GetTextures(ElementName, default, default, true, "-", null, out _).FirstOrDefault();
                 }
 

@@ -40,6 +40,7 @@ using osu.Game.Screens.Ranking.Statistics;
 using osu.Game.Screens.RankingV2;
 using osu.Game.Users;
 using osu.Game.Users.Drawables;
+using osu.Game.Utils;
 using osuTK;
 using SongSelect = osu.Game.Screens.Select.SongSelect;
 
@@ -422,7 +423,7 @@ namespace osu.Game.Screens.Ranking
                     {
                         Position = new Vector2(106, 593),
                         MaxWidth = 190,
-                        Text = ResultsScreenStrings.AchievedOnDate(score.Date.ToLocalTime()),
+                        Text = ResultsScreenStrings.AchievedOnDate(new LocalisableString(new LocalisedDate(score.Date.ToLocalTime(), DateFormatStyle.DateTime))),
                         Font = OsuFont.Default.With(size: 10),
                         Shadow = false,
                     },

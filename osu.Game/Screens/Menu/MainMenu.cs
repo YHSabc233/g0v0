@@ -40,6 +40,7 @@ using osu.Game.Screens.Backgrounds;
 using osu.Game.Screens.Edit;
 using osu.Game.Screens.Manage;
 using osu.Game.Screens.OnlinePlay.DailyChallenge;
+using osu.Game.Screens.OnlinePlay.Matchmaking.Intro;
 using osu.Game.Screens.OnlinePlay.Multiplayer;
 using osu.Game.Screens.OnlinePlay.Playlists;
 using osu.Game.Screens.Select;
@@ -101,6 +102,7 @@ namespace osu.Game.Screens.Menu
         private Bindable<bool> loginDisplayed;
         private Bindable<bool> showMobileDisclaimer;
         private Bindable<bool> legacyMenuEnabled;
+        private Bindable<bool> festiveTheming;
         private LegacyButtonSystem legacyButtons;
         private LegacyMusicControl legacyMusicControl;
         private LegacyMenuTip legacyMenuTip;
@@ -146,6 +148,7 @@ namespace osu.Game.Screens.Menu
             loginDisplayed = statics.GetBindable<bool>(Static.LoginOverlayDisplayed);
             showMobileDisclaimer = config.GetBindable<bool>(OsuSetting.ShowMobileDisclaimer);
             legacyMenuEnabled = config.GetBindable<bool>(OsuSetting.LegacyMainMenu);
+            festiveTheming = config.GetBindable<bool>(OsuSetting.FestiveTheming);
 
             if (host.CanExit)
             {
@@ -166,7 +169,6 @@ namespace osu.Game.Screens.Menu
 
             AddRangeInternal(new[]
             {
-                seasonalLighting = SeasonalUIConfig.ENABLED ? new MainMenuSeasonalLighting() : Empty(),
                 new ScrollAdjustsVolume(),
                 buttonsContainer = new ParallaxContainer
                 {
@@ -245,21 +247,20 @@ namespace osu.Game.Screens.Menu
                 },
                 legacySideFlashes = new LegacyMenuSideFlashes(),
                 logoTarget = new Container { RelativeSizeAxes = Axes.Both, },
-                sideFlashes = SeasonalUIConfig.ENABLED ? new SeasonalMenuSideFlashes() : new MenuSideFlashes(),
                 songTicker = new SongTicker
                 {
                     Anchor = Anchor.TopRight,
                     Origin = Anchor.TopRight,
-                    Margin = new MarginPadding { Right = 15, Top = 5 }
+                    Margin = new MarginPadding { Right = 15, Top = 5 },
+                    Depth = -1,
                 },
-                // For now, this is too much alongside the seasonal lighting.
-                kiaiFountains = SeasonalUIConfig.ENABLED ? Empty() : new KiaiMenuFountains(),
                 bottomElementsFlow = new FillFlowContainer
                 {
                     AutoSizeAxes = Axes.Both,
                     Direction = FillDirection.Vertical,
                     Anchor = Anchor.BottomCentre,
                     Origin = Anchor.BottomCentre,
+                    Depth = -1,
                     Spacing = new Vector2(5),
                     Children = new Drawable[]
                     {
@@ -300,9 +301,58 @@ namespace osu.Game.Screens.Menu
             reappearSampleSwoosh = audio.Samples.Get(@"Menu/reappear-swoosh");
         }
 
+        protected override void LoadComplete()
+        {
+            base.LoadComplete();
+            GetContainingInputManager();
+
+            applySeasonalUI(festiveTheming.Value);
+            festiveTheming.BindValueChanged(theming => Scheduler.AddOnce(() => applySeasonalUI(theming.NewValue)));
+        }
+
+        private void applySeasonalUI(bool festive)
+        {
+            // Necessary elements will be reinitialised, so begin by clearing the slate.
+            foreach (var d in InternalChildren)
+            {
+                switch (d)
+                {
+                    case KiaiMenuFountains:
+                    case MainMenuSeasonalLighting:
+                    case MenuSideFlashes:
+                        d.FadeOut(500).Expire();
+                        break;
+                }
+            }
+
+            if (festive && SeasonalUIConfig.Enabled)
+            {
+                AddInternal(seasonalLighting = new MainMenuSeasonalLighting { Depth = float.MaxValue });
+                AddInternal(sideFlashes = new SeasonalMenuSideFlashes());
+                kiaiFountains = Empty();
+            }
+            else
+            {
+                seasonalLighting = Empty();
+                AddInternal(sideFlashes = new MenuSideFlashes());
+                AddInternal(kiaiFountains = new KiaiMenuFountains());
+            }
+
+            bool legacy = legacyMenuEnabled.Value;
+            if (sideFlashes != null)
+                sideFlashes.Alpha = legacy ? 0 : 1;
+            if (seasonalLighting != null)
+                seasonalLighting.Alpha = legacy ? 0 : 1;
+            if (kiaiFountains != null)
+                kiaiFountains.Alpha = legacy ? 0 : 1;
+
+            if (backgroundReady)
+                updateBackgroundState();
+        }
+
         private void updateBackgroundState()
         {
-            float baseDim = SeasonalUIConfig.ENABLED ? 0.84f : 1;
+            float baseDim = festiveTheming.Value && SeasonalUIConfig.Enabled ? 0.84f : 1;
 
             if (legacyMenuEnabled.Value)
             {
@@ -326,12 +376,6 @@ namespace osu.Game.Screens.Menu
             }
         }
 
-        protected override void LoadComplete()
-        {
-            base.LoadComplete();
-            GetContainingInputManager();
-        }
-
         private void onLegacyMenuChanged(ValueChangedEvent<bool> e)
         {
             bool legacy = e.NewValue;
@@ -345,9 +389,12 @@ namespace osu.Game.Screens.Menu
             bottomElementsFlow.Alpha = legacy ? 0 : 1;
             Buttons.Alpha = legacy ? 0 : 1;
 
-            sideFlashes.Alpha = legacy ? 0 : 1;
-            seasonalLighting.Alpha = legacy ? 0 : 1;
-            kiaiFountains.Alpha = legacy ? 0 : 1;
+            if (sideFlashes != null)
+                sideFlashes.Alpha = legacy ? 0 : 1;
+            if (seasonalLighting != null)
+                seasonalLighting.Alpha = legacy ? 0 : 1;
+            if (kiaiFountains != null)
+                kiaiFountains.Alpha = legacy ? 0 : 1;
 
             legacyButtons.ClearTransforms();
             legacyButtons.Position = Vector2.Zero;
@@ -722,9 +769,9 @@ namespace osu.Game.Screens.Menu
             dialogOverlay.Push(new ManageDisclaimerDialog(() => this.Push(new ManageScreen())));
         }
 
-        private void loadQuickPlay() => this.Push(new OnlinePlay.Matchmaking.Intro.ScreenIntro(MatchmakingPoolType.QuickPlay));
+        private void loadQuickPlay() => this.Push(new ScreenIntro(MatchmakingPoolType.QuickPlay));
 
-        private void loadRankedPlay() => this.Push(new OnlinePlay.Matchmaking.Intro.ScreenIntro(MatchmakingPoolType.RankedPlay));
+        private void loadRankedPlay() => this.Push(new ScreenIntro(MatchmakingPoolType.RankedPlay));
 
         private partial class MobileDisclaimerDialog : PopupDialog
         {

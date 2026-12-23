@@ -47,7 +47,7 @@ namespace osu.Game.Screens.Footer
         private const double transition_duration = 500;
 
         // Disable masking because it breaks due to the height of this container being less than the displayed content.
-        // The height being set as it is is required for transition purposes.
+        // The height being set as it is required for transition purposes.
         public override bool UpdateSubTreeMasking() => false;
 
         public override bool PropagatePositionalInputSubTree => base.PropagatePositionalInputSubTree && (DefaultChromeVisible || HasActiveOverlay);
@@ -64,7 +64,6 @@ namespace osu.Game.Screens.Footer
 
         protected override bool OnMouseDown(MouseDownEvent e) => (DefaultChromeVisible || HasActiveOverlay) && base.OnMouseDown(e);
 
-        protected override bool OnClick(ClickEvent e) => (DefaultChromeVisible || HasActiveOverlay) && base.OnClick(e);
 
         protected override bool OnScroll(ScrollEvent e) => (DefaultChromeVisible || HasActiveOverlay) && base.OnScroll(e);
 
@@ -526,6 +525,32 @@ namespace osu.Game.Screens.Footer
             }
 
             BackButtonPressed?.Invoke();
+        }
+
+        protected override bool OnClick(ClickEvent e)
+        {
+            if (!DefaultChromeVisible && !HasActiveOverlay)
+                return false;
+
+            var lastRightButton = rightButtonsFlow.LastOrDefault();
+
+            // if the user clicks the gap below and to the right of the last button on the right,
+            // they may have made a sweeping movement vaguely towards that corner
+            // with the expectation of hitting the button.
+            // even if they did not, correct this for them by forcibly hitting button.
+            if (lastRightButton != null)
+            {
+                var mousePosition = e.ScreenSpaceMousePosition;
+                var topLeftCornerPosition = lastRightButton.ScreenSpaceDrawQuad.TopLeft;
+
+                if (mousePosition.X >= topLeftCornerPosition.X && mousePosition.Y >= topLeftCornerPosition.Y)
+                {
+                    lastRightButton.TriggerClickWithSound();
+                    return true;
+                }
+            }
+
+            return base.OnClick(e);
         }
 
         public partial class InputReceptor : Drawable, IKeyBindingHandler<GlobalAction>

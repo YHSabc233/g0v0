@@ -3,9 +3,11 @@
 
 using System.Diagnostics;
 using osu.Framework.Allocation;
+using osu.Framework.Audio;
 using osu.Framework.Bindables;
 using osu.Framework.Extensions.Color4Extensions;
 using osu.Framework.Graphics;
+using osu.Framework.Graphics.Audio;
 using osu.Framework.Graphics.Containers;
 using osu.Framework.Graphics.Effects;
 using osu.Framework.Graphics.Shapes;
@@ -34,6 +36,8 @@ namespace osu.Game.Screens.RankingV2.Argon
         private const float text_padding = 8 + ShearedButton.CORNER_RADIUS;
         private const float icon_size = 24;
 
+        private DrawableSample? popInSample;
+
         public static EdgeEffectParameters CreateShadowEdgeEffect() => new EdgeEffectParameters
         {
             Type = EdgeEffectType.Shadow,
@@ -56,12 +60,17 @@ namespace osu.Game.Screens.RankingV2.Argon
         private StarRatingDisplay starRatingDisplay = null!;
         private MarqueeContainer difficultyText = null!;
 
-        [BackgroundDependencyLoader]
-        private void load(OverlayColourProvider colourProvider)
+        public ArgonBeatmapInfoPanel()
         {
+            // default size specifications must reside in constructor specifically so that users can customise them
+            // putting them in BDL will lead to user values getting overridden by defaults
             Width = WIDTH;
             Height = HEIGHT;
+        }
 
+        [BackgroundDependencyLoader]
+        private void load(OverlayColourProvider colourProvider, AudioManager audio)
+        {
             InternalChildren =
             [
                 content = new Container
@@ -187,6 +196,16 @@ namespace osu.Game.Screens.RankingV2.Argon
                     ],
                 },
             ];
+
+            if (audio.Samples.Get(@"Results/V2/rank-swoosh-in") is { } popInAudio)
+            {
+                AddInternal(popInSample = new DrawableSample(popInAudio)
+                {
+                    Balance = { Value = -OsuGameBase.SFX_STEREO_STRENGTH },
+                    Frequency = { Value = 1.25f },
+                    Volume = { Value = 0.5f },
+                });
+            }
         }
 
         protected override void LoadComplete()
@@ -262,7 +281,7 @@ namespace osu.Game.Screens.RankingV2.Argon
 
         #region IAnimatableSkinnable
 
-        [SettingSource(typeof(SkinnableComponentStrings), nameof(SkinnableComponentStrings.AnimationSequence))]
+        [SettingSource(typeof(SkinnableComponentStrings), nameof(SkinnableComponentStrings.ScreenAnimationGroup), nameof(SkinnableComponentStrings.ScreenAnimationGroupDescription))]
         public BindableInt GroupNumber { get; } = new BindableInt
         {
             MinValue = 0,
@@ -285,6 +304,7 @@ namespace osu.Game.Screens.RankingV2.Argon
                 content.FadeIn(transition_duration, Easing.OutQuint)
                        .MoveToOffset(new Vector2(50, 0), transition_duration, Easing.OutQuint);
 
+                Schedule(() => popInSample?.Play());
                 return content.LatestTransformEndTime;
             }
         }

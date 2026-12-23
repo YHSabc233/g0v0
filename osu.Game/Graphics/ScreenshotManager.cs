@@ -94,7 +94,7 @@ namespace osu.Game.Graphics
                     TakeScreenshotAsync().FireAndForget();
                     return true;
 
-                case GlobalAction.TakeAndUploadScreeshot:
+                case GlobalAction.TakeAndUploadScreenshot:
                     shutter?.Play();
                     TakeAndUploadScreenshotAsync().FireAndForget();
                     return true;

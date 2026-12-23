@@ -259,6 +259,8 @@ namespace osu.Game.Configuration
             SetDefault(OsuSetting.PinnedSeasonalBackground, false);
             SetDefault(OsuSetting.PinnedSeasonalBackgroundIndex, 0);
 
+            SetDefault(OsuSetting.FestiveTheming, true);
+
             SetDefault(OsuSetting.DiscordRichPresence, DiscordRichPresenceMode.Full);
 
             SetDefault(OsuSetting.EditorDim, 0.25f, 0f, 1f, 0.25f);
@@ -625,5 +627,9 @@ namespace osu.Game.Configuration
         /// JSON map of ruleset short name to default <see cref="osu.Game.Rulesets.Mods.ModPreset"/> GUID.
         /// </summary>
         DefaultModPresets,
+        /// <summary>
+        /// Whether festivities such as christmas are applied to the game.
+        /// </summary>
+        FestiveTheming,
     }
 }

@@ -2,7 +2,9 @@
 // See the LICENCE & LICENCE-OSU file in the repository root for full licence text.
 
 using System.Linq;
+using osu.Framework.Graphics;
 using osu.Game.Graphics.UserInterface;
+using osu.Game.Screens.Footer;
 using osu.Game.Skinning;
 using osuTK;
 
@@ -20,6 +22,14 @@ namespace osu.Game.Screens.RankingV2.Argon
                 container.OfType<ArgonPlayerInfoPanel>().First().Position = leftWedgePosition + offset(161);
                 container.OfType<ArgonTotalScorePanel>().First().Position = leftWedgePosition + offset(233);
                 container.OfType<ArgonScoreStatisticsGrid>().First().Position = new Vector2(20, 354);
+
+                var scoreRankDisplay = container.OfType<ArgonScoreRankDisplay>().First();
+                scoreRankDisplay.Anchor = Anchor.CentreRight;
+                scoreRankDisplay.Origin = Anchor.CentreRight;
+                scoreRankDisplay.Position = new Vector2(0, -ScreenFooter.HEIGHT / 2f);
+
+                foreach (var d in container.OfType<ISerialisableDrawable>())
+                    d.UsesFixedAnchor = true;
             })
         {
             AddRange([

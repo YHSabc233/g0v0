@@ -248,7 +248,7 @@ namespace osu.Game.Screens.Ranking
                     {
                         if (!this.IsCurrentScreen()) return;
 
-                        restartPlayer();
+                        restartPlayer(quick: true);
                     },
                 });
             }
@@ -321,13 +321,13 @@ namespace osu.Game.Screens.Ranking
         /// </summary>
         protected void NotifyScorePositionChanged(ScoreInfo score) => Schedule(() => scorePositionChanged?.Invoke(score));
 
-        private void restartPlayer()
+        private void restartPlayer(bool quick = false)
         {
             if (player == null)
                 return;
 
             skipExitTransition = true;
-            player.Restart(true);
+            player.Restart(quick);
         }
 
         private void watchSelectedReplay()
@@ -686,10 +686,10 @@ namespace osu.Game.Screens.Ranking
                 this.Exit();
         }
 
-        void IResultsScreenV2.Retry()
+        void IResultsScreenV2.Retry(bool quick)
         {
             if (AllowRetry)
-                restartPlayer();
+                restartPlayer(quick);
         }
 
         void IResultsScreenV2.WatchReplay() => watchSelectedReplay();

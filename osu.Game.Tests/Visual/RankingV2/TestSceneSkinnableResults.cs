@@ -10,12 +10,15 @@ using osu.Framework.Testing;
 using osu.Framework.Utils;
 using osu.Game.Beatmaps;
 using osu.Game.Database;
+using osu.Game.Graphics.UserInterface;
+using osu.Game.Localisation;
 using osu.Game.Overlays.SkinEditor;
 using osu.Game.Rulesets;
 using osu.Game.Rulesets.Scoring;
 using osu.Game.Scoring;
 using osu.Game.Screens.Ranking;
 using osu.Game.Screens.RankingV2;
+using osu.Game.Screens.RankingV2.Legacy;
 using osu.Game.Skinning;
 using osu.Game.Tests.Resources;
 using osu.Game.Tests.Visual.Ranking;
@@ -111,6 +114,8 @@ namespace osu.Game.Tests.Visual.RankingV2
 
             score.BeatmapInfo = Beatmap.Value.BeatmapInfo;
             score.MaxCombo = RNG.NextBool() ? score.GetMaximumAchievableCombo() : 999;
+
+            score.HasOnlineReplay = true;
 
             for (int i = 0; i < 500; ++i)
                 score.HealthGraph.Add(new HealthValue(1500 * i, RNG.NextDouble()));

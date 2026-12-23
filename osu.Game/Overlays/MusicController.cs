@@ -21,6 +21,7 @@ using osu.Game.Beatmaps;
 using osu.Game.Configuration;
 using osu.Game.Database;
 using osu.Game.Rulesets.Mods;
+using osu.Game.Seasonal;
 
 namespace osu.Game.Overlays
 {
@@ -36,6 +37,7 @@ namespace osu.Game.Overlays
         /// Point in time after which the current track will be restarted on triggering a "previous track" action.
         /// </summary>
         private const double restart_cutoff_point = 5000;
+        private const string christmas_beatmap_set_hash = @"7e26183e72a496f672c3a21292e6b469fdecd084d31c259ea10a31df5b46cd77";
 
         public const double DELAY_BEFORE_FADE = 30;
 
@@ -75,6 +77,7 @@ namespace osu.Game.Overlays
         private AudioFilter audioDuckFilter = null!;
 
         private readonly Bindable<RandomSelectAlgorithm> randomSelectAlgorithm = new Bindable<RandomSelectAlgorithm>();
+        private readonly Bindable<bool> festiveTheming = new Bindable<bool>();
 
         private readonly LinkedList<Live<BeatmapSetInfo>> randomHistory = new LinkedList<Live<BeatmapSetInfo>>();
         private LinkedListNode<Live<BeatmapSetInfo>>? currentRandomHistoryPosition;
@@ -87,6 +90,7 @@ namespace osu.Game.Overlays
             sampleVolume = audio.VolumeSample.GetBoundCopy();
 
             configManager.BindWith(OsuSetting.RandomSelectAlgorithm, randomSelectAlgorithm);
+            configManager.BindWith(OsuSetting.FestiveTheming, festiveTheming);
         }
 
         protected override void LoadComplete()
@@ -459,7 +463,8 @@ namespace osu.Game.Overlays
             realm.Realm.All<BeatmapSetInfo>().Where(s => !s.DeletePending)
                  .AsEnumerable()
                  .Select(s => new RealmLive<BeatmapSetInfo>(s, realm))
-                 .Where(i => allowProtectedTracks || !i.Value.Protected);
+                 .Where(i => (allowProtectedTracks || !i.Value.Protected)
+                             && ((festiveTheming.Value && SeasonalUIConfig.Enabled) || i.Value.Hash != christmas_beatmap_set_hash));
 
         private void changeBeatmap(WorkingBeatmap newWorking)
         {

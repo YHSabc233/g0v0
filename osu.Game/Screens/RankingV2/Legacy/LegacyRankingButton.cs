@@ -226,7 +226,7 @@ namespace osu.Game.Screens.RankingV2.Legacy
         // Ranking.retry_OnClick: Progress, then retry regardless.
         protected override bool ActsWhileAnimating => true;
 
-        protected override void TriggerDefaultAction() => Results?.Retry();
+        protected override void TriggerDefaultAction() => Results?.Retry(quick: false);
     }
 
     /// <remarks>
