@@ -103,6 +103,7 @@ namespace osu.Game.Screens.Menu
         private Bindable<bool> showMobileDisclaimer;
         private Bindable<bool> legacyMenuEnabled;
         private Bindable<bool> festiveTheming;
+        private Bindable<MainMenuLightingStyle> mainMenuLightingStyle;
         private LegacyButtonSystem legacyButtons;
         private LegacyMusicControl legacyMusicControl;
         private LegacyMenuTip legacyMenuTip;
@@ -149,6 +150,7 @@ namespace osu.Game.Screens.Menu
             showMobileDisclaimer = config.GetBindable<bool>(OsuSetting.ShowMobileDisclaimer);
             legacyMenuEnabled = config.GetBindable<bool>(OsuSetting.LegacyMainMenu);
             festiveTheming = config.GetBindable<bool>(OsuSetting.FestiveTheming);
+            mainMenuLightingStyle = config.GetBindable<MainMenuLightingStyle>(OsuSetting.MainMenuLightingStyle);
 
             if (host.CanExit)
             {
@@ -306,11 +308,14 @@ namespace osu.Game.Screens.Menu
             base.LoadComplete();
             GetContainingInputManager();
 
-            applySeasonalUI(festiveTheming.Value);
-            festiveTheming.BindValueChanged(theming => Scheduler.AddOnce(() => applySeasonalUI(theming.NewValue)));
+            applySeasonalUI();
+            festiveTheming.BindValueChanged(_ => Scheduler.AddOnce(applySeasonalUI));
+            mainMenuLightingStyle.BindValueChanged(_ => Scheduler.AddOnce(applySeasonalUI));
         }
 
-        private void applySeasonalUI(bool festive)
+        private bool useFestiveLighting => festiveTheming.Value && mainMenuLightingStyle.Value == MainMenuLightingStyle.Festive;
+
+        private void applySeasonalUI()
         {
             // Necessary elements will be reinitialised, so begin by clearing the slate.
             foreach (var d in InternalChildren)
@@ -325,7 +330,7 @@ namespace osu.Game.Screens.Menu
                 }
             }
 
-            if (festive && SeasonalUIConfig.Enabled)
+            if (useFestiveLighting)
             {
                 AddInternal(seasonalLighting = new MainMenuSeasonalLighting { Depth = float.MaxValue });
                 AddInternal(sideFlashes = new SeasonalMenuSideFlashes());
@@ -352,7 +357,7 @@ namespace osu.Game.Screens.Menu
 
         private void updateBackgroundState()
         {
-            float baseDim = festiveTheming.Value && SeasonalUIConfig.Enabled ? 0.84f : 1;
+            float baseDim = useFestiveLighting ? 0.84f : 1;
 
             if (legacyMenuEnabled.Value)
             {

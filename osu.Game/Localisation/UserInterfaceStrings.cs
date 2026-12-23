@@ -85,9 +85,29 @@ namespace osu.Game.Localisation
         public static LocalisableString FestiveTheming => new TranslatableString(getKey(@"festive_theming"), @"Festive theming");
 
         /// <summary>
-        /// "During festive periods, g0v0! will dress itself up. Disable this if you don&#39;t like fun."
+        /// "Enable festive theming during the season!"
         /// </summary>
-        public static LocalisableString FestiveThemingDescription => new TranslatableString(getKey(@"festive_theming_description"), @"During festive periods, g0v0! will dress itself up. Disable this if you don't like fun.");
+        public static LocalisableString FestiveThemingDescription => new TranslatableString(getKey(@"festive_theming_description"), @"Enable festive theming during the season!");
+
+        /// <summary>
+        /// "Main menu lighting"
+        /// </summary>
+        public static LocalisableString MainMenuLightingStyle => new TranslatableString(getKey(@"main_menu_lighting_style"), @"Main menu lighting");
+
+        /// <summary>
+        /// "Choose the lighting effects shown on the main menu. Festive effects require festive theming to be enabled."
+        /// </summary>
+        public static LocalisableString MainMenuLightingStyleDescription => new TranslatableString(getKey(@"main_menu_lighting_style_description"), @"Choose the lighting effects shown on the main menu. Festive effects require festive theming to be enabled.");
+
+        /// <summary>
+        /// "Standard"
+        /// </summary>
+        public static LocalisableString MainMenuLightingStyleStandard => new TranslatableString(getKey(@"main_menu_lighting_style_standard"), @"Standard");
+
+        /// <summary>
+        /// "Festive"
+        /// </summary>
+        public static LocalisableString MainMenuLightingStyleFestive => new TranslatableString(getKey(@"main_menu_lighting_style_festive"), @"Festive");
 
         /// <summary>
         /// "Song Select"

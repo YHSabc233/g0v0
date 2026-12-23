@@ -99,6 +99,15 @@ namespace osu.Game.Overlays.Settings.Sections.UserInterface
                 {
                     Keywords = new[] { "christmas", "xmas" },
                 },
+                new SettingsItemV2(new FormEnumDropdown<MainMenuLightingStyle>
+                {
+                    Caption = UserInterfaceStrings.MainMenuLightingStyle,
+                    HintText = UserInterfaceStrings.MainMenuLightingStyleDescription,
+                    Current = config.GetBindable<MainMenuLightingStyle>(OsuSetting.MainMenuLightingStyle),
+                })
+                {
+                    Keywords = new[] { @"main", @"menu", @"lighting", @"light", @"effects", @"festive", @"christmas", @"xmas" },
+                },
             };
         }
 

@@ -260,6 +260,7 @@ namespace osu.Game.Configuration
             SetDefault(OsuSetting.PinnedSeasonalBackgroundIndex, 0);
 
             SetDefault(OsuSetting.FestiveTheming, true);
+            SetDefault(OsuSetting.MainMenuLightingStyle, MainMenuLightingStyle.Standard);
 
             SetDefault(OsuSetting.DiscordRichPresence, DiscordRichPresenceMode.Full);
 
@@ -631,5 +632,10 @@ namespace osu.Game.Configuration
         /// Whether festivities such as christmas are applied to the game.
         /// </summary>
         FestiveTheming,
+
+        /// <summary>
+        /// The lighting effect style used by the main menu.
+        /// </summary>
+        MainMenuLightingStyle,
     }
 }
