@@ -390,10 +390,16 @@ jobs:
 
     if: needs.version.outputs.nugetOnly != 'true'
     runs-on: macos-26
-    timeout-minutes: 60
+    # macOS runners can be capacity-constrained and queue for a long time, so
+    # this job no longer gates the GitHub Release. Like the iOS build it waits
+    # up to 2 hours for the release to appear before attaching its assets, so
+    # the timeout must cover build time + the wait window.
+    timeout-minutes: 240
     concurrency:
       group: build-macos-${{ matrix.runtime }}
       cancel-in-progress: false
+    permissions:
+      contents: write
     strategy:
       fail-fast: false
       matrix:
@@ -501,6 +507,56 @@ jobs:
           name: installer-${{ matrix.artifact-name }}
           path: Releases/
           retention-days: 90
+
+      - name: Wait for GitHub Release (up to 2 hours)
+        # The release job intentionally does not depend on this job, so the
+        # release may not exist yet when the macOS build finishes. Poll for it;
+        # bail out early if the release job completed without publishing one
+        # (that means another platform build failed).
+        timeout-minutes: 125
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: bash
+        run: |
+          VERSION="${{ needs.version.outputs.version }}"
+          DEADLINE=$((SECONDS + 7200))
+          while (( SECONDS < DEADLINE )); do
+            if gh release view "$VERSION" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+              echo "Release $VERSION is available."
+              exit 0
+            fi
+
+            RELEASE_JOB="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs" \
+              --jq '.jobs[] | select(.name == "Create GitHub Release") | .status + ":" + (.conclusion // "")')"
+            if [[ "$RELEASE_JOB" == completed:* ]]; then
+              echo "::error::Release job finished as '$RELEASE_JOB' without publishing the release - another platform build failed. Cancelling macOS asset upload."
+              exit 1
+            fi
+
+            echo "Release $VERSION not published yet ($(printf '%02d:%02d' $((SECONDS/60)) $((SECONDS%60))) elapsed); retrying in 30s..."
+            sleep 30
+          done
+          echo "::error::Timed out after 2 hours waiting for release $VERSION."
+          exit 1
+
+      - name: Attach macOS assets to release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: bash
+        run: |
+          VERSION="${{ needs.version.outputs.version }}"
+          files=()
+          for f in Releases/*; do
+            if [ -f "$f" ]; then
+              files+=("$f")
+            fi
+          done
+          if [ ${#files[@]} -eq 0 ]; then
+            echo "::error::No macOS release assets found in Releases/."
+            exit 1
+          fi
+          gh release upload "$VERSION" "${files[@]}" --repo "$GITHUB_REPOSITORY" --clobber
+          echo "Attached macOS assets to release $VERSION:" && gh release view "$VERSION" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name'
 
   build-android:
     name: Build g0v0-android
@@ -762,9 +818,10 @@ jobs:
 
   release:
     name: Create GitHub Release
-    # iOS builds in the background and attaches its IPA to the release on its
-    # own; the release only waits for the other platform builds.
-    needs: [version, nuget, build-windows, build-linux, build-macos, build-android]
+    # iOS and macOS build in the background and attach their assets to the
+    # release on their own; the release only waits for the other platform
+    # builds.
+    needs: [version, nuget, build-windows, build-linux, build-android]
 
     if: needs.version.outputs.nugetOnly != 'true'
     runs-on: ubuntu-latest
@@ -775,7 +832,6 @@ jobs:
         uses: actions/download-artifact@v8
         with:
           pattern: 'installer-*'
-          merge-multiple: true
           path: artifacts
 
       - name: Collect release files
@@ -785,6 +841,10 @@ jobs:
           shopt -s globstar nullglob
           for f in artifacts/**/*; do
             if [ -f "$f" ]; then
+              # iOS and macOS attach their own assets after the release exists.
+              case "$f" in
+                artifacts/installer-g0v0-ios/*|artifacts/installer-g0v0-macos-*) continue ;;
+              esac
               cp -f "$f" release-files/
             fi
           done
