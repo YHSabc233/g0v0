@@ -402,13 +402,13 @@ namespace osu.Game.Rulesets
         private static void writePendingUpdates(Storage rulesetStorage, PendingRulesetUpdates pending)
         {
             string json = JsonConvert.SerializeObject(pending, Formatting.Indented);
-            const string temporaryPath = pending_updates_filename + @".tmp";
+            const string temporary_path = pending_updates_filename + @".tmp";
 
-            using (var stream = rulesetStorage.GetStream(temporaryPath, FileAccess.Write, FileMode.Create))
+            using (var stream = rulesetStorage.GetStream(temporary_path, FileAccess.Write, FileMode.Create))
             using (var writer = new StreamWriter(stream, new UTF8Encoding(false)))
                 writer.Write(json);
 
-            rulesetStorage.Move(temporaryPath, pending_updates_filename);
+            rulesetStorage.Move(temporary_path, pending_updates_filename);
         }
 
         private static PendingRulesetUpdates? deserializePendingUpdates(string json)
