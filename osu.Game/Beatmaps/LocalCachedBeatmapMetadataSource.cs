@@ -74,13 +74,13 @@ namespace osu.Game.Beatmaps
             return false;
         }
 
-        public bool Available =>
+        public virtual bool Available =>
             // no download in progress.
             cacheDownloadRequest == null
             // cached database exists on disk.
             && storage.Exists(cache_database_name);
 
-        public bool TryLookup(BeatmapInfo beatmapInfo, [NotNullWhen(true)] out OnlineBeatmapMetadata? onlineMetadata)
+        public virtual bool TryLookup(BeatmapInfo beatmapInfo, [NotNullWhen(true)] out OnlineBeatmapMetadata? onlineMetadata)
         {
             Debug.Assert(beatmapInfo.BeatmapSet != null);
 
@@ -247,7 +247,7 @@ namespace osu.Game.Beatmaps
             });
         }
 
-        public bool IsAtLeastVersion(int version)
+        public virtual bool IsAtLeastVersion(int version)
         {
             try
             {
@@ -293,7 +293,7 @@ namespace osu.Game.Beatmaps
             }
         }
 
-        public DateTime? GetCacheFetchDate()
+        public virtual DateTime? GetCacheFetchDate()
         {
             string path = storage.GetFullPath(cache_database_name);
             var file = new FileInfo(path);
