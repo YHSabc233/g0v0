@@ -30,7 +30,7 @@ namespace osu.Game.Rulesets
                         continue;
 
                     using var str = File.OpenRead(location);
-                    RulesetsHashes[instance.ShortName] = str.ComputeMD5Hash();
+                    RulesetsHashes[instance.ShortName] = str.ComputeSHA2Hash();
                 }
                 catch (Exception e)
                 {

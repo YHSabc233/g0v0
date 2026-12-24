@@ -2,11 +2,17 @@
 // See the LICENCE & LICENCE-OSU file in the repository root for full licence text.
 
 using System;
+using System.Buffers;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using System.Runtime.Loader;
+using System.Security.Cryptography;
+using System.Text;
+using System.Threading;
 using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
 using osu.Framework;
 using osu.Framework.Bindables;
 using osu.Framework.Extensions;
@@ -20,6 +26,22 @@ namespace osu.Game.Rulesets
     {
         private const string ruleset_library_prefix = @"osu.Game.Rulesets";
         private const string config_filename = @"rulesets.json";
+        private const string pending_updates_filename = @".pending.json";
+        private const string staging_directory_name = @".staging";
+        private const int pending_updates_schema_version = 1;
+        private const long maximum_ruleset_file_size = 64 * 1024 * 1024;
+        private const string embedded_satellite_resource_marker = @".satellites.";
+
+        private static readonly SearchValues<char> path_separators = SearchValues.Create(@"/\");
+
+        static RulesetStore()
+        {
+            // localized satellite assemblies of custom rulesets are embedded in the main ruleset assembly
+            // as manifest resources and resolved on demand instead of being loaded from culture directories.
+            AssemblyLoadContext.Default.Resolving += resolveEmbeddedRulesetSatellite;
+        }
+
+        private readonly Lock installLock = new Lock();
 
         protected readonly Dictionary<Assembly, Type> LoadedAssemblies = new Dictionary<Assembly, Type>();
         protected readonly HashSet<Assembly> UserRulesetAssemblies = new HashSet<Assembly>();
@@ -104,7 +126,9 @@ namespace osu.Game.Rulesets
                 Logger.Log(@"The ruleset configuration file doesn't exist, creating.");
             }
 
+            applyPendingRulesetUpdates(RulesetStorage);
             deleteReplacedRulesets(RulesetStorage);
+            deleteUnreferencedStagingDirectories(RulesetStorage);
             loadUserRulesets(RulesetStorage);
         }
 
@@ -143,89 +167,619 @@ namespace osu.Game.Rulesets
         }
 
         /// <summary>
-        /// Installs a downloaded ruleset assembly into the ruleset storage, replacing any installed copy of the same assembly.
-        /// The downloaded file must be a ruleset dll, otherwise the installation fails.
-        /// The installed file takes effect on next launch.
+        /// Stages a downloaded ruleset assembly for installation on the next launch, replacing any installed copy of
+        /// the same assembly. Localized satellite assemblies are embedded in the main assembly and need no separate
+        /// files. The published size and SHA-256 are verified here before anything is staged.
         /// </summary>
-        /// <param name="downloadedPath">The local path of the downloaded file.</param>
-        /// <param name="expectedHash">The MD5 hash the downloaded file must have, if known.</param>
-        /// <returns>Whether the assembly was installed.</returns>
-        public bool TryInstallRulesetPackage(string downloadedPath, string? expectedHash = null)
+        /// <param name="downloadedPath">The local path of the downloaded dll file.</param>
+        /// <param name="expectedSha256">The SHA-256 checksum the downloaded file must have, if known.</param>
+        /// <param name="expectedSize">The expected size in bytes of the downloaded file, if known.</param>
+        /// <returns>Whether the assembly was staged for installation on next launch.</returns>
+        public bool TryInstallRulesetDll(string downloadedPath, string? expectedSha256 = null, long? expectedSize = null)
         {
             if (RulesetStorage == null)
                 return false;
 
+            lock (installLock)
+            {
+                try
+                {
+                    if (expectedSize is long size)
+                    {
+                        long actualSize = new FileInfo(downloadedPath).Length;
+
+                        if (actualSize != size)
+                        {
+                            Logger.Log($@"[Ruleset] The downloaded ruleset file does not match the expected size ({actualSize} != {size}), discarding.");
+                            return false;
+                        }
+                    }
+
+                    if (!string.IsNullOrEmpty(expectedSha256))
+                    {
+                        string actualSha256;
+                        using (var stream = File.OpenRead(downloadedPath))
+                            actualSha256 = stream.ComputeSHA2Hash();
+
+                        if (!string.Equals(actualSha256, expectedSha256, StringComparison.OrdinalIgnoreCase))
+                        {
+                            Logger.Log($@"[Ruleset] The downloaded ruleset file does not match the expected SHA-256 ({actualSha256} != {expectedSha256}), discarding.");
+                            return false;
+                        }
+                    }
+
+                    return stageSingleAssembly(downloadedPath);
+                }
+                catch (Exception e)
+                {
+                    Logger.Error(e, @"Failed to stage the ruleset assembly for installation.");
+                    return false;
+                }
+            }
+        }
+
+        private bool stageSingleAssembly(string downloadedPath)
+        {
+            if (!isRulesetAssembly(downloadedPath))
+            {
+                Logger.Log(@"[Ruleset] The downloaded file is not a ruleset assembly (dll), discarding.");
+                return false;
+            }
+
+            string? assemblyName = getRulesetAssemblyName(downloadedPath);
+
+            if (assemblyName == null)
+                return false;
+
+            string stagingDirectory = createStagingDirectory();
+
             try
             {
-                if (!isRulesetAssembly(downloadedPath))
-                {
-                    Logger.Log(@"[Ruleset] The downloaded file is not a ruleset assembly (dll), discarding.");
-                    return false;
-                }
-
-                if (!string.IsNullOrEmpty(expectedHash))
-                {
-                    using var hashStream = File.OpenRead(downloadedPath);
-                    string actualHash = hashStream.ComputeMD5Hash();
-
-                    if (!string.Equals(actualHash, expectedHash, StringComparison.OrdinalIgnoreCase))
-                    {
-                        Logger.Log($@"[Ruleset] The downloaded ruleset assembly does not match the expected hash ({actualHash} != {expectedHash}), discarding.");
-                        return false;
-                    }
-                }
-
-                // user rulesets are only discovered by their file name (see loadUserRulesets()), so the file has to be named after the assembly.
-                string? assemblyName = AssemblyName.GetAssemblyName(downloadedPath).Name;
-
-                if (assemblyName == null
-                    || !assemblyName.StartsWith($@"{ruleset_library_prefix}.", StringComparison.OrdinalIgnoreCase)
-                    || assemblyName.Contains(@"Tests")
-                    || assemblyName.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
-                {
-                    Logger.Log($@"[Ruleset] The downloaded assembly ({assemblyName}) is not named like a ruleset, discarding.");
-                    return false;
-                }
-
-                string fileName = $@"{assemblyName}.dll";
-
-                // an installed version is loaded by this process, which keeps it locked against being overwritten (on Windows),
-                // but it may still be renamed. the old copy is cleaned up on the next launch.
-                if (RulesetStorage.Exists(fileName))
-                {
-                    string oldFileName = fileName + replaced_ruleset_suffix;
-                    RulesetStorage.Delete(oldFileName);
-                    RulesetStorage.Move(fileName, oldFileName);
-                }
+                string targetPath = $@"{assemblyName}.dll";
+                string stagedPath = $@"{stagingDirectory}/{targetPath}";
+                long size;
+                string sha256;
 
                 using (var sourceStream = File.OpenRead(downloadedPath))
-                using (var targetStream = RulesetStorage.GetStream(fileName, FileAccess.Write, FileMode.Create))
-                    sourceStream.CopyTo(targetStream);
+                    (size, sha256) = writeStagedFile(sourceStream, stagedPath);
 
-                Logger.Log($"[Ruleset] Installed ruleset assembly {fileName}.");
+                var update = new PendingRulesetUpdate
+                {
+                    AssemblyName = assemblyName,
+                    StagingDirectory = stagingDirectory,
+                    Size = size,
+                    Sha256 = sha256,
+                };
+
+                if (!addPendingUpdate(update))
+                {
+                    deleteStagingDirectory(stagingDirectory);
+                    return false;
+                }
+
+                Logger.Log($@"[Ruleset] Staged ruleset assembly {targetPath} for installation on next launch.");
                 return true;
+            }
+            catch
+            {
+                deleteStagingDirectory(stagingDirectory);
+                throw;
+            }
+        }
+
+        private string createStagingDirectory()
+        {
+            string stagingDirectory = $@"{staging_directory_name}/{Guid.NewGuid():N}";
+            Directory.CreateDirectory(RulesetStorage!.GetFullPath(stagingDirectory));
+            return stagingDirectory;
+        }
+
+        private void deleteStagingDirectory(string stagingDirectory)
+        {
+            if (RulesetStorage == null)
+                return;
+
+            try
+            {
+                RulesetStorage.DeleteDirectory(stagingDirectory);
             }
             catch (Exception e)
             {
-                Logger.Error(e, @"Failed to install the ruleset assembly.");
+                Logger.Log($@"[Ruleset] Could not delete ruleset staging directory {stagingDirectory}: {e.Message}");
+            }
+        }
+
+        private (long size, string sha256) writeStagedFile(Stream source, string stagedPath)
+        {
+            string fullPath = RulesetStorage!.GetFullPath(stagedPath, true);
+
+            using var target = File.Create(fullPath);
+            using var sha256 = SHA256.Create();
+
+            byte[] buffer = new byte[81920];
+            long total = 0;
+            int read;
+
+            while ((read = source.Read(buffer, 0, buffer.Length)) > 0)
+            {
+                total += read;
+
+                if (total > maximum_ruleset_file_size)
+                    throw new InvalidDataException($@"Ruleset assembly exceeds {maximum_ruleset_file_size} bytes.");
+
+                sha256.TransformBlock(buffer, 0, read, null, 0);
+                target.Write(buffer, 0, read);
+            }
+
+            sha256.TransformFinalBlock(Array.Empty<byte>(), 0, 0);
+            return (total, Convert.ToHexStringLower(sha256.Hash ?? Array.Empty<byte>()));
+        }
+
+        /// <summary>
+        /// Moves satellite assemblies left behind by the former resource package flow out of the way so the
+        /// runtime resolves localized resources from the embedded satellites of the single main assembly instead.
+        /// </summary>
+        private static void moveAsideLegacySatellites(Storage rulesetStorage, string assemblyName)
+        {
+            try
+            {
+                foreach (string directory in rulesetStorage.GetDirectories(@"."))
+                {
+                    string culture = Path.GetFileName(directory.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
+
+                    if (string.IsNullOrEmpty(culture) || culture.StartsWith('.'))
+                        continue;
+
+                    string path = $@"{culture}/{assemblyName}.resources.dll";
+
+                    if (!rulesetStorage.Exists(path))
+                        continue;
+
+                    try
+                    {
+                        rulesetStorage.Move(path, path + replaced_ruleset_suffix);
+                    }
+                    catch (Exception e)
+                    {
+                        Logger.Log($@"[Ruleset] Could not move aside legacy satellite assembly {path}: {e.Message}");
+                    }
+                }
+            }
+            catch (Exception e)
+            {
+                Logger.Log($@"[Ruleset] Could not enumerate ruleset directories for legacy satellite cleanup: {e.Message}");
+            }
+        }
+
+        private PendingRulesetUpdates loadPendingUpdates()
+        {
+            if (RulesetStorage == null || !RulesetStorage.Exists(pending_updates_filename))
+                return new PendingRulesetUpdates();
+
+            try
+            {
+                using var stream = RulesetStorage.GetStream(pending_updates_filename);
+                using var reader = new StreamReader(stream);
+                return deserializePendingUpdates(reader.ReadToEnd()) ?? new PendingRulesetUpdates();
+            }
+            catch (Exception e)
+            {
+                Logger.Error(e, @"Failed to read pending ruleset updates; discarding pending state.");
+                return new PendingRulesetUpdates();
+            }
+        }
+
+        private bool addPendingUpdate(PendingRulesetUpdate update)
+        {
+            if (RulesetStorage == null)
+                return false;
+
+            var pending = loadPendingUpdates();
+            var superseded = pending.Updates.Where(u => string.Equals(u.AssemblyName, update.AssemblyName, StringComparison.OrdinalIgnoreCase)).ToList();
+
+            pending.Updates.RemoveAll(u => string.Equals(u.AssemblyName, update.AssemblyName, StringComparison.OrdinalIgnoreCase));
+            pending.Updates.Add(update);
+
+            try
+            {
+                writePendingUpdates(RulesetStorage, pending);
+            }
+            catch (Exception e)
+            {
+                Logger.Error(e, @"Failed to record the pending ruleset update.");
                 return false;
             }
+
+            foreach (var old in superseded)
+            {
+                if (isValidStagingDirectory(old.StagingDirectory))
+                    deleteStagingDirectory(old.StagingDirectory);
+            }
+
+            return true;
+        }
+
+        private static void writePendingUpdates(Storage rulesetStorage, PendingRulesetUpdates pending)
+        {
+            string json = JsonConvert.SerializeObject(pending, Formatting.Indented);
+            const string temporary_path = pending_updates_filename + @".tmp";
+
+            using (var stream = rulesetStorage.GetStream(temporary_path, FileAccess.Write, FileMode.Create))
+            using (var writer = new StreamWriter(stream, new UTF8Encoding(false)))
+                writer.Write(json);
+
+            rulesetStorage.Move(temporary_path, pending_updates_filename);
+        }
+
+        private static PendingRulesetUpdates? deserializePendingUpdates(string json)
+        {
+            try
+            {
+                var root = JObject.Parse(json);
+
+                if (root[nameof(PendingRulesetUpdates.Version)] is not { Type: JTokenType.Integer } versionToken
+                    || versionToken.Value<int>() != pending_updates_schema_version)
+                    return null;
+
+                if (root[nameof(PendingRulesetUpdates.Updates)] is not JArray updates)
+                    return null;
+
+                // json.net can populate nulls despite non-nullable annotations; reject such files up front so
+                // the in-memory model keeps its non-null guarantees.
+                foreach (JToken token in updates)
+                {
+                    if (token is not JObject update
+                        || update[nameof(PendingRulesetUpdate.AssemblyName)]?.Type != JTokenType.String
+                        || update[nameof(PendingRulesetUpdate.StagingDirectory)]?.Type != JTokenType.String
+                        || update[nameof(PendingRulesetUpdate.Sha256)]?.Type != JTokenType.String
+                        || update[nameof(PendingRulesetUpdate.Size)]?.Type != JTokenType.Integer)
+                        return null;
+                }
+
+                return root.ToObject<PendingRulesetUpdates>();
+            }
+            catch (JsonException e)
+            {
+                Logger.Error(e, @"Failed to parse pending ruleset updates.");
+                return null;
+            }
+        }
+
+        private static void applyPendingRulesetUpdates(Storage rulesetStorage)
+        {
+            if (!rulesetStorage.Exists(pending_updates_filename))
+                return;
+
+            PendingRulesetUpdates? pending;
+
+            try
+            {
+                using var stream = rulesetStorage.GetStream(pending_updates_filename);
+                using var reader = new StreamReader(stream);
+                pending = deserializePendingUpdates(reader.ReadToEnd());
+            }
+            catch (Exception e)
+            {
+                Logger.Error(e, @"Failed to read pending ruleset updates.");
+                return;
+            }
+
+            if (pending == null)
+            {
+                Logger.Log(@"[Ruleset] The pending ruleset update file is invalid; ignoring it.", level: LogLevel.Error);
+                return;
+            }
+
+            int originalCount = pending.Updates.Count;
+            var remaining = new List<PendingRulesetUpdate>();
+
+            foreach (var update in pending.Updates)
+            {
+                ApplyPendingResult result = applyPendingUpdate(rulesetStorage, update);
+
+                if (result == ApplyPendingResult.Applied)
+                {
+                    try
+                    {
+                        rulesetStorage.DeleteDirectory(update.StagingDirectory);
+                    }
+                    catch (Exception e)
+                    {
+                        Logger.Log($@"[Ruleset] Could not delete applied ruleset staging directory {update.StagingDirectory}: {e.Message}");
+                    }
+                }
+                else if (result == ApplyPendingResult.Retry)
+                {
+                    remaining.Add(update);
+                }
+                else
+                {
+                    if (!isValidStagingDirectory(update.StagingDirectory))
+                        continue;
+
+                    try
+                    {
+                        rulesetStorage.DeleteDirectory(update.StagingDirectory);
+                    }
+                    catch
+                    {
+                        // best-effort cleanup of a discarded staging directory.
+                    }
+                }
+            }
+
+            try
+            {
+                if (remaining.Count == 0)
+                    rulesetStorage.Delete(pending_updates_filename);
+                else if (remaining.Count != originalCount)
+                    writePendingUpdates(rulesetStorage, new PendingRulesetUpdates { Updates = remaining });
+            }
+            catch (Exception e)
+            {
+                Logger.Error(e, @"Failed to update the pending ruleset state.");
+            }
+        }
+
+        private static ApplyPendingResult applyPendingUpdate(Storage rulesetStorage, PendingRulesetUpdate update)
+        {
+            string? validationError = validatePendingUpdate(rulesetStorage, update);
+
+            if (validationError != null)
+            {
+                Logger.Log($@"[Ruleset] Discarding pending update for {update.AssemblyName}: {validationError}", level: LogLevel.Error);
+                return ApplyPendingResult.Discard;
+            }
+
+            string target = $@"{update.AssemblyName}.dll";
+            string stagedPath = $@"{update.StagingDirectory}/{target}";
+            string oldPath = target + replaced_ruleset_suffix;
+
+            try
+            {
+                bool hadPrevious = rulesetStorage.Exists(target);
+
+                // an installed assembly is likely loaded by this process and cannot be overwritten in place,
+                // but it can be renamed out of the way before moving the staged copy in. the old copy is cleaned up later.
+                rulesetStorage.GetFullPath(target, true);
+
+                if (hadPrevious)
+                    rulesetStorage.Move(target, oldPath);
+
+                try
+                {
+                    rulesetStorage.Move(stagedPath, target);
+                }
+                catch
+                {
+                    if (hadPrevious)
+                        rulesetStorage.Move(oldPath, target);
+
+                    throw;
+                }
+
+                moveAsideLegacySatellites(rulesetStorage, update.AssemblyName);
+                Logger.Log($@"[Ruleset] Installed ruleset {update.AssemblyName}.");
+                return ApplyPendingResult.Applied;
+            }
+            catch (Exception e)
+            {
+                Logger.Error(e, $@"Failed to apply pending ruleset update for {update.AssemblyName}.");
+                return ApplyPendingResult.Retry;
+            }
+        }
+
+        private static string? validatePendingUpdate(Storage rulesetStorage, PendingRulesetUpdate update)
+        {
+            if (!isValidRulesetAssemblyName(update.AssemblyName))
+                return @"invalid assembly name";
+            if (!isValidStagingDirectory(update.StagingDirectory))
+                return @"invalid staging directory";
+            if (!rulesetStorage.ExistsDirectory(update.StagingDirectory))
+                return @"staging directory is missing";
+
+            string stagedPath = $@"{update.StagingDirectory}/{update.AssemblyName}.dll";
+
+            if (!rulesetStorage.Exists(stagedPath))
+                return @"staged assembly is missing";
+
+            string fullPath;
+
+            try
+            {
+                fullPath = rulesetStorage.GetFullPath(stagedPath);
+            }
+            catch
+            {
+                return @"invalid staged path";
+            }
+
+            if (!File.Exists(fullPath))
+                return @"staged assembly is missing";
+
+            if (new FileInfo(fullPath).Length != update.Size)
+                return @"staged assembly has an unexpected size";
+
+            string actualSha256;
+            using (var stream = File.OpenRead(fullPath))
+                actualSha256 = stream.ComputeSHA2Hash();
+
+            if (!string.Equals(actualSha256, update.Sha256, StringComparison.OrdinalIgnoreCase))
+                return @"staged assembly does not match its recorded hash";
+
+            if (!isRulesetAssembly(fullPath))
+                return @"staged file is not a ruleset assembly";
+
+            string? actualAssemblyName = getRulesetAssemblyName(fullPath);
+
+            if (!string.Equals(actualAssemblyName, update.AssemblyName, StringComparison.Ordinal))
+                return @"staged assembly name does not match";
+
+            return null;
+        }
+
+        private static bool isValidRulesetAssemblyName(string? assemblyName)
+            => !string.IsNullOrEmpty(assemblyName)
+               && assemblyName.StartsWith($@"{ruleset_library_prefix}.", StringComparison.OrdinalIgnoreCase)
+               && !assemblyName.Contains(@"Tests")
+               && assemblyName.IndexOfAny(Path.GetInvalidFileNameChars()) < 0
+               && !assemblyName.AsSpan().ContainsAny(path_separators);
+
+        private static string? getRulesetAssemblyName(string path)
+        {
+            string? assemblyName;
+
+            try
+            {
+                assemblyName = AssemblyName.GetAssemblyName(path).Name;
+            }
+            catch (Exception e)
+            {
+                Logger.Error(e, @"Could not read the ruleset assembly name.");
+                return null;
+            }
+
+            if (!isValidRulesetAssemblyName(assemblyName))
+            {
+                Logger.Log($@"[Ruleset] The downloaded assembly ({assemblyName}) is not named like a ruleset, discarding.");
+                return null;
+            }
+
+            return assemblyName;
+        }
+
+        private static bool isValidStagingDirectory(string? path)
+        {
+            if (string.IsNullOrEmpty(path))
+                return false;
+
+            const string prefix = staging_directory_name + @"/";
+
+            if (!path.StartsWith(prefix, StringComparison.Ordinal))
+                return false;
+
+            string name = path.Substring(prefix.Length);
+            return name.Length > 0 && !name.Contains('/') && isSafePathSegment(name);
+        }
+
+        private static bool isSafePathSegment(string segment)
+        {
+            if (string.IsNullOrEmpty(segment) || segment == @"." || segment == @"..")
+                return false;
+
+            foreach (char c in segment)
+            {
+                if (c < 0x20 || c == '/' || c == '\\' || c == ':' || c == '*' || c == '?' || c == '"' || c == '<' || c == '>' || c == '|')
+                    return false;
+            }
+
+            return true;
         }
 
         private const string replaced_ruleset_suffix = @".old";
 
         private static void deleteReplacedRulesets(Storage rulesetStorage)
         {
-            foreach (string file in rulesetStorage.GetFiles(@".", $@"{ruleset_library_prefix}.*.dll{replaced_ruleset_suffix}"))
+            try
+            {
+                foreach (string file in rulesetStorage.GetFiles(@".", $@"{ruleset_library_prefix}.*.dll{replaced_ruleset_suffix}"))
+                    deleteReplacedFile(rulesetStorage, file);
+            }
+            catch (Exception e)
+            {
+                Logger.Log($@"[Ruleset] Could not enumerate replaced ruleset assemblies: {e.Message}");
+            }
+
+            try
+            {
+                foreach (string directory in rulesetStorage.GetDirectories(@"."))
+                {
+                    string name = Path.GetFileName(directory);
+
+                    if (string.IsNullOrEmpty(name) || name.StartsWith('.'))
+                        continue;
+
+                    try
+                    {
+                        foreach (string file in rulesetStorage.GetFiles(directory, $@"{ruleset_library_prefix}.*.resources.dll{replaced_ruleset_suffix}"))
+                            deleteReplacedFile(rulesetStorage, file);
+                    }
+                    catch (Exception e)
+                    {
+                        Logger.Log($@"[Ruleset] Could not clean replaced ruleset files in {directory}: {e.Message}");
+                    }
+                }
+            }
+            catch (Exception e)
+            {
+                Logger.Log($@"[Ruleset] Could not enumerate ruleset directories: {e.Message}");
+            }
+        }
+
+        private static void deleteReplacedFile(Storage rulesetStorage, string file)
+        {
+            try
+            {
+                rulesetStorage.Delete(file);
+            }
+            catch (Exception e)
+            {
+                Logger.Log($@"[Ruleset] Could not delete replaced ruleset file {file}: {e.Message}");
+            }
+        }
+
+        private static void deleteUnreferencedStagingDirectories(Storage rulesetStorage)
+        {
+            if (!rulesetStorage.ExistsDirectory(staging_directory_name))
+                return;
+
+            var referenced = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+            if (rulesetStorage.Exists(pending_updates_filename))
             {
                 try
                 {
-                    rulesetStorage.Delete(file);
+                    using var stream = rulesetStorage.GetStream(pending_updates_filename);
+                    using var reader = new StreamReader(stream);
+                    PendingRulesetUpdates? pending = deserializePendingUpdates(reader.ReadToEnd());
+
+                    if (pending != null)
+                    {
+                        foreach (var update in pending.Updates)
+                        {
+                            if (isValidStagingDirectory(update.StagingDirectory))
+                                referenced.Add(update.StagingDirectory);
+                        }
+                    }
                 }
                 catch (Exception e)
                 {
-                    Logger.Log($@"[Ruleset] Could not delete replaced ruleset assembly {file}: {e.Message}");
+                    Logger.Error(e, @"Failed to read pending ruleset updates while cleaning staging directories.");
                 }
+            }
+
+            try
+            {
+                foreach (string directory in rulesetStorage.GetDirectories(staging_directory_name))
+                {
+                    string normalized = directory.Replace('\\', '/');
+
+                    if (referenced.Contains(normalized))
+                        continue;
+
+                    try
+                    {
+                        rulesetStorage.DeleteDirectory(directory);
+                    }
+                    catch (Exception e)
+                    {
+                        Logger.Log($@"[Ruleset] Could not delete unused ruleset staging directory {directory}: {e.Message}");
+                    }
+                }
+            }
+            catch (Exception e)
+            {
+                Logger.Error(e, @"Failed to enumerate ruleset staging directories.");
             }
         }
 
@@ -450,6 +1004,52 @@ namespace osu.Game.Rulesets
             }
         }
 
+        /// <summary>
+        /// Resolves localized satellite assemblies embedded in custom ruleset main assemblies as manifest resources
+        /// named <c>&lt;AssemblyName&gt;.satellites.&lt;culture&gt;</c>.
+        /// </summary>
+        private static Assembly? resolveEmbeddedRulesetSatellite(AssemblyLoadContext context, AssemblyName name)
+        {
+            string? assemblyName = name.Name;
+            string? culture = name.CultureName;
+
+            if (string.IsNullOrEmpty(assemblyName) || !assemblyName.EndsWith(@".resources", StringComparison.OrdinalIgnoreCase) || string.IsNullOrEmpty(culture))
+                return null;
+
+            string mainAssemblyName = assemblyName[..^@".resources".Length];
+
+            // only custom ruleset assemblies are handled here; other dependencies keep using the existing resolution path.
+            if (!mainAssemblyName.StartsWith($@"{ruleset_library_prefix}.", StringComparison.OrdinalIgnoreCase) || mainAssemblyName.Contains(@"Tests"))
+                return null;
+
+            var mainAssembly = context.Assemblies.FirstOrDefault(a => string.Equals(a.GetName().Name, mainAssemblyName, StringComparison.OrdinalIgnoreCase));
+
+            if (mainAssembly == null)
+                return null;
+
+            try
+            {
+                string expectedResourceName = $@"{mainAssemblyName}{embedded_satellite_resource_marker}{culture}";
+                string? resourceName = mainAssembly.GetManifestResourceNames()
+                                                   .FirstOrDefault(n => string.Equals(n, expectedResourceName, StringComparison.OrdinalIgnoreCase));
+
+                if (resourceName == null)
+                    return null;
+
+                using var stream = mainAssembly.GetManifestResourceStream(resourceName);
+
+                if (stream == null)
+                    return null;
+
+                return context.LoadFromStream(stream);
+            }
+            catch (Exception e)
+            {
+                Logger.Error(e, $@"Failed to load embedded satellite assembly for {assemblyName} ({culture}).");
+                return null;
+            }
+        }
+
         private Assembly? resolveRulesetDependencyAssembly(object? sender, ResolveEventArgs args)
         {
             var asm = new AssemblyName(args.Name);
@@ -494,7 +1094,7 @@ namespace osu.Game.Rulesets
         {
             var rulesets = rulesetStorage.GetFiles(@".", @$"{ruleset_library_prefix}.*.dll");
 
-            foreach (string? ruleset in rulesets.Where(f => !f.Contains(@"Tests")))
+            foreach (string? ruleset in rulesets.Where(f => !f.Contains(@"Tests") && !f.EndsWith(@".resources.dll", StringComparison.OrdinalIgnoreCase)))
             {
                 var assembly = loadRulesetFromFile(rulesetStorage.GetFullPath(ruleset), RulesetSource.User);
                 if (assembly != null)
@@ -508,7 +1108,7 @@ namespace osu.Game.Rulesets
             {
                 string[] files = Directory.GetFiles(RuntimeInfo.StartupDirectory, @$"{ruleset_library_prefix}.*.dll");
 
-                foreach (string file in files.Where(f => !Path.GetFileName(f).Contains("Tests")))
+                foreach (string file in files.Where(f => !Path.GetFileName(f).Contains("Tests") && !Path.GetFileName(f).EndsWith(@".resources.dll", StringComparison.OrdinalIgnoreCase)))
                     loadRulesetFromFile(file, RulesetSource.Builtin);
             }
             catch (Exception e)
@@ -585,6 +1185,31 @@ namespace osu.Game.Rulesets
         IEnumerable<IRulesetInfo> IRulesetStore.AvailableRulesets => AvailableRulesets;
 
         #endregion
+    }
+
+    internal enum ApplyPendingResult
+    {
+        Applied,
+        Retry,
+        Discard,
+    }
+
+    internal sealed class PendingRulesetUpdates
+    {
+        public int Version { get; set; } = 1;
+
+        public List<PendingRulesetUpdate> Updates { get; set; } = new List<PendingRulesetUpdate>();
+    }
+
+    internal sealed class PendingRulesetUpdate
+    {
+        public string AssemblyName { get; set; } = string.Empty;
+
+        public string StagingDirectory { get; set; } = string.Empty;
+
+        public long Size { get; set; }
+
+        public string Sha256 { get; set; } = string.Empty;
     }
 
     /// <summary>

@@ -136,7 +136,7 @@ namespace osu.Game.Overlays.Settings.Sections.RulesetGeneric
 
             OnlineRulesetState state = resolveState(localRuleset, out string? currentVersion);
             string? latestVersion = versionInfo?.LatestVersion;
-            string? downloadUrl = versionInfo?.DownloadUrl;
+            string? downloadUrl = resolveDownloadUrl();
 
             InternalChildren = new Drawable[]
             {
@@ -402,10 +402,25 @@ namespace osu.Game.Overlays.Settings.Sections.RulesetGeneric
 
         private void openDownloadPage()
         {
-            if (versionInfo?.DownloadUrl is not string url)
+            string? url = resolveDownloadUrl();
+
+            if (url == null)
                 return;
 
-            dialogOverlay?.Push(new RulesetDownloadDialog(mode, url, () => startDownload(url), () => clipboard?.SetText(url)));
+            dialogOverlay?.Push(new RulesetDownloadDialog(mode, url, startDownload, () => clipboard?.SetText(url)));
+        }
+
+        /// <summary>
+        /// Picks the download link of the latest ruleset assembly. Newer servers advertise <c>dll_url</c>;
+        /// older servers only provide <c>download_url</c>.
+        /// </summary>
+        private string? resolveDownloadUrl()
+        {
+            if (versionInfo == null)
+                return null;
+
+            string? dllUrl = !string.IsNullOrEmpty(versionInfo.DllUrl) ? versionInfo.DllUrl : versionInfo.DownloadUrl;
+            return string.IsNullOrEmpty(dllUrl) ? null : dllUrl;
         }
 
         private partial class RulesetDownloadDialog : PopupDialog
@@ -438,25 +453,39 @@ namespace osu.Game.Overlays.Settings.Sections.RulesetGeneric
         }
 
         /// <summary>
-        /// Downloads the ruleset package in the background and installs it into the ruleset storage.
-        /// The installed files take effect on next launch.
+        /// Downloads the ruleset assembly in the background and stages it for installation into the ruleset storage.
+        /// The installed assembly takes effect on next launch.
         /// </summary>
-        private void startDownload(string url)
+        private void startDownload()
         {
-            if (downloadRequest != null)
+            string? url = resolveDownloadUrl();
+
+            if (downloadRequest != null || url == null)
                 return;
-
-            string temporaryPath = Path.GetTempFileName();
-
-            // the download link points at the latest release, so the file must match its published hash.
-            string? expectedHash = null;
-            if (versionInfo != null && !string.IsNullOrEmpty(versionInfo.LatestVersion))
-                versionInfo.Versions.TryGetValue(versionInfo.LatestVersion, out expectedHash);
-
-            var request = downloadRequest = new FileWebRequest(temporaryPath, url);
 
             var notification = new ProgressNotification { Text = NotificationsStrings.Downloading(mode.ReadableName) };
             notifications?.Post(notification);
+
+            startDownload(url, notification);
+        }
+
+        private void startDownload(string url, ProgressNotification notification)
+        {
+            string temporaryPath = Path.GetTempFileName();
+
+            string? expectedSha256 = null;
+            long? expectedSize = null;
+
+            // The server links directly at the release host, so the published file metadata is the only integrity
+            // information for the download.
+            if (versionInfo?.File is { } file && file.Filename.EndsWith(@".dll", StringComparison.OrdinalIgnoreCase))
+            {
+                expectedSha256 = file.Sha256Sum;
+                if (file.Size > 0)
+                    expectedSize = file.Size;
+            }
+
+            var request = downloadRequest = new FileWebRequest(temporaryPath, url);
 
             request.DownloadProgress += (current, total) =>
             {
@@ -467,20 +496,13 @@ namespace osu.Game.Overlays.Settings.Sections.RulesetGeneric
             request.Failed += e =>
             {
                 downloadRequest = null;
-                notification.Text = $"{NotificationsStrings.RulesetException(mode.ReadableName)} {e.Message}";
-                notification.State = ProgressNotificationState.Cancelled;
+                cleanupTemporaryFile(temporaryPath);
 
                 // the failure is already communicated to the user by the notification above, so it is logged for diagnosis only.
-                Logger.GetLogger(LoggingTarget.Network).Add($"Failed to download the ruleset package from {url}.", LogLevel.Verbose, e);
+                Logger.GetLogger(LoggingTarget.Network).Add($"Failed to download the ruleset from {url}.", LogLevel.Verbose, e);
 
-                try
-                {
-                    File.Delete(temporaryPath);
-                }
-                catch
-                {
-                    // best-effort cleanup of the temporary file.
-                }
+                notification.Text = $"{NotificationsStrings.RulesetException(mode.ReadableName)} {e.Message}";
+                notification.State = ProgressNotificationState.Cancelled;
             };
 
             request.Finished += () =>
@@ -490,21 +512,26 @@ namespace osu.Game.Overlays.Settings.Sections.RulesetGeneric
 
                 Task.Run(() =>
                 {
-                    bool installed = rulesets.TryInstallRulesetPackage(temporaryPath, expectedHash);
-
-                    if (installed)
-                        notification.CompletionText = RulesetSettingsStrings.LocalRulesetRestartNote;
-
-                    notification.State = installed ? ProgressNotificationState.Completed : ProgressNotificationState.Cancelled;
+                    bool installed;
 
                     try
                     {
-                        File.Delete(temporaryPath);
+                        installed = rulesets.TryInstallRulesetDll(temporaryPath, expectedSha256, expectedSize);
                     }
-                    catch
+                    finally
                     {
-                        // best-effort cleanup of the temporary file.
+                        cleanupTemporaryFile(temporaryPath);
                     }
+
+                    if (installed)
+                    {
+                        notification.CompletionText = RulesetSettingsStrings.LocalRulesetRestartNote;
+                        notification.State = ProgressNotificationState.Completed;
+                        return;
+                    }
+
+                    notification.Text = NotificationsStrings.RulesetException(mode.ReadableName);
+                    notification.State = ProgressNotificationState.Cancelled;
                 });
             };
 
@@ -513,6 +540,18 @@ namespace osu.Game.Overlays.Settings.Sections.RulesetGeneric
             // the outcome is handled via the `Finished` / `Failed` events above, so the returned task must not be left
             // to fault on its own (which would surface the failure as an unobserved error).
             request.PerformAsync().ContinueWith(t => t.Exception, TaskContinuationOptions.OnlyOnFaulted);
+        }
+
+        private static void cleanupTemporaryFile(string path)
+        {
+            try
+            {
+                File.Delete(path);
+            }
+            catch
+            {
+                // best-effort cleanup of the temporary file.
+            }
         }
 
         private static bool isServerSideVariant(string shortName)
