@@ -354,7 +354,8 @@ namespace osu.Game.Screens.Ranking
             footerStrip = new Container
             {
                 Name = "User strip",
-                Y = 10,
+                // Moving a bit up for mobile screens and footer consideration.
+                Y = -15,
                 RelativeSizeAxes = Axes.Both,
                 Children = new Drawable[]
                 {
@@ -432,17 +433,11 @@ namespace osu.Game.Screens.Ranking
                         Position = new Vector2(106, 545),
                         Width = 198,
                     },
-                    text(323, 554, ResultsScreenStrings.Mods, 12, FontWeight.Bold).With(d =>
-                    {
-                        d.Name = "Mods header";
-                        d.Alpha = score.Mods.Length > 0 ? 1 : 0;
-                    }),
                     new Container
                     {
                         Name = "Mods area",
                         Position = new Vector2(320, 573),
                         Size = new Vector2(255, 36),
-                        Masking = true,
                         Child = mods = new FillFlowContainer
                         {
                             AutoSizeAxes = Axes.Both,
