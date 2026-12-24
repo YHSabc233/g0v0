@@ -528,9 +528,6 @@ namespace osu.Game
                 AddFont(Resources, font);
 
             Fonts.AddStore(new OsuIcon.OsuIconStore(Textures));
-
-            var numericStore = new FontStore(Host.Renderer, new TimedExpiryGlyphStore(Resources, @"Fonts/Torus/Torus-Light-Numeric"), scaleAdjust: 600);
-            Fonts.AddStore(numericStore);
         }
 
         /// <summary>
