@@ -630,6 +630,27 @@ namespace osu.Game.Database
                 return;
             }
 
+            // dropping time data here completely is intentional for the same reason as in `backpopulateUserTags()`.
+            var metadataSourceFetchDate = localMetadataSource.GetCacheFetchDate()?.Date;
+
+            if (metadataSourceFetchDate == null)
+            {
+                Logger.Log("Cannot backpopulate missing submission/rank dates because the fetch date of the local metadata cache could not be determined.");
+                return;
+            }
+
+            var lastPopulation = config.Get<DateTime?>(OsuSetting.LastOnlineSubmissionDatesPopulation);
+
+            // the local metadata cache is the only source used for backpopulation, so retrying is pointless
+            // until the cache has been refetched (which already happens periodically, and when it is missing).
+            if (metadataSourceFetchDate <= lastPopulation)
+            {
+                Logger.Log(
+                    $@"Local metadata source hasn't been updated since the last time submission/rank dates were checked ({lastPopulation.Value.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture)})"
+                    + ", skipping population.");
+                return;
+            }
+
             Logger.Log("Querying for beatmap sets that contain missing submission/rank date...");
 
             // find all ranked beatmap sets with missing date ranked or date submitted that have at least one difficulty ranked as well.
@@ -649,15 +670,20 @@ namespace osu.Game.Database
 
             Logger.Log($"Found {beatmapSetIds.Count} beatmap sets with missing submission/rank date.");
 
-            var notification = showProgressNotification(beatmapSetIds.Count, NotificationsStrings.PopulatingSubmissionDates, NotificationsStrings.SubmissionDatesPopulated);
+            ProgressNotification? notification = null;
 
             int processedCount = 0;
             int failedCount = 0;
+            int skippedCount = 0;
+            bool cancelled = false;
 
             foreach (var id in beatmapSetIds)
             {
                 if (notification?.State == ProgressNotificationState.Cancelled)
+                {
+                    cancelled = true;
                     break;
+                }
 
                 updateNotificationProgress(notification, processedCount, beatmapSetIds.Count);
 
@@ -688,9 +714,20 @@ namespace osu.Game.Database
                     });
 
                     if (succeeded)
+                    {
                         ++processedCount;
+
+                        // only surface a notification once there is something to report.
+                        // a beatmap set which is not present in the local cache is skipped silently,
+                        // as this is expected for beatmaps which do not exist on the official servers.
+                        if (notification == null)
+                        {
+                            notification = showProgressNotification(beatmapSetIds.Count, NotificationsStrings.PopulatingSubmissionDates, NotificationsStrings.SubmissionDatesPopulated);
+                            updateNotificationProgress(notification, processedCount, beatmapSetIds.Count);
+                        }
+                    }
                     else
-                        ++failedCount;
+                        ++skippedCount;
                 }
                 catch (ObjectDisposedException)
                 {
@@ -703,7 +740,13 @@ namespace osu.Game.Database
                 }
             }
 
-            completeNotification(notification, processedCount, beatmapSetIds.Count, failedCount);
+            if (skippedCount > 0)
+                Logger.Log($"Skipped {skippedCount} beatmap sets not present in the local metadata cache while backpopulating missing submission/rank date");
+
+            completeNotification(notification, processedCount, cancelled ? beatmapSetIds.Count : processedCount + failedCount, failedCount);
+
+            if (!cancelled && failedCount == 0)
+                config.SetValue(OsuSetting.LastOnlineSubmissionDatesPopulation, metadataSourceFetchDate);
         }
 
         private void backpopulateUserTags()
