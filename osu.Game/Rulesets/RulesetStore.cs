@@ -169,14 +169,13 @@ namespace osu.Game.Rulesets
         /// <summary>
         /// Stages a downloaded ruleset assembly for installation on the next launch, replacing any installed copy of
         /// the same assembly. Localized satellite assemblies are embedded in the main assembly and need no separate
-        /// files. The published size, SHA-256 and assembly MD5 are verified here before anything is staged.
+        /// files. The published size and SHA-256 are verified here before anything is staged.
         /// </summary>
         /// <param name="downloadedPath">The local path of the downloaded dll file.</param>
-        /// <param name="expectedHash">The MD5 hash the ruleset assembly must have, if known.</param>
-        /// <param name="expectedSha256">The SHA-256 hash the downloaded file must have, if known.</param>
+        /// <param name="expectedSha256">The SHA-256 checksum the downloaded file must have, if known.</param>
         /// <param name="expectedSize">The expected size in bytes of the downloaded file, if known.</param>
         /// <returns>Whether the assembly was staged for installation on next launch.</returns>
-        public bool TryInstallRulesetDll(string downloadedPath, string? expectedHash = null, string? expectedSha256 = null, long? expectedSize = null)
+        public bool TryInstallRulesetDll(string downloadedPath, string? expectedSha256 = null, long? expectedSize = null)
         {
             if (RulesetStorage == null)
                 return false;
@@ -209,7 +208,7 @@ namespace osu.Game.Rulesets
                         }
                     }
 
-                    return stageSingleAssembly(downloadedPath, expectedHash);
+                    return stageSingleAssembly(downloadedPath);
                 }
                 catch (Exception e)
                 {
@@ -219,21 +218,11 @@ namespace osu.Game.Rulesets
             }
         }
 
-        private bool stageSingleAssembly(string downloadedPath, string? expectedHash)
+        private bool stageSingleAssembly(string downloadedPath)
         {
             if (!isRulesetAssembly(downloadedPath))
             {
                 Logger.Log(@"[Ruleset] The downloaded file is not a ruleset assembly (dll), discarding.");
-                return false;
-            }
-
-            string actualHash;
-            using (var hashStream = File.OpenRead(downloadedPath))
-                actualHash = hashStream.ComputeMD5Hash();
-
-            if (!string.IsNullOrEmpty(expectedHash) && !string.Equals(actualHash, expectedHash, StringComparison.OrdinalIgnoreCase))
-            {
-                Logger.Log($@"[Ruleset] The downloaded ruleset assembly does not match the expected hash ({actualHash} != {expectedHash}), discarding.");
                 return false;
             }
 
@@ -258,7 +247,6 @@ namespace osu.Game.Rulesets
                 {
                     AssemblyName = assemblyName,
                     StagingDirectory = stagingDirectory,
-                    ExpectedHash = actualHash,
                     Size = size,
                     Sha256 = sha256,
                 };
@@ -444,8 +432,7 @@ namespace osu.Game.Rulesets
                         || update[nameof(PendingRulesetUpdate.AssemblyName)]?.Type != JTokenType.String
                         || update[nameof(PendingRulesetUpdate.StagingDirectory)]?.Type != JTokenType.String
                         || update[nameof(PendingRulesetUpdate.Sha256)]?.Type != JTokenType.String
-                        || update[nameof(PendingRulesetUpdate.Size)]?.Type != JTokenType.Integer
-                        || update[nameof(PendingRulesetUpdate.ExpectedHash)] is { Type: not JTokenType.Null and not JTokenType.String })
+                        || update[nameof(PendingRulesetUpdate.Size)]?.Type != JTokenType.Integer)
                         return null;
                 }
 
@@ -627,14 +614,6 @@ namespace osu.Game.Rulesets
 
             if (!string.Equals(actualAssemblyName, update.AssemblyName, StringComparison.Ordinal))
                 return @"staged assembly name does not match";
-
-            if (!string.IsNullOrEmpty(update.ExpectedHash))
-            {
-                using var stream = File.OpenRead(fullPath);
-
-                if (!string.Equals(stream.ComputeMD5Hash(), update.ExpectedHash, StringComparison.OrdinalIgnoreCase))
-                    return @"staged assembly does not match the expected hash";
-            }
 
             return null;
         }
@@ -1227,8 +1206,6 @@ namespace osu.Game.Rulesets
         public string AssemblyName { get; set; } = string.Empty;
 
         public string StagingDirectory { get; set; } = string.Empty;
-
-        public string? ExpectedHash { get; set; }
 
         public long Size { get; set; }
 

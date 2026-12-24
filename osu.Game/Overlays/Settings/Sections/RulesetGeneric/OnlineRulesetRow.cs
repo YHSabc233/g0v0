@@ -473,11 +473,6 @@ namespace osu.Game.Overlays.Settings.Sections.RulesetGeneric
         {
             string temporaryPath = Path.GetTempFileName();
 
-            // the download link points at the latest release, so the assembly must match the hash published for it.
-            string? expectedHash = null;
-            if (versionInfo != null && !string.IsNullOrEmpty(versionInfo.LatestVersion))
-                versionInfo.Versions.TryGetValue(versionInfo.LatestVersion, out expectedHash);
-
             string? expectedSha256 = null;
             long? expectedSize = null;
 
@@ -521,7 +516,7 @@ namespace osu.Game.Overlays.Settings.Sections.RulesetGeneric
 
                     try
                     {
-                        installed = rulesets.TryInstallRulesetDll(temporaryPath, expectedHash, expectedSha256, expectedSize);
+                        installed = rulesets.TryInstallRulesetDll(temporaryPath, expectedSha256, expectedSize);
                     }
                     finally
                     {

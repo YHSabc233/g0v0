@@ -54,7 +54,7 @@ namespace osu.Game.Online.API.Requests.Private.Responses
         public string LatestVersion { get; set; } = string.Empty;
 
         /// <summary>
-        /// Mapping of a ruleset version to the MD5 hash of the ruleset assembly released with it.
+        /// Mapping of a ruleset version to the SHA-256 checksum of the ruleset assembly released with it.
         /// Used to work out which version is installed locally.
         /// </summary>
         [JsonProperty("versions")]

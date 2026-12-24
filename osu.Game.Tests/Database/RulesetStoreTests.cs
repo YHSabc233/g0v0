@@ -9,7 +9,6 @@ using System.Security.Cryptography;
 using NUnit.Framework;
 using NUnit.Framework.Legacy;
 using osu.Framework.Bindables;
-using osu.Framework.Extensions;
 using osu.Game.Beatmaps;
 using osu.Game.Rulesets;
 using osu.Game.Rulesets.Catch;
@@ -33,28 +32,24 @@ namespace osu.Game.Tests.Database
                 using var rulesets = new RealmRulesetStore(realm, storage);
                 var rulesetStorage = storage.GetStorageForDirectory(@"rulesets");
 
-                // stands in for a downloaded ruleset package.
+                // stands in for a downloaded ruleset assembly.
                 string package = typeof(OsuRuleset).Assembly.Location;
-                string hash;
-                using (var stream = File.OpenRead(package))
-                    hash = stream.ComputeMD5Hash();
+                string publishedSha256 = sha256(File.ReadAllBytes(package));
+                long packageSize = new FileInfo(package).Length;
 
-                Assert.That(rulesets.TryInstallRulesetDll(package, @"0123456789abcdef0123456789abcdef"), Is.False, "a package not matching the published hash must be rejected");
+                Assert.That(rulesets.TryInstallRulesetDll(package, new string('0', 64)), Is.False, "a file not matching the published SHA-256 must be rejected");
                 Assert.That(rulesetStorage.Exists(@"osu.Game.Rulesets.Osu.dll"), Is.False);
                 Assert.That(rulesetStorage.Exists(@".pending.json"), Is.False);
 
-                Assert.That(rulesets.TryInstallRulesetDll(package, hash, expectedSize: new FileInfo(package).Length + 1), Is.False, "a file not matching the published size must be rejected");
+                Assert.That(rulesets.TryInstallRulesetDll(package, publishedSha256, expectedSize: packageSize + 1), Is.False, "a file not matching the published size must be rejected");
                 Assert.That(rulesetStorage.Exists(@".pending.json"), Is.False);
 
-                Assert.That(rulesets.TryInstallRulesetDll(package, hash, new string('0', 64)), Is.False, "a file not matching the published SHA-256 must be rejected");
-                Assert.That(rulesetStorage.Exists(@".pending.json"), Is.False);
-
-                Assert.That(rulesets.TryInstallRulesetDll(typeof(OsuGameBase).Assembly.Location), Is.False, "an assembly which is not named like a ruleset must be rejected");
+                Assert.That(rulesets.TryInstallRulesetDll(typeof(OsuGameBase).Assembly.Location, publishedSha256, packageSize), Is.False, "an assembly which is not named like a ruleset must be rejected");
                 Assert.That(rulesetStorage.Exists(@".pending.json"), Is.False);
 
                 // user rulesets are only discovered by a file name matching the assembly name. installation is staged and
                 // applied on the next launch, so the already installed assemblies are never overwritten in place.
-                Assert.That(rulesets.TryInstallRulesetDll(package, hash, sha256(File.ReadAllBytes(package)), new FileInfo(package).Length), Is.True);
+                Assert.That(rulesets.TryInstallRulesetDll(package, publishedSha256, packageSize), Is.True);
                 Assert.That(rulesetStorage.Exists(@"osu.Game.Rulesets.Osu.dll"), Is.False, "the assembly must be staged until the next launch");
                 Assert.That(rulesetStorage.Exists(@".pending.json"), Is.True);
                 Assert.That(rulesetStorage.ExistsDirectory(@".staging"), Is.True);
@@ -65,7 +60,7 @@ namespace osu.Game.Tests.Database
                 Assert.That(rulesetStorage.GetFiles(@".staging").Any(), Is.False, "staging directories must be cleaned up after applying");
 
                 // an update stages the new copy and replaces the installed one on the next launch.
-                Assert.That(rulesets.TryInstallRulesetDll(package, hash), Is.True);
+                Assert.That(rulesets.TryInstallRulesetDll(package, publishedSha256), Is.True);
                 Assert.That(rulesetStorage.Exists(@".pending.json"), Is.True);
 
                 using var nextLaunch2 = new RealmRulesetStore(realm, storage);
@@ -84,16 +79,13 @@ namespace osu.Game.Tests.Database
                 var rulesetStorage = storage.GetStorageForDirectory(@"rulesets");
 
                 string package = typeof(OsuRuleset).Assembly.Location;
-                string hash;
-                using (var stream = File.OpenRead(package))
-                    hash = stream.ComputeMD5Hash();
 
                 // a satellite assembly left behind by the former resource package installation.
                 string legacySatellite = rulesetStorage.GetFullPath(@"zh-Hans/osu.Game.Rulesets.Osu.resources.dll", true);
                 Directory.CreateDirectory(Path.GetDirectoryName(legacySatellite)!);
                 File.WriteAllBytes(legacySatellite, new byte[] { 1, 2, 3, 4 });
 
-                Assert.That(rulesets.TryInstallRulesetDll(package, hash), Is.True);
+                Assert.That(rulesets.TryInstallRulesetDll(package), Is.True);
 
                 using var nextLaunch = new RealmRulesetStore(realm, storage);
 
@@ -112,11 +104,8 @@ namespace osu.Game.Tests.Database
                 var rulesetStorage = storage.GetStorageForDirectory(@"rulesets");
 
                 string package = typeof(OsuRuleset).Assembly.Location;
-                string hash;
-                using (var stream = File.OpenRead(package))
-                    hash = stream.ComputeMD5Hash();
 
-                Assert.That(rulesets.TryInstallRulesetDll(package, hash), Is.True);
+                Assert.That(rulesets.TryInstallRulesetDll(package), Is.True);
 
                 string stagingDirectory = rulesetStorage.GetDirectories(@".staging").Single();
                 string stagedFile = rulesetStorage.GetFiles(stagingDirectory, @"*.dll").Single();
